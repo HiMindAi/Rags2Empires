@@ -111,6 +111,8 @@ public final class Renderer implements GLSurfaceView.Renderer {
     private final float[] base=new float[16], pm=new float[16];
     private void part(float px,float py,float pz,float rx,float sx,float sy,float sz,int col,float mul){
         System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,px,py,pz); if(rx!=0) Matrix.rotateM(pm,0,rx,1,0,0); Matrix.translateM(pm,0,0,-sy/2,0); Matrix.scaleM(pm,0,sx,sy,sz); drawTint(cube,pm,col,mul,1f); }
+    private void crownAt(float py,float sz,boolean alt){ Chunk c=staticModel(alt?"rq_crown2":"rq_crown"); if(c==null){ partBase(0,py,0,0,0.36f,0.15f,0.36f,0xffd040,1.2f); return; }
+        System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0,py+0.02f,0); Matrix.scaleM(pm,0,sz,sz,sz); bind(c); drawTint(c,pm,0xffffff,1.25f,1f); bind(cube); }
     private void partBase(float px,float py,float pz,float rx,float sx,float sy,float sz,int col,float mul){ // pivot at bottom
         System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,px,py,pz); if(rx!=0) Matrix.rotateM(pm,0,rx,1,0,0); Matrix.scaleM(pm,0,sx,sy,sz); drawTint(cube,pm,col,mul,1f); }
     static int scale(int c,float k){ int r=(int)(((c>>16)&255)*k),g=(int)(((c>>8)&255)*k),b=(int)((c&255)*k); return (Math.min(255,r)<<16)|(Math.min(255,g)<<8)|Math.min(255,b); }
@@ -144,6 +146,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         Anim.Model am=Anim.get(key); if(am==null) return false; int clip; float ph; float seed=u.x*0.37f+u.z*0.21f;
         if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.7f; }
         else if(u.attackAnim>0){ clip=(quad||u.cls==Defs.WYVERN)?Anim.ATTACK:(f.style==1?Anim.SHOOT:f.style==2?Anim.CAST:(((int)(u.x*7))&1)==0?Anim.ATTACK:Anim.ATTACK2); ph=1f-u.attackAnim/0.3f; }
+        else if(u.hitT>0&&u.stun<=0&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=1f-u.hitT/0.5f; }
         else if(moving){ clip=(quad&&(!u.prey()||u.fleeT>0f||u.target!=null))?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
         else if(u.prey()&&((int)(clock/7+seed*3)&1)==0&&am.hasClip(Anim.SIT)){ clip=Anim.SIT; ph=(float)(clock/am.duration(Anim.SIT))+seed; }
         else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))+seed; }
@@ -155,12 +158,12 @@ public final class Renderer implements GLSurfaceView.Renderer {
             case Defs.BANDIT: drawSlot(key,false,"k_dagger",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"k_dagger",h,yoff,0xffffff,0f,wm,1f,0f); break;
             case Defs.BARCHER: drawSlot(key,false,"k_crossbow_1handed",h,yoff,0xffffff,0f,wm,1f,0f); break;
             case Defs.WARLORD: drawSlot(key,false,"k_axe_1handed",h,yoff,0xffd060,0.3f,wm,1.15f,0f); drawSlot(key,true,"k_shield_round_barbarian",h,yoff,0xffffff,0f,wm,1.15f,0f); break;
-            case Defs.GUARD_UNIT: if(key.equals("qa_knight")) break; drawSlot(key,false,"k_sword_1handed",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"k_shield_square",h,yoff,f.color,0.4f,wm,1f,0f); break;
+            case Defs.GUARD_UNIT: if(key.equals("qa_knight")) break; drawSlot(key,false,"k_sword_1handed",h,yoff,0xffffff,0f,wm,1f,0f); if(Models.get("qw_shield_heater")!=null) drawSlot(key,true,"qw_shield_heater",h,yoff,f.color,0.45f,wm,0.44f,0f); else drawSlot(key,true,"k_shield_square",h,yoff,f.color,0.4f,wm,1f,0f); break;
             case Defs.GOBLIN: drawHeld(key,false,"w_sword",0,0.5f,0.1f,h,yoff,0x90a070,0.3f,flash); break;
             case Defs.ORC: drawHeld(key,false,"w_axe",0,1.0f,0.1f,h,yoff,0xa0a0a8,0.2f,flash); break;
             case Defs.TROLL: drawHeld(key,false,"w_hammer",0,1.5f,0.1f,h,yoff,0x808088,0.3f,flash); break;
             default: break; }
-        if(u.cls==Defs.WARLORD||(u.boss&&!Defs.isLegend(u.cls))) partBase(0,h*1.0f+0.05f,0,0,0.36f,0.15f,0.36f,0xffd040,1.2f);
+        if(u.cls==Defs.WARLORD||(u.boss&&!Defs.isLegend(u.cls))) crownAt(h*1.0f+yoff,0.34f,u.boss&&u.cls!=Defs.WARLORD);
         return true; }
     private Chunk staticModel(String key){ Chunk c=staticModels.get(key); if(c!=null) return c; Models.Model mo=Models.get(key); if(mo==null) return null; MB m=new MB(); m.model(mo,0,0,0,0,1,1,1,0xffffff,0xffffff); c=upload(m); staticModels.put(key,c); return c; }
     /** Attach a CC0 weapon/shield model to a hand of the body drawn by the last drawAnim call (poseBuf still holds its pose). mode 0 = along the arm, 1 = upright, 2 = shield. */
@@ -208,7 +211,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             case 1: { String ak=rar>=4?"qw_axe_double":rar>=2?((vh&1)==0?"qw_axe":"qw_axe_small"):"k_axe_1handed"; float as=ak.equals("qw_axe_double")?0.26f:ak.startsWith("qw")?0.28f:1f; if(Models.get(ak)==null){ ak="k_axe_1handed"; as=1f; } drawSlot(key,false,ak,h,0f,wc,ak.startsWith("qw")?0.15f:wk,wm_,as,0f); } break;
             case 2: { String hk2=rar>=3?"qw_hammer_double":rar>=1?"qw_hammer_small":"k_axe_1handed"; float hs=hk2.startsWith("qw")?0.3f:1f; if(Models.get(hk2)==null){ hk2="k_axe_1handed"; hs=1f; } drawSlot(key,false,hk2,h,0f,wc,hk2.startsWith("qw")?0.15f:wk,wm_,hs,0f); } break;
             default: { String sk=rar>=4?((vh&1)==0?"qw_claymore":"qw_sword_golden"):rar>=3?"qw_sword_big":rar>=2?((vh&1)==0?"qw_sword":"qw_sword_2"):"k_sword_1handed"; float ss=sk.equals("qw_claymore")||sk.equals("qw_sword_big")?0.24f:sk.startsWith("qw")?0.29f:1f; if(Models.get(sk)==null){ sk="k_sword_1handed"; ss=1f; } drawSlot(key,false,sk,h,0f,wc,sk.startsWith("qw")?0.12f:wk,wm_,ss,0f); } }
-        if(wt<=3&&wt!=3||wt==3){ if(knightish) drawSlot(key,true,alt?"k_shield_round":"k_shield_square",h,0f,0xffffff,0f,u.guard>0?1.4f:flash,1f,0f); else if(key.equals("kk_barb")) drawSlot(key,true,"k_shield_round_barbarian",h,0f,0xffffff,0f,u.guard>0?1.4f:flash,1f,0f); }
+        if(wt<=3&&wt!=3||wt==3){ if(knightish){ boolean qs=rar>=2&&Models.get("qw_shield_heater")!=null; String sk2=qs?(alt?(vh%3==0?"qw_shield_round_2":"qw_shield_round"):(vh%3==0?"qw_shield_heater_2":"qw_shield_heater")):(alt?"k_shield_round":"k_shield_square"); drawSlot(key,true,sk2,h,0f,0xffffff,0f,u.guard>0?1.4f:flash,qs?0.44f:1f,0f); } else if(key.equals("kk_barb")) drawSlot(key,true,"k_shield_round_barbarian",h,0f,0xffffff,0f,u.guard>0?1.4f:flash,1f,0f); }
         return true; }
     private boolean drawHero(Game.Unit u,Defs.Cls c,float flash,boolean moving){
         if(u.kind==0&&drawHeroKK(u,c,flash,moving)) return true;
@@ -261,7 +264,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
                 if(f.style==1) part(-0.4f,0.9f,0.3f,-10,0.05f,1.0f,0.05f,0x6a4a2a,1f);
                 else if(f.style==2) { partBase(0.42f,0.4f,0.2f,0,0.06f,1.7f,0.06f,0x6a4a2a,1f); partBase(0.42f,2.0f,0.2f,0,0.2f,0.2f,0.2f,0xc080ff,1.6f); }
                 else { System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0.42f,0.75f,0.35f); Matrix.rotateM(pm,0,atk-15,1,0,0); Matrix.rotateM(pm,0,90,1,0,0); Matrix.scaleM(pm,0,0.08f,u.cls==Defs.TROLL?1.5f:u.cls==Defs.GOLEM?0.6f:0.9f,0.08f); drawTint(cube,pm,0xb0b4bc,1f,1f); }
-                if(u.cls==Defs.WARLORD||u.boss) partBase(0,1.69f,0,0,0.36f,0.15f,0.36f,0xffd040,1.2f);
+                if(u.cls==Defs.WARLORD||u.boss) crownAt(1.65f,0.34f,u.boss&&u.cls!=Defs.WARLORD);
                 if(u.cls==Defs.GOBLIN||u.cls==Defs.ORC||u.cls==Defs.TROLL||u.cls==Defs.GOLEM) { partBase(0,1.35f,0.17f,0,0.1f,0.08f,0.05f,0xff3020,1.8f); } } }
         else {
             animYaw=(u.kind==0&&u.riding&&!u.down)?90f:0f;
@@ -330,7 +333,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             bind(cube);
             for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age; drawUnit(cp.u,g); deadAge=-1f; }
             // beacons & banners
-            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g);
+            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawLoot(g);
             // projectiles
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
@@ -385,8 +388,8 @@ public final class Renderer implements GLSurfaceView.Renderer {
         case World.K_PILLAR: { Models.Model dp=Models.get("d_pillar"); if(dp!=null){ float H=3.4f*s; m.model(dp,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); return true; } }
         mo=Models.get("p_pillar"); if(mo==null) return false; { float H=3.6f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); } return true;
         case World.K_STALL: mo=Models.get(v%4==0?"p_stall0":v%4==1?"p_stall1":v%4==2?"qv_stand1":"qv_stand2"); if(mo==null) return false; { float W=3.2f; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
-        case World.K_CHEST: mo=Models.get(f.color==0x7a4aa0?"d_chestg":"d_chest"); if(mo==null) mo=Models.get("p_chest"); if(mo==null) return false; { float W=1.5f*s; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
-        case World.K_CRYSTAL: mo=Models.get("p_crystal"); if(mo==null) return false; { float H=3.4f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); } return true;
+        case World.K_CHEST: mo=Models.get(f.color==0x7a4aa0?(Models.get("rq_chest_ingots")!=null?"rq_chest_ingots":"d_chestg"):"d_chest"); if(mo==null) mo=Models.get("p_chest"); if(mo==null) return false; { float W=1.5f*s; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
+        case World.K_CRYSTAL: mo=Models.get(Models.get("rq_crystal1")!=null?"rq_crystal"+(1+v%5):"p_crystal"); if(mo==null) return false; { float H=3.4f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); } return true;
         default: return false; }
     }
     private Chunk staticModelT(String key,int t1){ String k=key+"|"+t1; Chunk c=staticModels.get(k); if(c!=null) return c; Models.Model mo=Models.get(key); if(mo==null) return null; MB m=new MB(); m.model(mo,0,0,0,0,1,1,1,t1,t1); c=upload(m); staticModels.put(k,c); return c; }
@@ -397,6 +400,11 @@ public final class Renderer implements GLSurfaceView.Renderer {
                 float fx=(float)Math.sin(Math.toRadians(ang)),fz=(float)Math.cos(Math.toRadians(ang)); float hx=cp[0]+fx*3.3f,hz=cp[1]+fz*3.3f; float hy=g.world.height(hx,hz);
                 Matrix.setIdentityM(base,0); Matrix.translateM(base,0,hx,hy,hz); Matrix.rotateM(base,0,ang,0,1,0); animYaw=90f; drawAnim((i%3==2&&Anim.get("qa_donkey")!=null)?"qa_donkey":"qa_horse",Anim.WALK,(float)(clock*1.1+i*0.37),1.9f,Anim.get("qa_horse")!=null?0.45f:0.8f,(i&1)==0?0x8a5a36:0xd0a070,1f,0f); continue; }
             Matrix.setIdentityM(model,0); Matrix.translateM(model,0,cp[0],y+0.5f,cp[1]); Matrix.rotateM(model,0,ang,0,1,0); Matrix.scaleM(model,0,1.5f,0.7f,2.6f); drawTint(cube,model,0x7a5226,1f,1f); } } }
+    static final String[] LKEY={"rq_coin","rq_pouch","rq_sword","rq_axe_small","rq_hammer_double","rq_arrow","rq_dagger","rq_bow_wooden","rq_crystal3","rq_helm1","rq_armor_metal","rq_armor_leather","rq_ring2","rq_crystal1","rq_chickenleg","rq_star","rq_potion1_filled","rq_heart"};
+    private void drawLoot(Game g){ if(g.lootFx.isEmpty()) return;
+        for(float[] f:g.lootFx){ int k=(int)f[7]; String key=k==13?"rq_crystal"+(1+((int)f[8])%5):LKEY[Math.max(0,Math.min(LKEY.length-1,k))]; Chunk c=staticModel(key); if(c==null) continue; float fade=f[6]>0.8f?Math.max(0f,1f-(f[6]-0.8f)/0.4f):1f; float s=(k==0?0.45f:0.7f)*fade;
+            Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f[0],f[1],f[2]); Matrix.rotateM(model,0,(float)(f[6]*420%360),0,1,0); Matrix.scaleM(model,0,s,s,s); bind(c); drawTint(c,model,0xffffff,1.5f,1f); }
+        bind(cube); }
     private void drawCamps(Game g){ boolean any=false; for(Game.Team t:g.teams) if(t.order==Game.O_CAMP){ any=true; break; } if(!any) return;
         for(Game.Team t:g.teams){ if(t.order!=Game.O_CAMP) continue; float dx=t.x-camX,dz=t.z-camZ; if(dx*dx+dz*dz>160f*160f) continue;
             for(int i=0;i<4;i++){ float a=i*1.57f+0.5f; float px=t.x+(float)Math.cos(a)*7f,pz=t.z+(float)Math.sin(a)*7f; Chunk tc=staticModel(i%2==0?"tent0":"tent1"); if(tc==null) continue; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px,g.world.height(px,pz),pz); Matrix.rotateM(model,0,(float)(-Math.toDegrees(a))-90f,0,1,0); Matrix.scaleM(model,0,3.6f,3.6f,3.6f); bind(tc); drawTint(tc,model,0xffffff,1f,1f); }

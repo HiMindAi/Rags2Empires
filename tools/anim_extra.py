@@ -1,5 +1,5 @@
 Q='/home/claude/probe/quaternius-showcase/public/glb/'
-def _qa(p): return [(0,p+'|Idle',1,15),(1,p+'|Walk',1,15),(2,p+'|Gallop',1,15),(3,p+'|Attack',0,20),(4,p+'|Death',0,20)]
+def _qa(p): return [(11,p+'|Idle_HitReact_Left',0,15),(0,p+'|Idle',1,15),(1,p+'|Walk',1,15),(2,p+'|Gallop',1,15),(3,p+'|Attack',0,20),(4,p+'|Death',0,20)]
 def _qb(p): return [(8,p+'|Eating',1,8),(11,p+'|Idle_HitReact_Left',0,15),(0,p+'|Idle',1,15),(1,p+'|Walk',1,15),(2,p+'|Gallop',1,15),(3,p+'|Attack_Kick',0,20),(5,p+'|Attack_Headbutt',0,20),(4,p+'|Death',0,20)]
 AA='AnimalArmature'
 def _qe(a,n): return [(0,a+'|'+n+'_Idle',1,15),(1,a+'|'+n+'_Walk',1,15),(2,a+'|'+n+'_Run',1,15),(3,a+'|'+n+'_Attack',0,20),(4,a+'|'+n+'_Death',0,20)]

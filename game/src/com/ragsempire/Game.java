@@ -16,7 +16,7 @@ public final class Game {
         public int squad; public float reviveT; public boolean down; public int soldierStyle;
         public boolean ally(){ return kind!=2; }
         public boolean prey(){ return kind==2&&Defs.isPrey(cls); }
-        public float amT,grazeT,fleeT; public float wx,wz;
+        public float amT,grazeT,fleeT,hitT; public float wx,wz;
         public boolean isHero(){ return kind==0; }
         public Defs.Cls hc(){ return Defs.CLASS[cls]; }
         public Defs.Foe fc(){ return Defs.FOE[cls]; }
@@ -149,7 +149,7 @@ public final class Game {
     // ---------- items ----------
     public void giveItem(Item it){
         if(inv.size()>=60){ gold+=it.value; say("Pack full — sold "+it.name+" for "+it.value+"g"); return; }
-        snd(Sfx.LOOT,active!=null?active.x:0,active!=null?active.z:0); inv.add(it); say("Loot: "+it.name+" ("+it.stat()+")"); }
+        snd(Sfx.LOOT,active!=null?active.x:0,active!=null?active.z:0); if(popOn) lootPop(popX,popY,popZ,itemKind(it),0); inv.add(it); say("Loot: "+it.name+" ("+it.stat()+")"); }
     public void equip(Unit h,Item it){
         if(!inv.contains(it)) return; Item old=h.gear[it.slot]; h.gear[it.slot]=it; inv.remove(it); if(old!=null) inv.add(old);
         float f=h.hp/h.maxhp; h.maxhp=computeMaxHp(h); }
@@ -343,7 +343,7 @@ public final class Game {
     public void update(float dt){
         if(paused||gameOver) return; dt=Math.min(dt,0.05f); playTime+=dt; time+=dt;
         for(int i=0;i<logT.size();i++){ logT.set(i,logT.get(i)-dt); } while(!logT.isEmpty()&&logT.get(0)<=0){ log.remove(0); logT.remove(0); }
-        manageSpawns(dt); specialTick(dt); manageEconomy(dt); manageTeams(dt); eventsTick(dt);
+        manageSpawns(dt); specialTick(dt); lootTick(dt); manageEconomy(dt); manageTeams(dt); eventsTick(dt);
         for(int i=0;i<units.size();i++){ Unit u=units.get(i); if(!u.dead) updateUnit(u,dt); }
         separate(); for(int i=corpses.size()-1;i>=0;i--){ Corpse cp=corpses.get(i); cp.age+=dt; if(cp.age>3.6f) corpses.remove(i); }
         for(int i=units.size()-1;i>=0;i--){ Unit u=units.get(i); if(u.dead){ u.reviveT-=0; if(u.kind!=0){ if(u.hp<=0&&u.inWorld&&corpses.size()<40) corpses.add(new Corpse(u)); units.remove(i); } else if(u.kind==0&&!units.contains(u)) {} } }
@@ -476,7 +476,7 @@ public final class Game {
 
     // ---------- unit update ----------
     void updateUnit(Unit u,float dt){
-        u.atkCd-=dt; u.sk1-=dt; u.sk2-=dt; u.stun-=dt; u.guard-=dt; u.warcry-=dt; u.flash-=dt; u.attackAnim-=dt; u.lastDmgT+=dt; u.mv-=dt;
+        u.atkCd-=dt; u.sk1-=dt; u.sk2-=dt; u.stun-=dt; u.guard-=dt; u.warcry-=dt; u.flash-=dt; u.hitT-=dt; u.attackAnim-=dt; u.lastDmgT+=dt; u.mv-=dt;
         if(u.life>0){ u.life-=dt; if(u.life<=0){ u.dead=true; return; } }
         u.terrT-=dt; if(u.terrT<=0){ u.terrT=0.25f+0.1f*rng.nextFloat(); int nb=world.biome(u.x,u.z); if(u==active&&nb!=u.terr){ enterTerrain(nb); questTerrain(nb); } u.terr=nb; }
         if(u.kind!=2&&!u.down) terrainEffects(u,dt);
@@ -609,6 +609,11 @@ public final class Game {
     public boolean toggleRide(Unit h){ if(h==null||h.kind!=0||h.down||h.mount<=0) return false; if(h.riding){ h.riding=false; return true; } if(h.dismountT>0){ say("Your mount is skittish ("+(int)Math.ceil(h.dismountT)+"s)."); return false; } if(gathering&&h==active) return false; h.riding=true; return true; }
     void mountTick(float dt){ for(Unit h:roster){ if(h.dismountT>0) h.dismountT-=dt; if(h.riding&&(h.down||h.dead)) h.riding=false; } if(gathering&&active!=null&&active.riding) active.riding=false; }
     // ---------- wildlife, hunting, camps, legendary trophies ----------
+    public final ArrayList<float[]> lootFx=new ArrayList<>(); boolean popOn; float popX,popY,popZ;
+    /** kinds: 0 coin 1 pouch 2 sword 3 axe 4 hammer 5 arrow 6 dagger 7 bow 8 staff-crystal 9 helm 10 armor 11 leather 12 ring 13 crystal 14 meat 15 star 16 potion 17 heart */
+    public void lootPop(float x,float y,float z,int kind,int col){ if(lootFx.size()>40) return; float a=rng.nextFloat()*6.28f,sp=1.5f+rng.nextFloat()*2f; lootFx.add(new float[]{x,y,z,(float)Math.cos(a)*sp,4.5f+rng.nextFloat()*2f,(float)Math.sin(a)*sp,0f,kind,col}); }
+    static int itemKind(Item it){ if(it.legend>0) return 15; switch(it.slot){ case 0: switch(it.wtype){ case 1: return 3; case 2: return 4; case 3: return 5; case 4: return 6; case 5: return 7; case 6: return 8; default: return 2; } case 1: return 9; case 2: return 10; case 3: return 11; default: return 12; } }
+    void lootTick(float dt){ for(int i=lootFx.size()-1;i>=0;i--){ float[] f=lootFx.get(i); f[6]+=dt; if(f[6]<0.5f){ f[4]-=14f*dt; f[0]+=f[3]*dt; f[1]+=f[4]*dt; f[2]+=f[5]*dt; float gy=world.height(f[0],f[2])+0.5f; if(f[1]<gy){ f[1]=gy; f[4]=Math.abs(f[4])*0.4f; } } else if(active!=null){ float k=Math.min(1f,(f[6]-0.5f)*3f*dt*6f); f[0]+=(active.x-f[0])*k; f[1]+=(active.y+1.4f-f[1])*k; f[2]+=(active.z-f[2])*k; } if(f[6]>1.2f) lootFx.remove(i); } }
     public final int[] rare=new int[6]; public int hunted; public final HashMap<String,Float> gameLeft=new HashMap<>();
     static final float[] GAME_RICH={0f,0.3f,1.3f,1.2f,0.4f,0.5f,0.4f,0.7f,1.4f,1.5f,0.3f,0.1f,0.2f,1.0f};
     public static String regionKey(float x,float z){ return World.floorDiv(x,World.REG)+","+World.floorDiv(z,World.REG); }
@@ -637,11 +642,11 @@ public final class Game {
         t.dead=true; hunted++; int pi=t.cls-Defs.DEER; Unit kr=killer!=null&&killer.kind==0?killer:active; boolean byPlayerSide=killer==null||killer.kind!=2;
         float meat=MEAT[pi]*(0.85f+0.3f*rng.nextFloat())*(1f+0.05f*t.level)*(1f+(kr!=null?kr.am[Aug.A_MATS]:0f)+(kr!=null?0.04f*kr.tal[3]:0f)); float hide=meat*0.18f; float[] v={meat,hide,0,0}; giveMat(v);
         snd(Sfx.FOE_DIE,t.x,t.z); floatText(t.x,t.y+2.6f,t.z,"+"+(int)meat+" Food",0xe0c060); if(hide>=1f) floatText(t.x,t.y+3.3f,t.z,"+"+(int)hide+" Timber (hide)",0x70b050);
-        int g=1+t.level; gold+=g; if(kr!=null) gainXp(kr,Math.max(2,(long)(Defs.FOE[t.cls].xp*(0.6f+0.1f*t.level)))); if(rng.nextFloat()<0.05f) say("A fine kill: the "+t.name+" feeds the camp."); }
+        int g=1+t.level; gold+=g; lootPop(t.x,t.y+1.2f,t.z,14,0); lootPop(t.x,t.y+1.2f,t.z,0,0); if(kr!=null) gainXp(kr,Math.max(2,(long)(Defs.FOE[t.cls].xp*(0.6f+0.1f*t.level)))); if(rng.nextFloat()<0.05f) say("A fine kill: the "+t.name+" feeds the camp."); }
     void legendDrop(Unit killer,Unit t){
         int li=t.cls-Defs.LEG0; if(li<0||li>=6) return; int n=1+(rng.nextFloat()<0.4f?1:0)+(rng.nextFloat()<0.15f?1:0); rare[li]+=n;
         say("LEGENDARY TROPHY: "+n+" x "+Defs.RARE_NAME[li]+"! Use it to raise a special building or forge legendary gear.");
-        floatText(t.x,t.y+3.4f,t.z,"+"+n+" "+Defs.RARE_NAME[li],Defs.RARE_COLOR[li]); float[] v={90,40,10,10}; giveMat(v); giveItem(Item.gen(rng,t.level+3,rng.nextInt(5),4)); if(active!=null) snd(Sfx.FANFARE,active.x,active.z); }
+        floatText(t.x,t.y+3.4f,t.z,"+"+n+" "+Defs.RARE_NAME[li],Defs.RARE_COLOR[li]); for(int i=0;i<n+1;i++) lootPop(t.x,t.y+1.5f,t.z,13,li); float[] v={90,40,10,10}; giveMat(v); giveItem(Item.gen(rng,t.level+3,rng.nextInt(5),4)); if(active!=null) snd(Sfx.FANFARE,active.x,active.z); }
     // --- foraging camps ---
     public boolean canCamp(Team t){ return t!=null&&!t.temp&&t.order!=O_ATTACK; }
     public void orderCamp(Team t){ if(!canCamp(t)) return; t.path=null; t.order=O_CAMP; t.targetPoi=null; for(Unit m:t.members) m.target=null; say(t.name+" pitches a camp and sends out hunters."); }
@@ -920,7 +925,7 @@ public final class Game {
         if(t.dead||t.down) return; int attLv=src!=null?src.level:t.level; if(t.riding&&dmg>0){ t.riding=false; t.dismountT=8f; say(t.name+" is thrown from the saddle!"); } if(src!=null&&src.kind==0&&src.tal[0]>0) dmg*=1f+0.05f*src.tal[0]; if(t.kind==0&&t.tal[4]>0) dmg*=1f-0.04f*t.tal[4];
         if(Aug.any(t)||Aug.any(src)||t.markT>0||bannerNear(src)){ dmg=augHurt(src,t,dmg); if(dmg<0) return; }
         float a=armor(t); float red=a/(a+25+5*attLv); if(t.guard>0) red=Math.min(0.9f,red+0.55f); dmg*=(1-Math.min(0.85f,red));
-        t.hp-=dmg; t.flash=0.12f; snd(crit?Sfx.CRIT:Sfx.HIT,t.x,t.z); t.lastDmgT=0; floatText(t.x,t.y+2.2f,t.z,(crit?"!":"")+(int)Math.max(1,dmg),t.ally()?0xff6060:color);
+        t.hp-=dmg; t.flash=0.12f; if(t.hitT<=0&&dmg>=t.maxhp*0.04f) t.hitT=0.5f; snd(crit?Sfx.CRIT:Sfx.HIT,t.x,t.z); t.lastDmgT=0; floatText(t.x,t.y+2.2f,t.z,(crit?"!":"")+(int)Math.max(1,dmg),t.ally()?0xff6060:color);
         if(t.kind==2&&src!=null&&t.target==null) t.target=src;
         if(t.hp<=0&&tryPhoenix(t)){ if(src!=null&&Aug.any(src)) augOnHit(src,t,dmg); return; }
         if(t.hp<=0){ t.hp=0; die(src,t); }
@@ -928,11 +933,11 @@ public final class Game {
     }
     void die(Unit killer,Unit t){
         if(t.prey()){ huntKill(killer,t); return; }
-        if(t.kind==2){ t.dead=true; kills++; { int b=Math.max(0,Math.min(13,t.terr)); float m=(t.boss?6f:0.35f)*(0.6f+0.1f*t.level); if(t.home==null||t.boss) { float[] d=new float[4]; for(int i=0;i<4;i++) d[i]=YF[b][i]*m*(i==0?0.8f:0.5f)*(rng.nextFloat()<0.5f?1f:0f); { Unit km=killer!=null&&killer.kind==0?killer:active; float mm=(Aug.has(km,Aug.TREASURE)?1.3f:1f)*(1f+km.am[Aug.A_MATS]); if(mm!=1f) for(int i=0;i<4;i++) d[i]*=mm; } giveMat(d); } } snd(Sfx.FOE_DIE,t.x,t.z); snd(Sfx.COIN,t.x,t.z); Defs.Foe f=t.fc(); questKill(t); long xp=(long)(f.xp*(0.8f+0.2f*t.level)*(t.boss?4:1)*Terrain.XP[t.terr]); gainXp(killer!=null&&killer.kind==0?killer:active,xp);
+        if(t.kind==2){ t.dead=true; kills++; popX=t.x; popY=t.y+1.2f; popZ=t.z; popOn=true; { int b=Math.max(0,Math.min(13,t.terr)); float m=(t.boss?6f:0.35f)*(0.6f+0.1f*t.level); if(t.home==null||t.boss) { float[] d=new float[4]; for(int i=0;i<4;i++) d[i]=YF[b][i]*m*(i==0?0.8f:0.5f)*(rng.nextFloat()<0.5f?1f:0f); { Unit km=killer!=null&&killer.kind==0?killer:active; float mm=(Aug.has(km,Aug.TREASURE)?1.3f:1f)*(1f+km.am[Aug.A_MATS]); if(mm!=1f) for(int i=0;i<4;i++) d[i]*=mm; } giveMat(d); } } snd(Sfx.FOE_DIE,t.x,t.z); snd(Sfx.COIN,t.x,t.z); Defs.Foe f=t.fc(); questKill(t); long xp=(long)(f.xp*(0.8f+0.2f*t.level)*(t.boss?4:1)*Terrain.XP[t.terr]); gainXp(killer!=null&&killer.kind==0?killer:active,xp);
             int g=(int)((2+t.level*1.5f)*f.xp/10f*(0.6f+0.8f*rng.nextFloat())*(t.boss?3:1)*Terrain.GOLD[t.terr]); { Unit kr=killer!=null&&killer.kind==0?killer:active; if(Aug.has(kr,Aug.MIDAS)) g=(int)(g*1.5f); g=(int)(g*(1f+kr.am[Aug.A_GOLD])); g=(int)(g*(1f+0.06f*kr.tal[3])); if(kr.am[Aug.A_KILLHEAL]>0) kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*kr.am[Aug.A_KILLHEAL]); if(Aug.has(kr,Aug.SOUL)){ kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*0.15f); kr.sk1=kr.sk2=0; } } gold+=g; floatText(t.x,t.y+2.8f,t.z,"+"+g+"g",0xffd040); bountyKill(t); if(t.aug[0]>=0) grantRune(t.aug[0],t); if(t.aug[1]>=0) grantRune(t.aug[1],t); if(t.home!=null&&t.home.equals("march:rival")){ gainXp(active,(long)(t.level*60)); say("The rival wielder falls!"); }
             Unit kl=killer!=null&&killer.kind==0?killer:active; float dc=t.boss?1f:(0.14f+Terrain.LOOT[t.terr])*(Aug.has(kl,Aug.TREASURE)?1.3f:1f)*(1f+kl.am[Aug.A_LOOT]); float bf=(Aug.has(kl,Aug.BLAST)?0.4f:0f)+kl.am[Aug.A_BLAST]; if(bf>0&&!augRec){ augRec=true; try{ float bd=t.maxhp*bf; fx(1,t.x,t.y,t.z,0,0,6f,0.8f,0xff5000); for(Unit o:new ArrayList<>(units)){ if(o==t||o.dead||o.down||o.kind!=2||dist2xz(o.x,o.z,t.x,t.z)>36f) continue; hurt(kl,o,bd,0xff5000,false); } } finally { augRec=false; } }  if(rng.nextFloat()<dc){ int rar=t.boss?Math.max(1,rng.nextInt(5)):-1; giveItem(Item.gen(rng,t.level+(t.boss?2:0),rng.nextInt(5),rar)); }
-            if(rng.nextFloat()<0.05f) { potions++; say("Found a healing potion."); }
-            if(t.boss) say("The "+t.name+" is slain!"); if(Defs.isLegend(t.cls)) legendDrop(killer,t); }
+            if(rng.nextFloat()<0.05f) { potions++; lootPop(t.x,t.y+1.2f,t.z,16,0); say("Found a healing potion."); }
+            if(t.boss) say("The "+t.name+" is slain!"); if(Defs.isLegend(t.cls)) legendDrop(killer,t); popOn=false; { int nc=t.boss?5:2; for(int i=0;i<nc;i++) lootPop(t.x,t.y+1.2f,t.z,0,0); if(t.boss) lootPop(t.x,t.y+1.5f,t.z,1,0); } }
         else if(t.kind==0){ snd(Sfx.FALL,t.x,t.z); t.down=true; t.reviveT=40f; t.target=null; say(t.name+" has fallen!"); t.hasGoal=false; }
         else { t.dead=true; if(t.team!=null) t.team.members.remove(t); }
     }

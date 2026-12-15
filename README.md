@@ -25,6 +25,7 @@ conquering emperor. The Atlas (strategic map) and a fully open 3D world are one 
   **legendary gear** with unique effects.
 - **Animated characters:** KayKit heroes and skeletons, Quaternius animals and monsters, Kenney characters, an animated
   dragon; death animations and corpses; weapons held in the hand.
+- **Loot pops:** coins, gear, crystals, meat and trophies burst from kills and fly to your hero; bosses wear real crowns; foes flinch when hit.
 - Fully **offline**.
 
 ## Repository layout
