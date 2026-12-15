@@ -387,7 +387,9 @@ public final class Renderer implements GLSurfaceView.Renderer {
             mo=Models.get(pk); if(mo==null) mo=Models.get("d_barrel"); if(mo==null) return false; W*=s; if(vi==11||vi==12||vi==13) { m.model(mo,f.x,f.y,f.z,f.rot,W*0.8f,W*1.5f,W*0.8f,0xffffff,0xffffff); return true; } m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
         case World.K_PILLAR: { Models.Model dp=Models.get("d_pillar"); if(dp!=null){ float H=3.4f*s; m.model(dp,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); return true; } }
         mo=Models.get("p_pillar"); if(mo==null) return false; { float H=3.6f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); } return true;
-        case World.K_STALL: mo=Models.get(v%4==0?"p_stall0":v%4==1?"p_stall1":v%4==2?"qv_stand1":"qv_stand2"); if(mo==null) return false; { float W=3.2f; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
+        case World.K_STALL: mo=Models.get(v%4==0?"p_stall0":v%4==1?"p_stall1":v%4==2?"qv_stand1":"qv_stand2"); if(mo==null) return false; { float W=3.2f; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff);
+            String[] wk={"rq_potion1_filled","rq_book1_closed","rq_gold_ingots","rq_key1","rq_heart","rq_pouch"}; float ca=(float)Math.cos(f.rot),sa=(float)Math.sin(f.rot);
+            for(int q=0;q<3;q++){ Models.Model wm3=Models.get(wk[(v+q*2)%wk.length]); if(wm3==null) continue; float side=(q-1)*1.5f+(q==1?0.4f:0f); float wx=f.x+ca*side*1.9f,wz=f.z-sa*side*1.9f; float S=0.65f; m.model(wm3,wx,f.y,wz,f.rot+q*0.9f,S,S,S,0xffffff,0xffffff); } } return true;
         case World.K_CHEST: mo=Models.get(f.color==0x7a4aa0?(Models.get("rq_chest_ingots")!=null?"rq_chest_ingots":"d_chestg"):"d_chest"); if(mo==null) mo=Models.get("p_chest"); if(mo==null) return false; { float W=1.5f*s; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
         case World.K_CRYSTAL: mo=Models.get(Models.get("rq_crystal1")!=null?"rq_crystal"+(1+v%5):"p_crystal"); if(mo==null) return false; { float H=3.4f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); } return true;
         default: return false; }

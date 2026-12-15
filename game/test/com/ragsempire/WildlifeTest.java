@@ -25,4 +25,6 @@ public class WildlifeTest { static int fails=0; static void chk(boolean ok,Strin
     // camps
     g.hunted=0; Game.Team t=g.playerTeam(); g.mat[0]=10; float ge0=g.gameStock(t.x,t.z); g.orderCamp(t); chk(t.order==Game.O_CAMP,"camp order"); float fo=g.mat[0]; for(int i=0;i<2400;i++) g.update(0.05f); System.out.println("camp food "+fo+"->"+g.mat[0]+" stock "+ge0+"->"+g.gameStock(t.x,t.z)+" order="+t.order);
     chk(g.mat[0]>fo||t.order!=Game.O_CAMP,"camp produced nothing"); 
+    { Game g3=Game.newGame(5); Game.Team t3=g3.playerTeam(); for(int i=0;i<4;i++){ Game.Unit sd=g3.makeSoldier(1,3,g3.active.x+2+i,g3.active.z+3); sd.inWorld=true; sd.team=t3; t3.members.add(sd); g3.units.add(sd); }
+      for(Game.Unit u:new ArrayList<>(g3.units)) if(u.prey()) u.dead=true; g3.orderCamp(t3); int sp=0; for(int i=0;i<4800;i++){ g3.update(0.05f); } System.out.println("hunters: hunted="+g3.hunted+" order="+t3.order); chk(g3.hunted>0||t3.order!=Game.O_CAMP,"soldiers never hunted"); }
     System.out.println("FAILS="+fails); } }

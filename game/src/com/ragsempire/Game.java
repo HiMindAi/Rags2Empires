@@ -32,7 +32,7 @@ public final class Game {
     public static final int O_HOLD=0,O_MOVE=1,O_ATTACK=2,O_GARRISON=3,O_JOIN=4,O_JOINTEAM=5,O_CAMP=6;
     public static final String[] ORDER_NAME={"Holding","Marching","Attacking","Garrisoning","Joining you","Reinforcing","Camped (hunting)"};
     public static final class Team { public int id; public String name; public Unit leader; public final ArrayList<Unit> members=new ArrayList<>();
-        public int order,stance,targetTeam=-1; public ArrayList<float[]> path; public int pi; public float repathT; public float x,z,tx,tz; public String targetPoi; public boolean real,temp; public float campAcc; public int soldiers(){ int n=0; for(Unit u:members) if(u.kind!=0) n++; return n; }
+        public int order,stance,targetTeam=-1; public ArrayList<float[]> path; public int pi; public float repathT; public float x,z,tx,tz; public String targetPoi; public boolean real,temp; public float campAcc,campSpawn,campAssign; public int soldiers(){ int n=0; for(Unit u:members) if(u.kind!=0) n++; return n; }
         public int heroes(){ return members.size()-soldiers(); } }
 
     // ---------- state ----------
@@ -634,7 +634,7 @@ public final class Game {
         boolean fights=u.cls==Defs.AUROCH;
         if(fights&&u.target!=null&&!u.target.dead&&!u.target.down){ Unit t=u.target; float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz); if(d>22f){ u.target=null; return; } if(d>u.range()+t.radius()) step(u,dx,dz,dt,1.25f); else { u.face=(float)Math.atan2(dx,dz); if(u.atkCd<=0) basicAttack(u,t); } return; }
         if(u.target!=null&&u.target.dead) u.target=null;
-        if(threat!=null||u.fleeT>0){ if(threat!=null) { u.fleeT=2.2f; } u.fleeT-=dt; Unit f=threat!=null?threat:u.target; if(f!=null){ float dx=u.x-f.x,dz=u.z-f.z; step(u,dx+(float)Math.sin(u.grazeT*3)*3f,dz,dt,1.05f); } return; }
+        if(threat!=null||u.fleeT>0){ if(threat!=null) { u.fleeT=2.2f; } u.fleeT-=dt; Unit f=threat!=null?threat:u.target; if(f!=null){ float dx=u.x-f.x,dz=u.z-f.z; step(u,dx+(float)Math.sin(u.grazeT*3)*3f,dz,dt,f==active||f.riding?1.05f:0.55f); } return; }
         u.grazeT-=dt; if(u.grazeT<=0){ u.grazeT=4f+rng.nextFloat()*6f; float a=rng.nextFloat()*6.28f; u.wx=u.x+(float)Math.cos(a)*(5+rng.nextFloat()*8); u.wz=u.z+(float)Math.sin(a)*(5+rng.nextFloat()*8); u.hasGoal=rng.nextFloat()<0.55f; }
         if(u.hasGoal){ float dx=u.wx-u.x,dz=u.wz-u.z; if(dx*dx+dz*dz<2f) u.hasGoal=false; else step(u,dx,dz,dt,0.35f); } }
     static final float[] MEAT={14f,28f,42f,18f};
@@ -651,6 +651,11 @@ public final class Game {
     public boolean canCamp(Team t){ return t!=null&&!t.temp&&t.order!=O_ATTACK; }
     public void orderCamp(Team t){ if(!canCamp(t)) return; t.path=null; t.order=O_CAMP; t.targetPoi=null; for(Unit m:t.members) m.target=null; say(t.name+" pitches a camp and sends out hunters."); }
     float campDt;
+    boolean huntsPrey(Unit u){ return u==active||(u.team!=null&&u.team.order==O_CAMP); }
+    void campHunters(Team t,float dt){ t.campAssign-=dt; if(t.campAssign<=0){ t.campAssign=1.5f; for(Unit m:t.members){ if(m.dead||m.down||m.kind!=1||(m.target!=null&&!m.target.dead)) continue; Unit best=null; float bd=48f*48f; for(Unit o:units){ if(!o.prey()||o.dead) continue; float d2=dist2xz(o.x,o.z,t.x,t.z); if(d2<bd){ bd=d2; best=o; } } if(best!=null) m.target=best; } }
+        t.campSpawn-=dt; if(t.campSpawn>0) return; t.campSpawn=20f+rng.nextFloat()*10f; int n=0; for(Unit o:units) if(o.prey()&&!o.dead&&dist2xz(o.x,o.z,t.x,t.z)<50*50) n++; if(n>=2||gameStock(t.x,t.z)<40f) return;
+        float a=rng.nextFloat()*6.28f,d=18+rng.nextFloat()*10; float x=t.x+(float)Math.cos(a)*d,z=t.z+(float)Math.sin(a)*d; if(!world.walkable(x,z)) return; int b=world.biome(x,z); int type=b==World.B_SNOW||b==World.B_ROCK||b==World.B_ICE?Defs.ALPACA:b==World.B_SAVANNA||b==World.B_GRASS?(rng.nextBoolean()?Defs.AUROCH:Defs.DEER):Defs.DEER;
+        Unit p=makeFoe(type,Math.max(1,t.members.isEmpty()?1:t.members.get(0).level),x,z); p.inWorld=true; units.add(p); gameLeft.put(regionKey(t.x,t.z),gameStock(t.x,t.z)-MEAT[type-Defs.DEER]); }
     public float campFoodRate(Team t){ int hunters=Math.min(24,t.members.size()); return hunters*0.022f*Math.max(0.15f,Math.min(1.6f,GAME_RICH[Math.max(0,Math.min(13,world.biome(t.x,t.z)))])); }
     void campTick(Team t,float dt){
         float st=gameStock(t.x,t.z); float rate=campFoodRate(t); String k=regionKey(t.x,t.z);
@@ -658,7 +663,8 @@ public final class Game {
         if(mat[0]>=matCap()-1){ t.order=O_HOLD; say(t.name+" breaks camp: the larders are full."); return; }
         float take=Math.min(st,rate*dt); gameLeft.put(k,st-take); giveMat(new float[]{take,take*0.12f,0,0}); t.campAcc+=take;
         if(t.campAcc>=12f){ int n=(int)t.campAcc; t.campAcc-=n; if(t.real||dist2xz(t.x,t.z,active.x,active.z)<150*150) floatText(t.x,world.height(t.x,t.z)+3f,t.z,"+"+n+" Food (hunting)",0xe0c060); }
-        for(Unit m:t.members) if(!m.dead&&!m.down&&m.hp<m.maxhp) m.hp=Math.min(m.maxhp,m.hp+m.maxhp*0.01f*dt); }
+        for(Unit m:t.members) if(!m.dead&&!m.down&&m.hp<m.maxhp) m.hp=Math.min(m.maxhp,m.hp+m.maxhp*0.01f*dt);
+        if(t.real) campHunters(t,dt); }
     void gameRegen(float dt){ for(Map.Entry<String,Float> e:gameLeft.entrySet()){ String[] s=e.getKey().split(","); float cx=(Integer.parseInt(s[0])+0.5f)*World.REG,cz=(Integer.parseInt(s[1])+0.5f)*World.REG; float cap=160f*GAME_RICH[Math.max(0,Math.min(13,world.biome(cx,cz)))]; if(e.getValue()<cap) e.setValue(Math.min(cap,e.getValue()+cap*0.004f*dt)); } }
     // --- special buildings (built from legendary trophies) ---
     public int[] specialMat(int k){ return new int[]{k==3?60:30,k==2||k==3?40:60,k==0||k==4?80:50,k==1||k==5?60:20}; }
@@ -853,7 +859,7 @@ public final class Game {
 
     Unit nearestHostile(Unit u,float maxD){
         Unit best=null; float bd=maxD*maxD; boolean enemy=u.kind==2;
-        for(Unit o:units){ if(o.dead||o.down||o==u) continue; if(enemy==(o.kind==2)) continue; if(o.prey()&&u!=active) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=dx*dx+dz*dz; float lim=enemy?maxD*Terrain.STEALTH[o.terr]*(Aug.has(o,Aug.WRAITH)?0.55f:1f)*Math.max(0.3f,1f-o.am[Aug.A_STEALTH]):maxD; if(d<lim*lim&&d<bd){bd=d;best=o;} }
+        for(Unit o:units){ if(o.dead||o.down||o==u) continue; if(enemy==(o.kind==2)) continue; if(o.prey()&&!huntsPrey(u)) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=dx*dx+dz*dz; float lim=enemy?maxD*Terrain.STEALTH[o.terr]*(Aug.has(o,Aug.WRAITH)?0.55f:1f)*Math.max(0.3f,1f-o.am[Aug.A_STEALTH]):maxD; if(d<lim*lim&&d<bd){bd=d;best=o;} }
         return best; }
 
     void aiEnemy(Unit u,float dt){
@@ -878,7 +884,7 @@ public final class Game {
         int stance=t!=null?t.stance:0; boolean attacking=t!=null&&t.order==O_ATTACK;
         float refX=lead!=null&&lead!=u?lead.x:(t!=null?t.x:u.x), refZ=lead!=null&&lead!=u?lead.z:(t!=null?t.z:u.z);
         float scan=attacking?28:stance==2?26:stance==1?9:13; if(u==active) scan=10;
-        if(u.target==null||u.target.dead||rng.nextFloat()<dt*0.7f){ Unit tg=nearestHostile(u,scan); if(tg!=null&&stance!=2&&!attacking){ float rx=tg.x-refX,rz=tg.z-refZ; if(rx*rx+rz*rz>(scan+8)*(scan+8)) tg=null; } u.target=tg; }
+        boolean huntLock=u.target!=null&&!u.target.dead&&u.target.prey()&&t!=null&&t.order==O_CAMP; if(u.target==null||u.target.dead||(!huntLock&&rng.nextFloat()<dt*0.7f)){ Unit tg=nearestHostile(u,scan); if(tg!=null&&stance!=2&&!attacking){ float rx=tg.x-refX,rz=tg.z-refZ; if(rx*rx+rz*rz>(scan+8)*(scan+8)) tg=null; } u.target=tg; }
         Unit tg=u.target;
         if(tg!=null){ float dx=tg.x-u.x,dz=tg.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz); float range=u.range()+tg.radius();
             if(d>range){ if(stance!=1||d<range+3) step(u,dx,dz,dt,1f); } else { u.face=(float)Math.atan2(dx,dz); if(u.atkCd<=0) basicAttack(u,tg); if(u.kind==0) autoSkills(u); }
@@ -911,7 +917,7 @@ public final class Game {
     // ---------- combat ----------
     public void playerAttack(Unit u){ if(u.atkCd>0||u.stun>0) return; Unit t=pickTarget(u,u.range()+1.5f+(u.style()==0?0.5f:6f)); if(t!=null){ u.face=(float)Math.atan2(t.x-u.x,t.z-u.z); basicAttack(u,t);} else { u.atkCd=0.35f; u.attackAnim=0.25f; } }
     Unit pickTarget(Unit u,float maxD){
-        Unit best=null; float bs=1e9f; for(Unit o:units){ if(o.dead||o.kind!=2) continue; if(o.prey()&&u!=active) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=(float)Math.sqrt(dx*dx+dz*dz); if(d>maxD+o.radius()) continue;
+        Unit best=null; float bs=1e9f; for(Unit o:units){ if(o.dead||o.kind!=2) continue; if(o.prey()&&!huntsPrey(u)) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=(float)Math.sqrt(dx*dx+dz*dz); if(d>maxD+o.radius()) continue;
             float ang=Math.abs(angDiff((float)Math.atan2(dx,dz),u.face)); float score=d+ang*3f; if(ang>1.6f&&d>2.5f) continue; if(score<bs){bs=score;best=o;} } return best; }
     static float angDiff(float a,float b){ float d=a-b; while(d>3.14159f) d-=6.28318f; while(d<-3.14159f) d+=6.28318f; return d; }
     void basicAttack(Unit u,Unit t){

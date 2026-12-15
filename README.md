@@ -18,7 +18,7 @@ conquering emperor. The Atlas (strategic map) and a fully open 3D world are one 
 - **Bounty boards:** wanted outlaws, slay contracts and rare **legendary beast hunts**.
 - **Wildlife and hunting:** peaceful deer, stags, aurochs and alpacas you can hunt for Food and hides; hostile wolves,
   bears, spiders, rats, wasps, bulls and foxes.
-- **Foraging camps:** an army can pitch a temporary camp and hunt the local game to refill its food; each region's game
+- **Foraging camps:** an army can pitch a temporary camp; its soldiers go out and hunt real animals to refill its food; each region's game
   stock runs down and slowly regrows.
 - **Legendary trophies:** six legendary beasts drop rare trophies used to raise one **special building** per settlement
   (Frostfang Lodge, Thunderhorn Hall, Silkweaver Loom, Royal Apiary, Dawn Shrine, Emberforge) and to forge
@@ -68,5 +68,5 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - The renderer uses vertex colours only (no texture mapping); models are stylised low-poly.
 - Rigid-part skinning leaves small gaps at joints on some animals.
 - Some effects, mesas and the warlord crown are still procedural shapes.
-- Hunting by camped armies is abstract (tents, fire and food income, no visible hunting parties).
+- Camp hunting is simple: soldiers chase and kill nearby game, and the camp also earns a steady background food income.
 - The APK is large (30+ MB); it carries the whole Unciv base.
