@@ -18,6 +18,7 @@ conquering emperor. The Atlas (strategic map) and a fully open 3D world are one 
 - **Bounty boards:** wanted outlaws, slay contracts and rare **legendary beast hunts**.
 - **Wildlife and hunting:** peaceful deer, stags, aurochs and alpacas you can hunt for Food and hides; hostile wolves,
   bears, spiders, rats, wasps, bulls and foxes.
+- **Signature talents:** every hero has an 8th, class-specific talent (20 classes, 5 ranks each).
 - **Foraging camps:** an army can pitch a temporary camp; its soldiers go out and hunt real animals to refill its food; each region's game
   stock runs down and slowly regrows.
 - **Legendary trophies:** six legendary beasts drop rare trophies used to raise one **special building** per settlement

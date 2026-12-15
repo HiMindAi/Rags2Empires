@@ -290,8 +290,8 @@ public final class HudView extends View {
         final int rc=g.respecCost(h); button(c,W-u(24)-u(150),y,u(150),u(30),"Reset ("+rc+"g)",g.talentSpent(h)>0&&g.gold>=rc?0xcc7a3a2a:0x88444444,()->{ if(!g.respecTalents(h)) showToast("Nothing to reset or not enough gold"); });
         txt(c,"One point per level gained after level 1. Each talent has up to "+Game.TAL_MAX+" ranks.",x,y+u(48),10,0xffaaddff);
         listBegin(u(112)); float ly=listRect.top-scroll,rowH=u(56); c.save(); c.clipRect(listRect);
-        for(int k=0;k<7;k++){ final int kk=k; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(4),0x88202a3a,0x44ffffff);
-            txt(c,Game.TAL_NAME[k]+"   rank "+h.tal[k]+"/"+Game.TAL_MAX,u(34),ly+u(18),13,0xffffff); txt(c,Game.TAL_DESC[k],u(34),ly+u(36),10,0xffaaddff);
+        for(int k=0;k<8;k++){ final int kk=k; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(4),0x88202a3a,0x44ffffff);
+            txt(c,(k==7?"\u2605 "+Aug.SIG_NAME[h.cls%Aug.SIG_NAME.length]:Game.TAL_NAME[k])+"   rank "+h.tal[k]+"/"+Game.TAL_MAX,u(34),ly+u(18),13,k==7?0xffffd060:0xffffff); txt(c,k==7?Aug.sigDesc(h.cls):Game.TAL_DESC[k],u(34),ly+u(36),10,0xffaaddff);
             for(int r=0;r<Game.TAL_MAX;r++){ p.setColor(r<h.tal[k]?0xffffd060:0x55808890); c.drawCircle(u(250)+r*u(16),ly+u(14),u(5),p); }
             boolean can=g.talentPoints(h)>0&&h.tal[k]<Game.TAL_MAX; button(c,W-u(24)-u(110),ly+u(10),u(100),u(32),h.tal[k]>=Game.TAL_MAX?"Maxed":"Train +1",can?0xcc2a8a4a:0x88444444,()->{ g.spendTalent(h,kk); }); }
             ly+=rowH; }

@@ -53,6 +53,11 @@ public final class Aug {
     public static final int[] TIER=new int[N]; public static final int[][] ATOMS=new int[N][]; public static final float[][] VALS=new float[N][];
     public static final String[] NAME=new String[N]; public static final String[] DESC=new String[N]; public static final int[] COLOR=new int[N];
     static String fmtAtom(int a,float v){ boolean pct1=(a==A_REGEN||a==A_AURAREGEN); if(v<0){ if(a==A_TAKEN) return String.format("%d%% more damage taken",Math.round(-v*100)); if(a==A_HP) return String.format("-%d%% max health",Math.round(-v*100)); if(a==A_SPEED) return String.format("-%d%% movement speed",Math.round(-v*100)); } return pct1?String.format(TXT[a],v*100):String.format(TXT[a],Math.round(v*100)); }
+    /** Class signature talent: per class a name and an atom; each rank grants BASE*0.22 of that atom. */
+    public static final String[] SIG_NAME={"Street Cunning","Shield Wall","Eagle Eye","Arcane Surge","Shadowstep","Holy Light","Grave Pact","Blood Rage","Mending Hands","Wild Bond","Hex Mastery","Inner Focus","Rousing Song","Iron Bulwark","Living Thorns","Perfect Form","Tempest","Unbreakable","Killing Edge","Warlord's Will"};
+    public static final int[] SIG_ATOM={A_DODGE,A_BLOCK,A_FULL,A_CHAIN,A_DOUBLE,A_AURAREGEN,A_KILLHEAL,A_BERSERK,A_REGEN,A_POISON,A_BURN,A_ATKSPD,A_AURADMG,A_ARMOR,A_THORNS,A_DOUBLE,A_STUN,A_TAKEN,A_LOW,A_AURADMG};
+    public static float sigVal(int cls,int rank){ return BASE[SIG_ATOM[cls%SIG_ATOM.length]]*0.22f*rank; }
+    public static String sigDesc(int cls){ int a=SIG_ATOM[cls%SIG_ATOM.length]; return fmtAtom(a,sigVal(cls,1))+" per rank"; }
     static String roman(int n){ String[] r={"","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"}; return n<r.length?r[n]:"#"+n; }
     static {
         for(int k=0;k<LEGACY;k++){ NAME[k]=LNAME[k]; DESC[k]=LDESC[k]; COLOR[k]=LCOLOR[k]; TIER[k]=3; }
@@ -72,5 +77,6 @@ public final class Aug {
     public static String tierName(int k){ return k<LEGACY?"Legendary":TIER[k]==0?"Rare":TIER[k]==1?"Epic":"Mythic"; }
     public static void apply(Game.Unit u){ float[] am=null; for(int s=0;s<2;s++){ int k=u.aug[s]; if(k>=LEGACY&&k<N){ if(am==null) am=new float[NA]; for(int i=0;i<ATOMS[k].length;i++) am[ATOMS[k][i]]+=VALS[k][i]; } } if(u.kind==0) for(int g=0;g<5;g++){ Item it=u.gear[g]; if(it==null||it.legend<=0) continue; if(am==null) am=new float[NA];
             switch(it.legend){ case 1: am[A_TAKEN]+=0.12f; break; case 2: am[A_DMG]+=0.25f; break; case 3: am[A_SPEED]+=0.15f; break; case 4: am[A_LIFESTEAL]+=0.05f; break; case 5: am[A_REGEN]+=0.015f; am[A_XP]+=0.15f; break; default: am[A_BURN]+=0.35f; } }
+        if(u.kind==0&&u.tal[7]>0){ if(am==null) am=new float[NA]; am[SIG_ATOM[u.cls%SIG_ATOM.length]]+=sigVal(u.cls,u.tal[7]); }
         u.am=am==null?ZERO:am; }
 }

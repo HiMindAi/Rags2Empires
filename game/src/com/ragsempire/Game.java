@@ -10,7 +10,7 @@ public final class Game {
         public int cls;  // hero class idx or Foe idx
         public String name; public int level=1; public long xp;
         public float x,y,z,face,hp,maxhp,speed=5f; public int terr; public float terrT,vx,vz,envAcc,terrFx; public int qStage,qType,qNeed,qProg,qMask; public String qTarget="";
-        public final Item[] gear=new Item[5]; public final int[] aug={-1,-1}; public final int[] tal=new int[7]; public int mount; public boolean riding; public float dismountT; public float[] am=Aug.ZERO; public float burnT,burnDps,burnAcc,slowT,phoenixCd,augFxT,bulwarkCd,markT,auraT;
+        public final Item[] gear=new Item[5]; public final int[] aug={-1,-1}; public final int[] tal=new int[8]; public int mount; public boolean riding; public float dismountT; public float[] am=Aug.ZERO; public float burnT,burnDps,burnAcc,slowT,phoenixCd,augFxT,bulwarkCd,markT,auraT;
         public float mv,atkCd,sk1,sk2,stun,guard,warcry,poison,poisonDps,life,flash,anim,attackAnim,regenDelay,lastDmgT;
         public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home;
         public int squad; public float reviveT; public boolean down; public int soldierStyle;
@@ -141,9 +141,9 @@ public final class Game {
     public static final int TAL_MAX=5;
     public int talentSpent(Unit h){ int s=0; for(int v:h.tal) s+=v; return s; }
     public int talentPoints(Unit h){ return Math.max(0,h.level-1-talentSpent(h)); }
-    public boolean spendTalent(Unit h,int k){ if(h==null||h.kind!=0||k<0||k>=7||h.tal[k]>=TAL_MAX||talentPoints(h)<=0) return false; h.tal[k]++; float f=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*f); say(h.name+" trains "+TAL_NAME[k]+" (rank "+h.tal[k]+")."); snd(Sfx.LEVEL,h.x,h.z); return true; }
+    public boolean spendTalent(Unit h,int k){ if(h==null||h.kind!=0||k<0||k>=8||h.tal[k]>=TAL_MAX||talentPoints(h)<=0) return false; h.tal[k]++; float f=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*f); if(k==7) Aug.apply(h); say(h.name+" trains "+(k==7?Aug.SIG_NAME[h.cls%Aug.SIG_NAME.length]:TAL_NAME[k])+" (rank "+h.tal[k]+")."); snd(Sfx.LEVEL,h.x,h.z); return true; }
     public int respecCost(Unit h){ return 40*h.level; }
-    public boolean respecTalents(Unit h){ if(h==null||talentSpent(h)==0||gold<respecCost(h)) return false; gold-=respecCost(h); Arrays.fill(h.tal,0); float f=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*f); say(h.name+"'s talents are reset."); return true; }
+    public boolean respecTalents(Unit h){ if(h==null||talentSpent(h)==0||gold<respecCost(h)) return false; gold-=respecCost(h); Arrays.fill(h.tal,0); Aug.apply(h); float f=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*f); say(h.name+"'s talents are reset."); return true; }
     public boolean changeClass(Unit h,int cls){ if(cls<=0||cls>=Defs.CLASS.length) return false; int cost=20*h.level; if(gold<cost) return false; gold-=cost; h.cls=cls; h.maxhp=computeMaxHp(h); h.hp=Math.min(h.hp,h.maxhp); say(h.name+" now fights as a "+Defs.CLASS[cls].name+"."); return true; }
 
     // ---------- items ----------
@@ -1165,7 +1165,7 @@ public final class Game {
             { JSONArray ra=o.optJSONArray("rts"); if(ra!=null) for(int i=0;i<ra.length();i++){ String[] kv=ra.getString(i).split("\\|"); if(kv.length==3){ Route r=new Route(); r.a=kv[0]; r.b=kv[1]; r.susp=Float.parseFloat(kv[2]); r.ambT=90f+g.rng.nextFloat()*90f; World.Poi pa=g.findPoi(r.a),pb=g.findPoi(r.b); r.dist=(pa!=null&&pb!=null)?g.routeDist(pa,pb):0f; g.routes.add(r); } } }
             g.uncivId=o.optString("uid","");g.uncivCities=o.optString("ucit","");g.uncivGold=o.optInt("ugold");g.uncivTechs=o.optInt("utech");g.uncivTurns=o.optInt("uturn");g.crowned=o.optBoolean("crowned");g.empire=o.optBoolean("empire");g.kingdom=o.optString("kingdom","Kingdom");g.lastRest=o.optString("rest","Mudgate");g.restX=(float)o.optDouble("rx",26);g.restZ=(float)o.optDouble("rz",26);g.recruitSeed=o.optInt("rs",1);g.teamSeq=o.optInt("tseq",1);g.armySeq=o.optInt("aseq",1);
             JSONArray hs=o.getJSONArray("heroes"); for(int i=0;i<hs.length();i++){ JSONObject j=hs.getJSONObject(i); Unit h=g.makeHero(j.getString("n"),j.getInt("c"),j.getInt("l")); h.xp=j.getLong("x");
-                h.mount=j.optInt("mt",0); { JSONArray tl=j.optJSONArray("tl"); if(tl!=null) for(int q=0;q<7&&q<tl.length();q++) h.tal[q]=tl.getInt(q); } { JSONArray au=j.optJSONArray("au"); if(au!=null&&au.length()>=2){ h.aug[0]=au.getInt(0); h.aug[1]=au.getInt(1); Aug.apply(h); } }
+                h.mount=j.optInt("mt",0); { JSONArray tl=j.optJSONArray("tl"); if(tl!=null) for(int q=0;q<8&&q<tl.length();q++) h.tal[q]=tl.getInt(q); Aug.apply(h); } { JSONArray au=j.optJSONArray("au"); if(au!=null&&au.length()>=2){ h.aug[0]=au.getInt(0); h.aug[1]=au.getInt(1); Aug.apply(h); } }
                 JSONArray ga=j.getJSONArray("g"); for(int k=0;k<5;k++) if(!ga.isNull(k)) h.gear[k]=Item.fromJson(ga.getJSONObject(k)); h.maxhp=g.computeMaxHp(h); h.hp=Math.min(h.maxhp,(float)j.getDouble("hp")); h.down=j.optBoolean("down"); h.reviveT=10f; h.qStage=j.optInt("qs",0);h.qType=j.optInt("qt");h.qNeed=j.optInt("qn");h.qProg=j.optInt("qp");h.qMask=j.optInt("qm");h.qTarget=j.optString("qg",""); h.maxhp=g.computeMaxHp(h); h.hp=Math.min(h.maxhp,(float)j.getDouble("hp")); if(i>0&&h.qStage==0&&h.qNeed==0) g.newQuest(h); g.roster.add(h); }
             JSONArray ts=o.optJSONArray("teams");
             if(ts==null||ts.length()==0){ Team t=g.newTeam("Company"); for(Unit h:g.roster) g.addToTeam(t,h); t.leader=g.roster.get(0); t.x=g.restX; t.z=g.restZ; }
