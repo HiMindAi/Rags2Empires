@@ -1,0 +1,584 @@
+package com.ragsempire;
+import android.content.Context;
+import android.graphics.*;
+import android.view.MotionEvent;
+import android.view.View;
+import java.util.*;
+
+/** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
+public final class HudView extends View {
+    public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16;
+    private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
+    private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
+    private float W,H; private Bitmap mini; private int[] lastMini;
+    private static final class Reg { RectF r=new RectF(); Runnable click; Runnable down,up; }
+    private ArrayList<Reg> regs=new ArrayList<>(), nextRegs=new ArrayList<>();
+    private static final class Ptr { int panel; int kind; float sx,sy,lx,ly; boolean moved; Reg reg; } // kind: 0 joy,1 cam,2 reg,3 menu
+    private final HashMap<Integer,Ptr> ptrs=new HashMap<>();
+    private float joyCx,joyCy,joyR,thumbX,thumbY; private boolean joyOn;
+    private float scroll,scrollMax; private RectF listRect=new RectF();
+    private int selHero,shopTab,augConfirm=-1; private World.Poi hubPoi; private String toast=""; private float toastT;
+
+    public HudView(Context c,Renderer r,Host h){ super(c); rend=r; host=h; d=c.getResources().getDisplayMetrics().density; tp.setTypeface(Typeface.DEFAULT_BOLD); }
+
+    void open(int s){ screen=s; scroll=0; if(game!=null) synchronized(game){ boolean wasAtlas=atlasOn; game.paused=(s!=S_NONE&&s!=S_TITLE&&s!=S_ATLAS);
+            if(s==S_ATLAS&&!atlasOn){ atlasOn=true; prevCmd=game.command; game.command=true; game.inX=game.inZ=0; atlasCx=game.active.x; atlasCz=game.active.z; atlasMode=0; selPoi=null; Game.Team pt=game.playerTeam(); selTeam=pt!=null?pt.id:-1; }
+            else if(s!=S_ATLAS&&atlasOn){ atlasOn=false; game.command=prevCmd; game.simSpeed=1; atlasMode=0; }
+            rend.atlasOpen=(s==S_ATLAS); if(s==S_NONE) game.inX=game.inZ=0; }
+        else { atlasOn=false; rend.atlasOpen=false; } }
+    private boolean atlasOn,prevCmd; private float atlasCx,atlasCz,mpp=3f; private int selTeam=-1,atlasMode; private String selPoi; private float sL,sR,mL,mR;
+    private final HashMap<Long,Bitmap> tiles=new HashMap<>(); private final HashMap<Long,long[]> tileInfo=new HashMap<>(); private int builtThisFrame;
+    public void showToast(String s){ toast=s; toastT=2.5f; }
+
+    // ---------------- drawing helpers ----------------
+    float u(float v){ return v*d; }
+    void txt(Canvas c,String s,float x,float y,float size,int col,Paint.Align al,boolean shadow){
+        tp.setTextSize(size*d); tp.setTextAlign(al); if(shadow){ tp.setColor(0xaa000000); c.drawText(s,x+1.5f*d,y+1.5f*d,tp);} tp.setColor(col|0xff000000); c.drawText(s,x,y,tp); }
+    void txt(Canvas c,String s,float x,float y,float size,int col){ txt(c,s,x,y,size,col,Paint.Align.LEFT,true); }
+    float tw(String s,float size){ tp.setTextSize(size*d); return tp.measureText(s); }
+    void rrect(Canvas c,float x,float y,float w,float h,int fill,int stroke){ rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.FILL); p.setColor(fill); c.drawRoundRect(rf,u(8),u(8),p); if(stroke!=0){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(stroke); c.drawRoundRect(rf,u(8),u(8),p); p.setStyle(Paint.Style.FILL);} }
+    Reg reg(float x,float y,float w,float h,Runnable click){ Reg g=new Reg(); g.r.set(x,y,x+w,y+h); g.click=click; if(g.r.intersect(listRect.isEmpty()?new RectF(0,0,W,H):(inList?listRect:new RectF(0,0,W,H)))) nextRegs.add(g); else return null; return g; }
+    boolean inList;
+    void button(Canvas c,float x,float y,float w,float h,String label,int bg,Runnable r){
+        if(inList&&(y+h<listRect.top||y>listRect.bottom)) return; rrect(c,x,y,w,h,bg,0x66ffffff); txt(c,label,x+w/2,y+h/2+u(5),14,0xffffff,Paint.Align.CENTER,true); reg(x,y,w,h,r); }
+    void bar(Canvas c,float x,float y,float w,float h,float f,int col){ f=Math.max(0,Math.min(1,f)); rf.set(x,y,x+w,y+h); p.setColor(0xaa000000); c.drawRoundRect(rf,u(3),u(3),p); rf.set(x+u(1),y+u(1),x+u(1)+(w-u(2))*f,y+h-u(1)); p.setColor(col|0xff000000); c.drawRoundRect(rf,u(3),u(3),p); }
+    void circleBtn(Canvas c,float cx,float cy,float r,String label,int col,float cdFrac,Runnable down,Runnable up,Runnable click){
+        p.setStyle(Paint.Style.FILL); p.setColor(0x88000000|(col&0xffffff)); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2)); p.setColor(0xccffffff); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.FILL);
+        if(cdFrac>0){ p.setColor(0xaa000000); rf.set(cx-r,cy-r,cx+r,cy+r); c.drawArc(rf,-90,360*cdFrac,true,p); }
+        txt(c,label,cx,cy+u(4),r/d>40?15:11,0xffffff,Paint.Align.CENTER,true);
+        Reg g=new Reg(); g.r.set(cx-r,cy-r,cx+r,cy+r); g.click=click; g.down=down; g.up=up; nextRegs.add(g); }
+
+    // ---------------- main draw ----------------
+    @Override protected void onDraw(Canvas c){
+        W=getWidth(); H=getHeight(); nextRegs=new ArrayList<>(); inList=false; listRect.setEmpty();
+        Game g=game;
+        if(screen==S_TITLE||g==null){ drawTitle(c); }
+        else synchronized(g){
+            if(screen!=S_ATLAS&&(screen==S_NONE||screen>=S_PAUSE)) drawHud(c,g);
+            if(screen!=S_NONE) drawMenu(c,g);
+        }
+        if(toastT>0){ toastT-=0.033f; txt(c,toast,W/2,H*0.3f,18,0xffe080,Paint.Align.CENTER,true); }
+        regs=nextRegs; postInvalidateDelayed(33);
+    }
+
+    void drawTitle(Canvas c){
+        p.setColor(0x55000000); c.drawRect(0,0,W,H,p);
+        txt(c,"RAGS TO EMPIRE",W/2,H*0.26f,40,0xffd24a,Paint.Align.CENTER,true);
+        txt(c,"From homeless orphan to king to conquering emperor",W/2,H*0.26f+u(30),15,0xffffff,Paint.Align.CENTER,true);
+        float bw=u(250),bh=u(46),x=W/2-bw/2,y=H*0.40f; boolean save=host.hasSave();
+        if(save){ button(c,x,y,bw,bh,"Continue",0xcc2a7a3a,()->{host.continueGame();}); y+=bh+u(10); }
+        button(c,x,y,bw,bh,"New Game",0xcc3a5a9a,()->{host.newGame();}); y+=bh+u(10);
+        button(c,x,y,bw,bh,"How to Play",0xcc6a5a2a,()->open(S_HELP)); y+=bh+u(10);
+        button(c,x,y,bw,bh,"Unciv Empire (grand strategy)",0xcc7a3a3a,()->host.launchAtlas());
+        if(screen==S_HELP) drawMenu(c,null);
+    }
+
+    void drawHud(Canvas c,Game g){
+        Game.Unit a=g.active; Renderer.HudData hd=rend.hud;
+        // enemy bars / floating text
+        if(hd!=null&&screen==S_NONE){
+            for(Renderer.Bar b:hd.bars){ float bw=u(b.boss?80:44); bar(c,b.x-bw/2,b.y,bw,u(b.boss?7:5),b.frac,b.ally?0x40d060:b.boss?0xd040ff:0xe03030); if(b.name!=null&&(b.boss||b.ally)) txt(c,b.name+" L"+b.level,b.x,b.y-u(3),b.boss?12:10,b.boss?0xffa0ff:0xc0ffc0,Paint.Align.CENTER,true); }
+            for(Renderer.TextP t:hd.texts) txt(c,t.s,t.x,t.y,15,t.color,Paint.Align.CENTER,true);
+        }
+        // top-left hero panel
+        float x=u(8),y=u(8); rrect(c,x,y,u(190),u(56),0x99101018,0x55ffffff);
+        txt(c,a.name,x+u(8),y+u(18),13,0xffffff); txt(c,"L"+a.level+" "+Defs.CLASS[a.cls].name,x+u(8),y+u(33),11,0xffd24a);
+        bar(c,x+u(8),y+u(37),u(174),u(8),a.hp/a.maxhp,0xe04040); bar(c,x+u(8),y+u(47),u(174),u(5),(float)a.xp/Game.xpNeed(a.level),0x4090ff);
+        txt(c,(int)a.hp+"/"+(int)a.maxhp,x+u(182),y+u(33),10,0xffffff,Paint.Align.RIGHT,true);
+        float ry=y+u(60); for(int i=0;i<g.roster.size()&&i<8;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,u(150),u(17),act?0xaa304060:0x88101018,act?0xffffd24a:0x33ffffff);
+            txt(c,h.name.split(" ")[0]+" L"+h.level+(h.down?" ✝":"")+(h.team!=a.team?" ⚑":""),x+u(5),ry+u(12.5f),10,h.down?0xff6060:0xffffff); bar(c,x+u(92),ry+u(6),u(54),u(6),h.hp/h.maxhp,0x40d060);
+            Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.active=h; h.hasGoal=false; } }); ry+=u(18.5f); }
+        // top centre
+        float cx=W/2-u(60); rrect(c,cx-u(70),u(6),u(340),u(24),0x99101018,0x55ffffff);
+        txt(c,g.title()+" · "+g.gold+"g · ♥"+g.potions+(g.starving?" · FAMINE":" · F"+(int)g.mat[0]+" T"+(int)g.mat[1]+" S"+(int)g.mat[2]+" I"+(int)g.mat[3]),cx-u(62),u(23),12,g.starving?0xffff6060:0xffe080); if(a!=null){ txt(c,Terrain.name(a.terr)+" · "+Terrain.TIP[a.terr].split("[.,:] ")[0]+(g.blessT>0?" · BLESSED "+(int)g.blessT+"s":""),cx-u(62),u(37),11,g.blessT>0?0xffc080ff:Terrain.COLOR[a.terr]|0xff000000);
+            Game.Ev ne=null; float nd=1e9f; for(Game.Ev e:g.events){ float dx=e.x-a.x,dz=e.z-a.z,d2=dx*dx+dz*dz; if(d2<nd){ nd=d2; ne=e; } } if(ne!=null){ float dx=ne.x-a.x,dz=ne.z-a.z; String[] dirs={"E","SE","S","SW","W","NW","N","NE"}; int di=((int)Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8; txt(c,"◆ "+Game.EV_NAME[ne.type]+" · "+(int)Math.sqrt(nd)+" m "+dirs[di]+(ne.type==Game.EV_RAID?(ne.sieging?"  SIEGE raiders "+ne.raidAlive+" / defenders "+ne.defAlive:(ne.march!=null?"  WARBAND: "+ne.raidAlive+" marching":"  ("+(int)ne.ttl+"s)")):""),cx-u(62),u(49),11,0xff000000|Game.EV_COLOR[ne.type]); } }
+        { Game.Bounty tb=null; for(Game.Bounty b:g.bounties){ if(tb==null||(!b.done&&tb.done)) tb=b; } if(tb!=null&&screen==S_NONE){ String s=tb.done?"Bounty done: claim at a town board":(tb.type==0?tb.title+" "+tb.prog+"/"+tb.need:tb.title+" — "+dirText(g,tb.wx,tb.wz)); txt(c,s,W/2-u(60)+u(55),u(62),10,tb.done?0xffffd060:0xffc0ff90,Paint.Align.CENTER,true); } }
+        String hint=g.hint(); txt(c,hint,W/2-u(60)+u(55),u(46),11,0xffffff,Paint.Align.CENTER,true);
+        // log
+        float ly=H-u(14); for(int i=g.log.size()-1;i>=0;i--){ txt(c,g.log.get(i),u(210),ly,11,0xffffff); ly-=u(15); }
+        // minimap
+        if(hd!=null&&hd.mini!=null) drawMini(c,hd,g);
+        // right column
+        float rx=W-u(30);
+        circleBtn(c,rx,u(30),u(21),"☰",0x333355,0,null,null,()->open(S_PAUSE));
+        circleBtn(c,rx,u(80),u(21),g.command?"3D":"Map",g.command?0xaa6020:0x205080,0,null,null,()->{ g.command=!g.command; rend.commandView=g.command; rend.panX=rend.panZ=0; if(g.command){ g.inX=g.inZ=0; } showToast(g.command?"Command view: tap ground to move squad, tap enemy to attack":"Direct control"); });
+        circleBtn(c,rx,u(130),u(21),"⇄",0x205060,0,null,null,()->{ g.switchHero(1); });
+        Game.Team ptm=g.playerTeam(); int stn=ptm!=null?ptm.stance:0;
+        circleBtn(c,rx,u(180),u(21),stn==0?"Fol":stn==1?"Hold":"Chg",0x504020,0,null,null,()->{ if(ptm!=null){ ptm.stance=(ptm.stance+1)%3; showToast(ptm.stance==0?"Team: follow & defend":ptm.stance==1?"Team: hold position":"Team: charge enemies"); } });
+        circleBtn(c,W-u(200),u(32),u(22),"Atlas",0x6a4a1a,0,null,null,()->{ open(S_ATLAS); });
+        // action buttons
+        float ar=u(46); circleBtn(c,W-u(72),H-u(72),ar,"ATK",0xb03030,0,()->g.attackHeld=true,()->g.attackHeld=false,null);
+        Defs.Cls cl=Defs.CLASS[a.cls];
+        skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124));
+        circleBtn(c,W-u(196),H-u(100),u(22),"♥"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); });
+        if(a!=null&&a.mount>0&&!g.command) circleBtn(c,W-u(60),H-u(228),u(26),a.riding?"Dismount":a.dismountT>0?(int)Math.ceil(a.dismountT)+"s":"Ride",a.riding?0x2a6a8a:0x6a4a2a,0,null,null,()->g.toggleRide(g.active));
+        if((g.gatherTarget!=null||g.gathering)&&!g.command) circleBtn(c,W-u(60),H-u(160),u(26),g.gathering?"...":g.gatherLabel(),0x7a6a2a,g.gathering?1f-g.gatherProg:0,null,null,()->g.startGather());
+        World.Poi hub=g.hub(); if(hub!=null&&!g.command) circleBtn(c,W-u(210),H-u(48),u(28),"Enter",0x2a7a3a,0,null,null,()->{ hubPoi=hub; open(S_HUB); });
+        // joystick
+        joyR=u(62); joyCx=u(100); joyCy=H-u(96); p.setColor(0x44ffffff); c.drawCircle(joyCx,joyCy,joyR,p); p.setColor(0x88ffffff); c.drawCircle(joyCx+(joyOn?thumbX:0),joyCy+(joyOn?thumbY:0),u(26),p);
+        if(g.command){ txt(c,"COMMAND VIEW — tap ground to move party, tap enemy to focus",W/2,H-u(8),11,0xffd070,Paint.Align.CENTER,true); }
+    }
+    void skillBtn(Canvas c,Game g,Game.Unit a,int i,float cx,float cy){
+        int s=g.skillId(a,i); float cd=g.skillCd(a,i); float f=cd>0?cd/Defs.SKILL_CD[s]:0; String n=Defs.SKILL_NAME[s]; String lab=n.length()>7?n.substring(0,7):n;
+        circleBtn(c,cx,cy,u(30),lab,0x305090,f,()->{ g.castSkill(g.active,i); },null,null); }
+    void drawMini(Canvas c,Renderer.HudData hd,Game g){
+        float r=u(52),cx=W-u(120)-r+u(30),cy=u(30)+r+u(4); cx=W-u(66)-r; 
+        if(mini==null){ mini=Bitmap.createBitmap(40,40,Bitmap.Config.ARGB_8888); }
+        if(hd.mini!=lastMini){ mini.setPixels(hd.mini,0,40,0,0,40,40); lastMini=hd.mini; }
+        c.save(); path.reset(); path.addCircle(cx,cy,r,Path.Direction.CW); c.clipPath(path); rf.set(cx-r,cy-r,cx+r,cy+r);
+        c.drawBitmap(mini,null,rf,null); float k=r/(20*hd.mScale);
+        for(Renderer.Mark m:hd.marks){ float mx=cx+(m.x-hd.miniCx)*k,my=cy+(m.y-hd.miniCz)*k; if(m.kind==13){ p.setColor(0xffffffff); c.drawCircle(mx,my,u(4.6f),p); p.setColor(0xff000000|m.color); c.drawCircle(mx,my,u(3.4f),p); } else if(m.kind==12){ p.setColor(0xff000000|m.color); c.drawRect(mx-u(3),my-u(3),mx+u(3),my+u(3),p); } else if(m.kind<10){ p.setColor(0xff000000|m.color); c.drawRect(mx-u(4),my-u(4),mx+u(4),my+u(4),p); } else { p.setColor(0xff000000|m.color); c.drawCircle(mx,my,m.kind==11?u(2):u(2.6f),p); } }
+        c.restore(); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2)); p.setColor(0xccffffff); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.FILL);
+    }
+
+    // ---------------- menus ----------------
+    void panel(Canvas c,String title,boolean showClose){
+        p.setColor(0xaa000000); c.drawRect(0,0,W,H,p); float x=u(14),y=u(10),w=W-u(28),h=H-u(20); rrect(c,x,y,w,h,0xf0141820,0xaaffd24a);
+        txt(c,title,x+u(14),y+u(30),20,0xffd24a); if(showClose) button(c,x+w-u(90),y+u(8),u(80),u(34),"Close",0xcc7a3a3a,()->open(g()!=null&&screen!=S_PAUSE&&screen!=S_HELP&&screen!=S_TITLE?(screen==S_RECRUIT||screen==S_SHOP||screen==S_CLASS?S_HUB:S_PAUSE):(game==null?S_TITLE:S_NONE)));
+    }
+    Game g(){ return game; }
+    void listBegin(float top){ listRect.set(u(22),top,W-u(22),H-u(18)); inList=true; }
+    void listEnd(float contentH){ inList=false; scrollMax=Math.max(0,contentH-listRect.height()); if(scroll>scrollMax) scroll=scrollMax; if(scroll<0) scroll=0; }
+
+    void drawMenu(Canvas c,Game g){
+        switch(screen){
+        case S_HELP: panel(c,"How to Play",true);
+            String[] t={"You begin as a homeless orphan. Fight wolves, bandits and beasts to level up and loot weapons & armor.",
+              "LEFT stick moves, drag the right side to turn the camera. ATK swings/shoots; two skill buttons depend on your class.",
+              "Visit towns & villages (tap 'Enter' when near): rest, recruit heroes, buy gear, switch your fighting style, claim the town.",
+              "Clear bandit camps, ruins and forts to conquer them. Owned settlements earn gold and can be upgraded (walls, barracks, market, keep).",
+              "Recruit up to 8 heroes. Switch between them with ⇄ or the party list. Hire soldiers to build each hero's squad.",
+              "Map button = command view: tap ground to move your party, tap an enemy to focus it. Fol/Hold/Chg sets party behavior.",
+              "Own 6 settlements + a Keep and you can be crowned King; 25 settlements lets you proclaim an Empire. The world is endless — enemies scale with distance.",
+              "'Unciv Empire' (Menu) opens the full Unciv strategy game with your realm exported: settlements, gold and learning carry in; tap Resume. Results are paid out when you come back."};
+            float hy=u(70); for(String s:t){ hy=wrap(c,s,u(30),hy,W-u(60),13)+u(8); } break;
+        case S_PAUSE: panel(c,"Menu",true); { float bw=u(240),bh=u(40),x0=W/2-bw-u(6),y0=u(60),x=x0,y=y0;
+            String[] names={"Resume","Inventory & Gear","Party & Squads","Kingdom","Diplomacy","Resources & Trade","Augments","Save Game","Unciv Empire (grand strategy)","Main Menu"};
+            for(int i=0;i<names.length;i++){ final int k=i; button(c,x,y,bw,bh,names[i],0xcc2a3a5a,()->{ switch(k){ case 0: open(S_NONE); break; case 1: selHero=g.roster.indexOf(g.active); open(S_INV); break; case 2: open(S_PARTY); break; case 3: open(S_KING); break; case 4: open(S_DIPLO); break; case 5: open(S_RES); break; case 6: augConfirm=-1; open(S_AUG); break; case 7: host.saveNow(); showToast("Game saved"); break; case 8: host.saveNow(); host.launchAtlas(); break; case 9: host.saveNow(); host.toTitle(); break; } }); y+=bh+u(7); if(k==4){ x=x0+bw+u(12); y=y0; } } } break;
+        case S_INV: drawInv(c,g); break;
+        case S_PARTY: drawParty(c,g); break;
+        case S_KING: drawKing(c,g); break;
+        case S_DIPLO: drawDiplo(c,g); break;
+        case S_RES: drawRes(c,g); break;
+        case S_AUG: drawAug(c,g); break;
+        case S_TAL: drawTal(c,g); break;
+        case S_BNT: drawBnt(c,g); break;
+        case S_HUB: drawHub(c,g); break;
+        case S_SHOP: drawShop(c,g); break;
+        case S_RECRUIT: drawRecruit(c,g); break;
+        case S_CLASS: drawClass(c,g); break;
+        case S_ATLAS: drawAtlas(c,g); break;
+        }
+    }
+    float wrap(Canvas c,String s,float x,float y,float w,float size){ tp.setTextSize(size*d); String[] words=s.split(" "); StringBuilder line=new StringBuilder(); for(String wd:words){ String t=line.length()==0?wd:line+" "+wd; if(tp.measureText(t)>w&&line.length()>0){ txt(c,line.toString(),x,y,size,0xffffff,Paint.Align.LEFT,false); y+=u(size+4); line=new StringBuilder(wd);} else line=new StringBuilder(t); } txt(c,line.toString(),x,y,size,0xffffff,Paint.Align.LEFT,false); return y+u(size+2); }
+
+    float dmgOf(Game g,Game.Unit h){ return g.atkDamage(h); }
+    void drawInv(Canvas c,Game g){
+        panel(c,"Inventory & Gear",true); if(selHero>=g.roster.size()||selHero<0) selHero=0; final Game.Unit h=g.roster.get(selHero);
+        float x=u(24),y=u(52),lw=W*0.42f;
+        button(c,x,y,u(36),u(30),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); }); button(c,x+lw-u(36),y,u(36),u(30),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); });
+        txt(c,h.name,x+lw/2,y+u(20),15,0xffffff,Paint.Align.CENTER,true); y+=u(46);
+        txt(c,"Level "+h.level+" "+Defs.CLASS[h.cls].name+(h==g.active?" (active)":""),x,y,13,0xffd24a); y+=u(18);
+        txt(c,"HP "+(int)h.hp+"/"+(int)h.maxhp+"   Damage "+(int)g.atkDamage(h)+"   Armor "+(int)g.armor(h),x,y,12,0xffffff); y+=u(16);
+        txt(c,"XP "+h.xp+"/"+Game.xpNeed(h.level)+"   Skills: "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s1]+", "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s2],x,y,11,0xaaddff); y+=u(22);
+        for(int i=0;i<5;i++){ final int slot=i; Item it=h.gear[i]; rrect(c,x,y,lw,u(34),0x88202a3a,it!=null?0xff000000|it.color():0x44ffffff);
+            txt(c,Defs.SLOT[i],x+u(6),y+u(13),10,0x99aabb); if(it!=null){ txt(c,it.name,x+u(6),y+u(27),12,it.color()); txt(c,it.stat(),x+lw-u(6),y+u(27),11,0xffffff,Paint.Align.RIGHT,true); } else txt(c,"— empty —",x+u(6),y+u(27),12,0x777788);
+            reg(x,y,lw,u(34),()->{ g.unequip(h,slot); }); y+=u(38); }
+        button(c,x,y,lw/2-u(3),u(34),"Use Potion",0xcc802040,()->{ int sv=g.potions; Game.Unit sa=g.active; g.active=h; if(!g.usePotion()) showToast("Can't use"); g.active=sa; });
+        button(c,x+lw/2+u(3),y,lw/2-u(3),u(34),"Make Active",0xcc2a6a4a,()->{ if(!h.down&&!h.dead) { g.active=h; } });
+        // right: inventory list
+        float rx=x+lw+u(12),rw=W-rx-u(24); txt(c,"Pack ("+g.inv.size()+"/60) — tap to equip on "+h.name.split(" ")[0],rx,u(66),12,0xffffff);
+        listBegin(u(74)); ArrayList<Item> items=new ArrayList<>(g.inv); items.sort((a,b)->a.slot!=b.slot?a.slot-b.slot:Float.compare(b.power,a.power));
+        float ly=listRect.top-scroll; float rowH=u(38); c.save(); c.clipRect(rx,listRect.top,rx+rw,listRect.bottom);
+        for(final Item it:items){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean better=g.betterThanEquipped(h,it); rrect(c,rx,ly,rw,rowH-u(3),0x88202a3a,0x55000000|it.color());
+            txt(c,it.name,rx+u(6),ly+u(15),12,it.color()); txt(c,Defs.SLOT[it.slot]+" · ilvl "+it.ilvl+" · "+it.stat()+(better?"  ▲":""),rx+u(6),ly+u(30),10,better?0x80ff80:0xaaaaaa);
+            rf.set(rx,ly,rx+rw-u(70),ly+rowH-u(3)); Reg r=reg(rx,ly,rw-u(70),rowH-u(3),()->g.equip(h,it)); button(c,rx+rw-u(66),ly+u(3),u(62),rowH-u(9),"Sell "+Math.max(1,it.value/2),0xcc6a4a1a,()->g.sell(it)); }
+            ly+=rowH; }
+        c.restore(); listEnd(items.size()*rowH);
+        if(items.isEmpty()) txt(c,"Your pack is empty. Defeat enemies to find loot!",rx+u(6),u(100),12,0xaaaaaa);
+    }
+    void drawParty(Canvas c,Game g){
+        panel(c,"Party & Squads",true); float x=u(24),y=u(52);
+        String[] on={"Follow","Hold","Charge"}; final Game.Team ptm=g.playerTeam(); for(int i=0;i<3;i++){ final int k=i; button(c,x+i*u(96),y,u(90),u(32),on[i],ptm!=null&&ptm.stance==i?0xcc2a8a4a:0xcc3a4a6a,()->{ if(ptm!=null) ptm.stance=k; }); }
+        txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x+u(310),y+u(21),13,0xffe080);
+        listBegin(u(92)); float ly=listRect.top-scroll,rowH=u(108); c.save(); c.clipRect(listRect);
+        for(int i=0;i<g.roster.size();i++){ final Game.Unit h=g.roster.get(i); final int idx=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
+            rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls];
+            txt(c,h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":""),u(34),ly+u(18),14,0xffffff); txt(c,cl.desc,u(34),ly+u(34),11,0xaaaaaa);
+            txt(c,"Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   HP "+(int)h.hp+"/"+(int)h.maxhp+"   Squad "+g.soldierCount(h)+"/"+g.squadCap(h),u(34),ly+u(50),11,0xaaddff);
+            bar(c,u(34),ly+u(58),u(160),u(7),h.hp/h.maxhp,0x40d060); { String ql=g.questLine(h); if(ql.length()>0){ if(ql.length()>64) ql=ql.substring(0,63)+"…"; txt(c,ql,u(34),ly+u(86),10,h.qStage>=3?0xffd24a:0xc8e8a0); } }
+            float bx=W-u(24)-u(300); button(c,bx,ly+u(8),u(92),u(30),"Control",0xcc2a6a4a,()->{ if(!h.down) g.active=h; });
+            button(c,bx+u(98),ly+u(8),u(98),u(30),"Gear",0xcc3a4a6a,()->{ selHero=idx; open(S_INV); });
+            button(c,bx+u(202),ly+u(8),u(98),u(30),"Talents"+(g.talentPoints(h)>0?" ("+g.talentPoints(h)+")":""),g.talentPoints(h)>0?0xcc8a6a1a:0xcc3a4a6a,()->{ selHero=idx; open(S_TAL); });
+            final Game.Team pt2=g.playerTeam(); boolean inMine=h.team==pt2; boolean alone=h.team!=null&&h.team.members.size()==1;
+            button(c,bx,ly+u(72),u(96),u(28),inMine?"In your team":"To my team",inMine?0x88444444:0xcc2a6a6a,()->{ if(!inMine&&pt2!=null) g.assignHero(h,pt2); });
+            button(c,bx+u(100),ly+u(72),u(96),u(28),alone?"Leads own":"Lead own team",alone?0x88444444:0xcc6a4a8a,()->{ if(!alone) g.heroOwnTeam(h); });
+            txt(c,"Team: "+(h.team!=null?h.team.name+" ("+Game.ORDER_NAME[h.team.order]+")":"-"),u(34),ly+u(86),11,0xffd070);
+            button(c,bx,ly+u(40),u(196),u(28),"Hire soldier "+g.hireCost(h)+"g",g.gold>=g.hireCost(h)&&g.soldierCount(h)<g.squadCap(h)?0xcc7a5a1a:0x884a4a4a,()->{ if(!g.hireSoldier(h)) showToast("Need gold or squad is full"); }); }
+            ly+=rowH; }
+        c.restore(); listEnd(g.roster.size()*rowH);
+    }
+    void drawDiplo(Canvas c,final Game g){
+        g.initRelations(); panel(c,"Diplomacy - Rival Lords",true); float x=u(24),y=u(52);
+        txt(c,"Allies: "+g.allies()+"   Vassals: "+g.vassals()+"   Tribute & trade: ~"+(int)g.tributePerMin()+"g/min   Gold: "+g.gold,x,y+u(14),12,0xffe080);
+        txt(c,"Conquering a realm's towns angers it; take 5 and its lord kneels as your vassal. Allies defend you and pay trade.",x,y+u(30),10,0xaaddff);
+        listBegin(u(96)); float ly=listRect.top-scroll,rowH=u(74); c.save(); c.clipRect(listRect);
+        for(int r=0;r<Defs.REALM.length;r++){ final int rr=r; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
+            int st=g.stance[r]; int sc=st==Game.ST_WAR?0xffff6060:st==Game.ST_ALLY?0xff60e080:st==Game.ST_VASSAL?0xffd080ff:0xffcccccc;
+            rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,0x44ffffff);
+            txt(c,Defs.REALM[r]+" - "+g.lordName(r)+"   ·   power "+String.format("%.1f",g.lordPower[r])+(g.heldNear(r)>0?"   ·   +"+g.heldNear(r)+" seized":""),u(34),ly+u(18),13,0xffffff); txt(c,Game.ST_NAME[st]+"   relations "+g.rel[r]+"   towns taken "+g.taken[r]+"/5",u(34),ly+u(34),11,sc);
+            bar(c,u(34),ly+u(42),u(180),u(7),(g.rel[r]+100)/200f,g.rel[r]>=0?0x40d060:0xd05040);
+            float bx=W-u(24)-u(330),bw=u(104);
+            if(st==Game.ST_VASSAL) txt(c,"Pays tribute to you",bx,ly+u(30),12,0xffd080ff);
+            else { int gc=g.giftCost(r); button(c,bx,ly+u(10),bw,u(28),"Gift "+gc+"g",g.gold>=gc?0xcc2a6a4a:0x88444444,()->{ if(!g.giveGift(rr)) showToast("Not enough gold"); });
+                if(st==Game.ST_WAR){ int tc=g.truceCost(r); button(c,bx+bw+u(6),ly+u(10),bw+u(30),u(28),"Truce "+tc+"g",g.gold>=tc?0xcc8a4a2a:0x88444444,()->{ if(!g.buyTruce(rr)) showToast("Not enough gold"); }); }
+                else if(st==Game.ST_NEUTRAL){ int ac=g.allianceCost(r); boolean ok=g.rel[r]>=50&&g.gold>=ac; button(c,bx+bw+u(6),ly+u(10),bw+u(30),u(28),g.rel[r]>=50?"Alliance "+ac+"g":"Alliance (rel 50+)",ok?0xcc2a4a8a:0x88444444,()->{ if(!g.proposeAlliance(rr)) showToast(g.rel[rr]<50?"Relations too low":"Not enough gold"); }); } } }
+            if(ly+rowH>=listRect.top&&ly<=listRect.bottom&&g.stance[r]!=Game.ST_VASSAL){ float bx=W-u(24)-u(330),bw=u(104); int fc=g.fundCost(r),sc2=g.sabotageCost(r); button(c,bx,ly+u(42),bw,u(24),"Fund "+fc+"g",g.gold>=fc?0xcc2a5a6a:0x88444444,()->{ if(!g.fundLord(rr)) showToast("Not enough gold"); }); button(c,bx+bw+u(6),ly+u(42),bw+u(30),u(24),"Sabotage "+sc2+"g",g.gold>=sc2?0xcc7a2a5a:0x88444444,()->{ if(!g.sabotageLord(rr)) showToast("Not enough gold"); }); }
+            ly+=rowH; }
+        float extra=0; if(!g.lordLog.isEmpty()){ txt(c,"NEWS OF THE LORDS' WARS",u(30),ly+u(16),11,0xffffd060); ly+=u(24); extra+=u(24); for(String ln:g.lordLog){ if(ly+u(16)>=listRect.top&&ly<=listRect.bottom) txt(c,"• "+ln,u(34),ly+u(12),10,0xffbbc8dd); ly+=u(16); extra+=u(16); } }
+        c.restore(); listEnd(Defs.REALM.length*rowH+extra);
+    }
+    String matLine(Game g){ StringBuilder b=new StringBuilder(); for(int i=0;i<4;i++){ b.append(Game.MAT_NAME[i]).append(' ').append((int)g.mat[i]).append(g.matRate[i]>=0?" (+":" (").append(String.format("%.0f",g.matRate[i])).append(")   "); } return b.toString()+"cap "+g.matCap(); }
+    void drawRes(Canvas c,Game g){
+        panel(c,"Resources & Trade",true); float x=u(24),y=u(52);
+        txt(c,"Gold "+g.gold+"   ·   Army "+g.armyUpkeepMin()+" soldiers eat "+String.format("%.1f",g.armyUpkeepMin()*Game.EAT)+" food/min"+(g.starving?"   ·   FAMINE!":""),x,y+u(14),12,g.starving?0xffff6060:0xffe080);
+        { StringBuilder rb=new StringBuilder(); for(int k=0;k<6;k++) if(g.rare[k]>0) rb.append(g.rare[k]).append(' ').append(Defs.RARE_NAME[k]).append("  "); txt(c,"Hunted "+g.hunted+" beasts"+(rb.length()>0?"  ·  Trophies: "+rb.toString().trim():""),x,y+u(46),10,0xffe0a0); }
+        txt(c,"Settlements produce materials by terrain. Spend them on buildings, troops, and the crown. Storage cap "+g.matCap()+" (Keeps and settlements raise it).",x,y+u(32),10,0xffaaddff);
+        listBegin(u(100)); float ly=listRect.top-scroll,rowH=u(74); c.save(); c.clipRect(listRect);
+        for(int i=0;i<4;i++){ final int ri=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(6),0x88202a3a,0x55000000|Game.MAT_COLOR[i]);
+            txt(c,Game.MAT_NAME[i]+": "+(int)g.mat[i]+" / "+g.matCap()+"   net "+String.format("%+.1f",g.matRate[i])+"/min",u(34),ly+u(20),14,Game.MAT_COLOR[i]|0xff000000);
+            float bw=(W-u(110))/4f,bx=u(34),by=ly+u(30); int[] qs={10,50};
+            for(int k=0;k<2;k++){ final int q=qs[k]; int bp=g.buyPrice(i,q),sp=g.sellPrice(i,q);
+                button(c,bx+k*2*bw,by,bw-u(6),u(30),"Buy "+q+" · "+bp+"g",g.gold>=bp?0xcc2a6a4a:0x88444444,()->{ if(!g.buyMat(ri,q)) showToast(g.gold<g.buyPrice(ri,q)?"Not enough gold":"Storage full"); });
+                button(c,bx+(k*2+1)*bw,by,bw-u(6),u(30),"Sell "+q+" · +"+sp+"g",g.mat[i]>=q?0xcc8a4a2a:0x88444444,()->{ if(!g.sellMat(ri,q)) showToast("Not enough "+Game.MAT_NAME[ri]); }); } }
+            ly+=rowH; }
+        // trade routes
+        float extra=0; txt(c,"TRADE ROUTES ("+g.routes.size()+"/"+g.routeCap()+" - each Market level adds a slot)  ·  +"+String.format("%.0f",g.routesGoldPerMin())+" gold/min",u(30),ly+u(14),11,0xffffd060); ly+=u(22); extra+=u(22);
+        for(final Game.Route rt:new ArrayList<>(g.routes)){ World.Poi pa=g.findPoi(rt.a),pb=g.findPoi(rt.b); if(pa==null||pb==null) continue; if(ly+u(40)>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),u(36),0x66202a3a,rt.susp>0?0x66ff6040:0x4440d060);
+            txt(c,pa.name+" ⇄ "+pb.name+"  ("+(int)rt.dist+" m)",u(34),ly+u(15),12,0xffffff); txt(c,rt.susp>0?"SUSPENDED "+(int)rt.susp+"s"+(rt.ev!=null?" - bandits on the road!":""):"+"+String.format("%.1f",g.routeGoldPerMin(rt))+"g/min, +"+(int)(g.routeBonus(pa.id)*100)+"% yields",u(34),ly+u(29),10,rt.susp>0?0xffff8060:0xffa0e0a0);
+            button(c,W-u(24)-u(80),ly+u(6),u(74),u(24),"Close",0xcc7a3a3a,()->g.closeRoute(rt)); }
+            ly+=u(40); extra+=u(40); }
+        // candidate routes
+        ArrayList<World.Poi[]> cands=new ArrayList<>(); ArrayList<String> own=new ArrayList<>(g.owned.keySet()); for(String ia:own){ World.Poi a=g.findPoi(ia); if(a==null) continue; World.Poi best=null; float bd=1e9f; for(String ib:own){ if(ib.equals(ia)) continue; World.Poi b=g.findPoi(ib); if(b==null||!g.canRoute(a,b)) continue; float d=g.routeDist(a,b); if(d<bd){ bd=d; best=b; } } if(best!=null){ boolean dup=false; for(World.Poi[] pr:cands) if(pr[0]==best&&pr[1]==a) dup=true; if(!dup) cands.add(new World.Poi[]{a,best}); } }
+        if(!cands.isEmpty()){ txt(c,"OPEN A NEW ROUTE",u(30),ly+u(14),11,0xffffd060); ly+=u(22); extra+=u(22); }
+        for(final World.Poi[] pr:cands){ if(ly+u(40)>=listRect.top&&ly<=listRect.bottom){ int rc=g.routeCost(pr[0],pr[1]); rrect(c,u(24),ly,W-u(48),u(36),0x44202a3a,0x33ffffff); txt(c,pr[0].name+" ⇄ "+pr[1].name+"  ("+(int)g.routeDist(pr[0],pr[1])+" m)",u(34),ly+u(22),12,0xffffffff);
+            button(c,W-u(24)-u(130),ly+u(6),u(124),u(24),"Open "+rc+"g",g.gold>=rc?0xcc2a6a4a:0x88444444,()->{ if(!g.openRoute(pr[0],pr[1])) showToast("Not enough gold"); }); }
+            ly+=u(40); extra+=u(40); }
+        if(g.routes.size()>=g.routeCap()&&g.owned.size()>=2){ txt(c,"Route limit reached - upgrade Markets for more slots.",u(30),ly+u(14),10,0xffaaddff); extra+=u(24); }
+        c.restore(); listEnd(4*rowH+extra);
+    }
+    void drawBnt(Canvas c,Game g){
+        final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } panel(c,"Bounty Board — "+p2.name,true); float x=u(24),y=u(52);
+        txt(c,"Active "+g.bounties.size()+"/"+g.bountyCap()+"  ·  Renown: "+Game.TIER_NAME[g.renownTier()]+" ("+g.renown+")  ·  Pay +"+(int)((g.bountyBonus()-1)*100)+"%  ·  Gold "+g.gold,x,y+u(8),11,0xffe080);
+        listBegin(u(76)); float ly=listRect.top-scroll,rowH=u(60); c.save(); c.clipRect(listRect); int rows=0;
+        for(final Game.Bounty b:new ArrayList<>(g.bounties)){ rows++; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(4),0x88203a2a,b.done?0xffffd060:0x6688ff88);
+            txt(c,"► "+b.title+"   ("+b.town+")",u(34),ly+u(18),13,b.done?0xffffd060:0xffffff); txt(c,(b.type==0?"Progress "+b.prog+"/"+b.need:(b.done?"Target slain":"Hunt the outlaw — "+dirText(g,b.wx,b.wz)))+"   ·   Reward "+(int)(b.reward*g.bountyBonus())+"g",u(34),ly+u(38),11,0xffaaddff);
+            button(c,W-u(24)-u(230),ly+u(12),u(110),u(32),b.done?"Claim":"In progress",b.done?0xcc2a8a4a:0x88444444,()->{ if(b.done) g.claimBounty(b); });
+            button(c,W-u(24)-u(114),ly+u(12),u(104),u(32),"Abandon",0xcc7a3a3a,()->g.abandonBounty(b)); } ly+=rowH; }
+        txt(c,"AVAILABLE CONTRACTS",u(30),ly+u(14),11,0xffffd060); ly+=u(22);
+        for(final Game.Bounty b:g.boardFor(p2)){ rows++; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(4),0x88202a3a,0x44ffffff);
+            txt(c,b.title,u(34),ly+u(18),13,0xffffff); txt(c,(b.type==0?"Kill "+b.need+" anywhere":"Named boss, "+(int)Math.sqrt(Game.dist2xz(p2.x,p2.z,b.wx,b.wz))+"m from here, level "+b.level)+"   ·   Reward "+(int)(b.reward*g.bountyBonus())+"g",u(34),ly+u(38),11,0xffaaddff);
+            button(c,W-u(24)-u(114),ly+u(12),u(104),u(32),g.bounties.size()<g.bountyCap()?"Accept":"Full",g.bounties.size()<g.bountyCap()?0xcc2a6a8a:0x88444444,()->{ if(!g.acceptBounty(b)) showToast("Too many active bounties"); }); } ly+=rowH; }
+        c.restore(); listEnd(rows*rowH+u(26));
+    }
+    String dirText(Game g,float tx,float tz){ Game.Unit a=g.active; if(a==null) return ""; float dx=tx-a.x,dz=tz-a.z; String[] dirs={"E","SE","S","SW","W","NW","N","NE"}; int di=((int)Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8; return (int)Math.sqrt(dx*dx+dz*dz)+"m "+dirs[di]; }
+    void drawTal(Canvas c,Game g){
+        panel(c,"Talents",true); if(selHero>=g.roster.size()||selHero<0) selHero=0; final Game.Unit h=g.roster.get(selHero); float x=u(24),y=u(52);
+        button(c,x,y,u(36),u(30),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); }); button(c,x+u(42),y,u(36),u(30),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); });
+        txt(c,h.name+" — Lv "+h.level+" "+Defs.CLASS[h.cls].name+"   ·   Points: "+g.talentPoints(h),x+u(88),y+u(21),13,g.talentPoints(h)>0?0xffffd060:0xffffff);
+        final int rc=g.respecCost(h); button(c,W-u(24)-u(150),y,u(150),u(30),"Reset ("+rc+"g)",g.talentSpent(h)>0&&g.gold>=rc?0xcc7a3a2a:0x88444444,()->{ if(!g.respecTalents(h)) showToast("Nothing to reset or not enough gold"); });
+        txt(c,"One point per level gained after level 1. Each talent has up to "+Game.TAL_MAX+" ranks.",x,y+u(48),10,0xffaaddff);
+        listBegin(u(112)); float ly=listRect.top-scroll,rowH=u(56); c.save(); c.clipRect(listRect);
+        for(int k=0;k<7;k++){ final int kk=k; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(4),0x88202a3a,0x44ffffff);
+            txt(c,Game.TAL_NAME[k]+"   rank "+h.tal[k]+"/"+Game.TAL_MAX,u(34),ly+u(18),13,0xffffff); txt(c,Game.TAL_DESC[k],u(34),ly+u(36),10,0xffaaddff);
+            for(int r=0;r<Game.TAL_MAX;r++){ p.setColor(r<h.tal[k]?0xffffd060:0x55808890); c.drawCircle(u(250)+r*u(16),ly+u(14),u(5),p); }
+            boolean can=g.talentPoints(h)>0&&h.tal[k]<Game.TAL_MAX; button(c,W-u(24)-u(110),ly+u(10),u(100),u(32),h.tal[k]>=Game.TAL_MAX?"Maxed":"Train +1",can?0xcc2a8a4a:0x88444444,()->{ g.spendTalent(h,kk); }); }
+            ly+=rowH; }
+        c.restore(); listEnd(7*rowH);
+    }
+    void drawAug(Canvas c,Game g){
+        panel(c,"Augments",true); if(selHero>=g.roster.size()||selHero<0) selHero=0; final Game.Unit h=g.roster.get(selHero); float x=u(24),y=u(52);
+        button(c,x,y,u(36),u(30),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); augConfirm=-1; }); button(c,x+u(42),y,u(36),u(30),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); augConfirm=-1; });
+        txt(c,h.name+" — Lv "+h.level+" "+Defs.CLASS[h.cls].name+"   ("+Aug.count(h)+"/2 augments)   ·   "+g.augClaimedCount()+"/"+Aug.N+" claimed",x+u(88),y+u(21),13,0xffffff);
+        float sw=(W-u(60))/2f;
+        for(int sl=0;sl<2;sl++){ int k=h.aug[sl]; float bx=x+sl*(sw+u(12)); rrect(c,bx,y+u(38),sw,u(70),0x88202a3a,k>=0?0xaa000000|Aug.COLOR[k]:0x44ffffff);
+            if(k>=0){ txt(c,"◆ "+Aug.NAME[k]+"  ["+Aug.tierName(k)+"]",bx+u(10),y+u(56),13,Aug.COLOR[k]|0xff000000); wrap(c,Aug.DESC[k],bx+u(10),y+u(72),sw-u(20),10); } else txt(c,"Empty augment slot",bx+u(10),y+u(78),12,0xff808890); }
+        txt(c,"Unique runes: only one of each exists. Bonding is PERMANENT. Slay a Bearer to claim its rune.",x,y+u(124),10,0xffaaddff);
+        listBegin(u(184)); float ly=listRect.top-scroll,rowH=u(58); c.save(); c.clipRect(listRect); int rows=0; float contentH=0;
+        if(!g.runes.isEmpty()){ txt(c,"RUNES IN YOUR POSSESSION",u(30),ly+u(14),11,0xffffd060); ly+=u(22); contentH+=u(22); }
+        for(final int k:new ArrayList<>(g.runes)){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(4),0x88202a3a,0xaa000000|Aug.COLOR[k]);
+            txt(c,"◆ "+Aug.NAME[k]+"  ["+Aug.tierName(k)+"]",u(34),ly+u(16),13,Aug.COLOR[k]|0xff000000); wrap(c,Aug.DESC[k],u(34),ly+u(32),W-u(48)-u(230),10);
+            boolean can=g.canAttach(h,k); boolean conf=augConfirm==k; String lbl=conf?"CONFIRM — permanent!":can?"Bond to "+h.name.split(" ")[0]:(Aug.has(h,k)?"Already bonded":"No free slot");
+            button(c,W-u(24)-u(190),ly+u(10),u(180),rowH-u(24),lbl,conf?0xccaa2a2a:can?0xcc5a2a7a:0x88444444,()->{ if(!g.canAttach(h,k)){ showToast(h.name+" cannot bond this rune"); return; } if(augConfirm!=k){ augConfirm=k; showToast("Tap again to bond "+Aug.NAME[k]+" to "+h.name+" FOREVER"); } else { g.attachAug(h,k); augConfirm=-1; showToast(h.name+" bonded with "+Aug.NAME[k]); } }); }
+            ly+=rowH; contentH+=rowH; }
+        // claimed codex entries
+        ArrayList<Integer> cl=new ArrayList<>(); for(int k=0;k<Aug.N;k++) if(g.augClaimed[k]) cl.add(k);
+        txt(c,"COLLECTION ("+cl.size()+" claimed)",u(30),ly+u(14),11,0xffffd060); ly+=u(22); contentH+=u(22);
+        for(int k:cl){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ String own=g.augOwner(k); rrect(c,u(24),ly,W-u(48),rowH-u(4),0x66202a3a,0x66000000|Aug.COLOR[k]);
+            txt(c,"◆ "+Aug.NAME[k]+"  ["+Aug.tierName(k)+"]",u(34),ly+u(16),12,Aug.COLOR[k]|0xff000000); wrap(c,Aug.DESC[k],u(34),ly+u(32),W-u(48)-u(200),10); txt(c,own!=null?"Borne by "+own:"In your possession",W-u(34),ly+u(26),11,0xffffe080,Paint.Align.RIGHT,true); }
+            ly+=rowH; contentH+=rowH; }
+        // whispers: nearest unclaimed bearers
+        ArrayList<Integer> un=new ArrayList<>(); for(int k=0;k<Aug.N;k++) if(!g.augClaimed[k]) un.add(k);
+        final float ax=g.active.x,az=g.active.z; final Game gg=g; for(int i0=0;i0<Math.min(12,un.size());i0++){ int bi=i0; float bd=1e18f; for(int j0=i0;j0<un.size();j0++){ float[] q0=g.augPos(un.get(j0)); float d0=Game.dist2xz(q0[0],q0[1],ax,az); if(d0<bd){ bd=d0; bi=j0; } } Integer tmp=un.get(i0); un.set(i0,un.get(bi)); un.set(bi,tmp); }
+        txt(c,"WHISPERS — nearest unclaimed Bearers ("+un.size()+" remain in the world)",u(30),ly+u(14),11,0xffffd060); ly+=u(22); contentH+=u(22);
+        String[] dirs={"E","SE","S","SW","W","NW","N","NE"}; int shown=Math.min(12,un.size());
+        for(int n=0;n<shown;n++){ int k=un.get(n); if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ float[] p=g.augPos(k); float dx=p[0]-ax,dz=p[1]-az; int di=((int)Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8; float dist=(float)Math.sqrt(dx*dx+dz*dz); int lv=g.augLevel(k);
+            rrect(c,u(24),ly,W-u(48),rowH-u(4),0x44202a3a,0x33ffffff); txt(c,"◆ ???  ("+Aug.tierName(k)+")",u(34),ly+u(18),12,0xff808890); txt(c,"A Bearer (lvl ~"+lv+") dwells about "+((int)(dist/100)*100)+" m to the "+dirs[di],u(34),ly+u(38),10,0xff9aa8c0); }
+            ly+=rowH; contentH+=rowH; }
+        c.restore(); listEnd(contentH);
+    }
+    void drawKing(Canvas c,Game g){
+        panel(c,"Kingdom of "+g.kingdom.replace("Kingdom of ",""),true); float x=u(24),y=u(52);
+        txt(c,g.title()+" "+g.active.name,x,y+u(14),15,0xffffff); txt(c,"Settlements: "+g.ownedCount()+"   Gold: "+g.gold+"   Income: ~"+(int)g.incomePerMin+"/min",x,y+u(32),12,0xffe080);
+        float bx=W-u(24)-u(280);
+        if(!g.crowned) button(c,bx,y,u(280),u(30),g.canCrown()?"Crown yourself King ("+g.crownCost()+"g + "+Game.costText(g.crownMat())+")":"Crown: 6 settlements, a Keep, "+g.crownCost()+"g + "+Game.costText(g.crownMat()),g.canCrown()?0xcc8a6a1a:0x88444444,()->{ if(g.canCrown()) g.crown(); });
+        else if(!g.empire) button(c,bx,y,u(280),u(30),g.canEmpire()?"Proclaim EMPIRE ("+g.empireCost()+"g + mats)":"Empire: 25 settlements, "+g.empireCost()+"g + "+Game.costText(g.empireMat()),g.canEmpire()?0xcc8a2a8a:0x88444444,()->{ if(g.canEmpire()) g.proclaimEmpire(); });
+        else txt(c,"✦ The Empire stands eternal ✦",bx,y+u(20),14,0xff90ff);
+        txt(c,g.hint(),x,y+u(52),11,0xaaddff);
+        txt(c,matLine(g),x,y+u(68),11,0xffffff); listBegin(u(128)); float ly=listRect.top-scroll,rowH=u(92); c.save(); c.clipRect(listRect);
+        ArrayList<String> ids=new ArrayList<>(g.owned.keySet()); Collections.sort(ids);
+        for(String id:ids){ final World.Poi p2=g.findPoi(id); final Game.Own o=g.owned.get(id); if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
+            rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,0x55ffd24a);
+            txt(c,p2.name+" — "+World.typeName(p2)+" (lvl "+p2.level+", "+Defs.REALM[g.realmOf(p2)]+", "+Terrain.name(p2.biome)+")",u(34),ly+u(18),13,0xffffff); float[] yl=g.yieldOf(p2,o); txt(c,"Defense "+(int)g.defenseOf(p2,o)+"  Gold "+String.format("%.1f",g.incomeOf(p2,o))+"/10s  ·  per min: "+String.format("%.0fF %.0fT %.0fS %.0fI",yl[0],yl[1],yl[2],yl[3]),u(34),ly+u(34),11,0xaaaaaa);
+            float ux=u(34),uw=(W-u(68))/5f;
+            for(int k=0;k<5;k++){ final int kk=k; int cost=g.upgradeCost(p2,k); int lvk=Game.bLevel(o,k); int[] mc=g.matCost(k,lvk); boolean ok=g.gold>=cost&&g.canPay(mc); button(c,ux+k*uw,ly+u(40),uw-u(6),u(26),Game.B_NAME[k]+" "+lvk+" · "+cost+"g",ok?0xcc2a6a4a:0x88444444,()->{ if(!g.upgrade(p2,kk)) showToast(g.gold<g.upgradeCost(p2,kk)?"Not enough gold":"Not enough materials ("+Game.costText(g.matCost(kk,Game.bLevel(o,kk)))+")"); }); txt(c,Game.costText(mc),ux+k*uw+u(4),ly+u(78),10,g.canPay(mc)?0xffc8d8a8:0xffff8080); } }
+            ly+=rowH; }
+        c.restore(); listEnd(ids.size()*rowH); if(ids.isEmpty()) txt(c,"You hold no settlements yet. Claim a village or conquer a camp!",u(34),listRect.top+u(24),13,0xaaaaaa);
+    }
+    void drawHub(Canvas c,Game g){
+        final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } boolean town=p2.type==World.T_TOWN||p2.type==World.T_VILLAGE; boolean own=g.isOwned(p2);
+        panel(c,p2.name+" — "+World.typeName(p2)+(own?" (yours)":""),false);
+        button(c,W-u(104),u(18),u(80),u(34),"Leave",0xcc7a3a3a,()->open(S_NONE));
+        txt(c,"Realm of "+Defs.REALM[g.realmOf(p2)]+" ("+g.lordName(g.realmOf(p2))+", "+Game.ST_NAME[g.stance[g.realmOf(p2)]]+") · level "+p2.level+" · Gold "+g.gold,u(28),u(56),12,0xffe080);
+        float bw=(W-u(80))/2f,bh=u(44),x=u(28),y=u(70); int col=0;
+        ArrayList<Object[]> items=new ArrayList<>();
+        items.add(new Object[]{"Rest & Save (heals party)",0xcc2a6a4a,(Runnable)()->{ g.restAt(p2); host.saveNow(); showToast("Rested and saved"); }});
+        if(town){ items.add(new Object[]{"Recruit Heroes",0xcc3a4a9a,(Runnable)()->open(S_RECRUIT)});
+            items.add(new Object[]{"Blacksmith (buy / sell)",0xcc6a4a1a,(Runnable)()->{ shopTab=0; open(S_SHOP); }});
+            items.add(new Object[]{"Healing Potion — "+g.potionCost()+"g",0xcc802040,(Runnable)()->{ if(!g.buyPotion()) showToast("Not enough gold"); }});
+            items.add(new Object[]{"Choose Fighting Style ("+(20*g.active.level)+"g)",0xcc5a2a7a,(Runnable)()->open(S_CLASS)}); }
+        if(!own&&town){ items.add(new Object[]{"Claim by tribute — "+g.claimCost(p2)+"g",g.gold>=g.claimCost(p2)?0xcc8a6a1a:0x88444444,(Runnable)()->{ if(g.claimByGold(p2)){ showToast(p2.name+" is yours!"); } else showToast("Not enough gold"); }});
+            items.add(new Object[]{"Conquer by force (fight the guards)",0xcc9a2a2a,(Runnable)()->{ g.startConquest(p2); open(S_NONE); }}); }
+        if(town&&g.mountCost(g.active)>=0) items.add(new Object[]{"Stable: buy "+Game.MOUNT_NAME[g.active.mount+1]+" — "+g.mountCost(g.active)+"g",g.gold>=g.mountCost(g.active)?0xcc6a4a2a:0x88444444,(Runnable)()->{ if(!g.buyMount(g.active)) showToast("Not enough gold"); }});
+        if(town) items.add(new Object[]{"Tavern rumour — "+g.rumorCost()+"g",g.gold>=g.rumorCost()?0xcc4a3a6a:0x88444444,(Runnable)()->{ if(!g.buyRumor()) showToast(g.gold<g.rumorCost()?"Not enough gold":"Nothing new to hear"); else showToast("Rumour marked on the Atlas"); }});
+        if(town) items.add(new Object[]{"Bounty Board"+(g.bounties.isEmpty()?"":" ("+g.bounties.size()+" active)"),0xcc7a4a2a,(Runnable)()->open(S_BNT)});
+        items.add(new Object[]{"Strategic Map (Atlas)",0xcc6a4a1a,(Runnable)()->{ open(S_ATLAS); selPoi=p2.id; atlasCx=p2.x; atlasCz=p2.z; }});
+        if(own) items.add(new Object[]{"Manage Kingdom",0xcc8a6a1a,(Runnable)()->open(S_KING)});
+        for(Object[] it:items){ final Runnable r=(Runnable)it[2]; button(c,x+(col%2)*(bw+u(8)),y+(col/2)*(bh+u(8)),bw,bh,(String)it[0],(Integer)it[1],r); col++; }
+    }
+    void drawShop(Canvas c,Game g){
+        panel(c,"Blacksmith — Gold "+g.gold,true); final World.Poi p2=hubPoi; if(p2==null) return; float x=u(24),y=u(52);
+        button(c,x,y,u(100),u(32),"Buy",shopTab==0?0xcc2a8a4a:0xcc3a4a6a,()->shopTab=0); button(c,x+u(106),y,u(100),u(32),"Sell",shopTab==1?0xcc2a8a4a:0xcc3a4a6a,()->shopTab=1); button(c,x+u(212),y,u(100),u(32),"Forge",shopTab==2?0xcc2a8a4a:0xcc3a4a6a,()->shopTab=2); if(shopTab==2) txt(c,matLine(g),x+u(320),y+u(20),10,0xffd0e8c0);
+        if(shopTab==1) button(c,x+u(318),y,u(170),u(32),"Sell all junk",0xcc7a5a1a,()->{ int n=0,tot=0; for(Item it:new ArrayList<>(g.inv)){ boolean worse=true; for(Game.Unit h:g.roster) if(h.gear[it.slot]==null||it.power>h.gear[it.slot].power*0.98f) worse=false; if(worse){ tot+=Math.max(1,it.value/2); g.sell(it); n++; } } showToast("Sold "+n+" items for "+tot+"g"); });
+        listBegin(u(92)); float ly=listRect.top-scroll,rowH=u(40); c.save(); c.clipRect(listRect); int count=0; final Game.Unit h=g.active;
+        if(shopTab==2){ ArrayList<Item> fl=new ArrayList<>(); for(int i=0;i<5;i++) if(h.gear[i]!=null) fl.add(h.gear[i]); fl.addAll(g.inv); int nEq=0; for(int i=0;i<5;i++) if(h.gear[i]!=null) nEq++; int idx=0;
+            for(final Item it:fl){ boolean eq=idx<nEq; idx++; if(ly+u(46)>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),u(44),0x88202a3a,0x55000000|it.color());
+                txt(c,(eq?"[E] ":"")+it.name,u(34),ly+u(16),12,it.color()); txt(c,Defs.SLOT[it.slot]+" · "+it.stat(),u(34),ly+u(32),10,0xaaaaaa);
+                float bx=W-u(30); final int[] fm=g.forgeMat(it); boolean can=g.canReforge(it);
+                if(!eq){ bx-=u(74); button(c,bx,ly+u(6),u(70),u(32),"Salvage",0xcc7a3a3a,()->g.salvage(it)); }
+                if(g.canImbue(it)){ String[] ln={"","Fire","Frost","Venom"}; boolean ok=g.gold>=g.imbueGold(it)&&g.canPay(g.imbueMat()); for(int t=3;t>=1;t--){ final int tt=t; bx-=u(52); button(c,bx,ly+u(6),u(48),u(32),ln[t],ok?0xcc5a2a7a:0x88444444,()->{ if(!g.imbue(it,tt)) showToast("Imbue needs "+g.imbueGold(it)+"g + "+Game.costText(g.imbueMat())); }); } }
+                bx-=u(150); button(c,bx,ly+u(6),u(146),u(32),can?"Reforge +"+(it.plus+1)+" · "+g.forgeGold(it)+"g "+Game.costText(fm):"Max reforged",can&&g.gold>=g.forgeGold(it)&&g.canPay(fm)?0xcc2a6a4a:0x88444444,()->{ if(!g.reforge(it)) showToast(g.canReforge(it)?"Need "+g.forgeGold(it)+"g + "+Game.costText(g.forgeMat(it)):"Already at max"); }); }
+                ly+=u(46); count++; }
+            c.restore(); listEnd(count*u(46)); return; }
+        if(shopTab==0){ Item[] st=g.shopStock(p2); for(final Item it:st){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(3),0x88202a3a,0x55000000|it.color()); txt(c,it.name,u(34),ly+u(16),13,it.color()); txt(c,Defs.SLOT[it.slot]+" · ilvl "+it.ilvl+" · "+it.stat()+(g.betterThanEquipped(h,it)?" ▲":""),u(34),ly+u(32),10,0xaaaaaa);
+                button(c,W-u(24)-u(110),ly+u(4),u(100),rowH-u(10),g.buyPrice(it)+"g",g.gold>=g.buyPrice(it)?0xcc2a6a4a:0x88444444,()->{ if(g.buy(it)) showToast("Bought "+it.name); else showToast("Can't afford / pack full"); }); } ly+=rowH; count++; } }
+        else { for(final Item it:new ArrayList<>(g.inv)){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(3),0x88202a3a,0x55000000|it.color()); txt(c,it.name,u(34),ly+u(16),13,it.color()); txt(c,Defs.SLOT[it.slot]+" · "+it.stat(),u(34),ly+u(32),10,0xaaaaaa);
+                button(c,W-u(24)-u(110),ly+u(4),u(100),rowH-u(10),"Sell "+Math.max(1,it.value/2)+"g",0xcc7a5a1a,()->g.sell(it)); } ly+=rowH; count++; } }
+        c.restore(); listEnd(count*rowH);
+    }
+    void drawRecruit(Canvas c,Game g){
+        panel(c,"Tavern — Recruit Heroes ("+g.roster.size()+"/8) — Gold "+g.gold,true); final World.Poi p2=hubPoi; if(p2==null) return; Game.Offer[] os=g.recruitOffers(p2); float y=u(58);
+        for(final Game.Offer o:os){ boolean has=false; for(Game.Unit h:g.roster) if(h.name.equals(o.name)) has=true; Defs.Cls cl=Defs.CLASS[o.cls]; rrect(c,u(24),y,W-u(48),u(78),0x88202a3a,0x55ffffff);
+            txt(c,o.name+" — Level "+o.level+" "+cl.name,u(34),y+u(22),15,0xffffff); txt(c,cl.desc,u(34),y+u(40),11,0xaaaaaa); txt(c,"Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   Style: "+(cl.style==0?"melee":cl.style==1?"bow":"magic"),u(34),y+u(58),11,0xaaddff);
+            button(c,W-u(24)-u(150),y+u(18),u(140),u(40),has?"Recruited":o.cost+"g",has?0x88444444:g.gold>=o.cost?0xcc2a6a4a:0x88444444,()->{ if(!g.recruit(o)) showToast(g.roster.size()>=8?"Roster full":"Not enough gold"); }); y+=u(86); }
+        txt(c,"New recruits appear after you rest at a tavern.",u(34),y+u(10),11,0xaaaaaa);
+    }
+    void drawClass(Canvas c,Game g){
+        panel(c,"Choose "+g.active.name.split(" ")[0]+"'s Fighting Style — "+(20*g.active.level)+"g",true); listBegin(u(54)); float ly=listRect.top-scroll,rowH=u(54); c.save(); c.clipRect(listRect);
+        for(int i=1;i<Defs.CLASS.length;i++){ final int k=i; Defs.Cls cl=Defs.CLASS[i]; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean cur=g.active.cls==i; rrect(c,u(24),ly,W-u(48),rowH-u(4),0x88202a3a,cur?0xffffd24a:0x44ffffff);
+            txt(c,cl.name+(cur?"  (current)":""),u(34),ly+u(18),14,0xffffff); txt(c,cl.desc+"  ["+(cl.style==0?"melee":cl.style==1?"bow":"magic")+" · "+Defs.SKILL_NAME[cl.s1]+" / "+Defs.SKILL_NAME[cl.s2]+"]",u(34),ly+u(36),10,0xaaddff);
+            button(c,W-u(24)-u(110),ly+u(8),u(100),u(32),cur?"—":"Train",cur?0x88444444:0xcc5a2a7a,()->{ if(g.active.cls!=k){ if(!g.changeClass(g.active,k)) showToast("Not enough gold"); } }); } ly+=rowH; }
+        c.restore(); listEnd((Defs.CLASS.length-1)*rowH);
+    }
+
+
+    // ================= ATLAS (strategic map) =================
+    float sx(float wx){ return W/2+(wx-atlasCx)/mpp; } float sy(float wz){ return H/2+(wz-atlasCz)/mpp; }
+    Game.Team selTeamObj(Game g){ return g.teamById(selTeam); }
+    Bitmap tileFor(Game g,int lvl,int tx,int tz){
+        long key=((long)(tx+200000)<<28)^((long)(tz+200000)<<4)^lvl; Bitmap b=tiles.get(key); long[] info=tileInfo.get(key); long now=System.currentTimeMillis();
+        boolean need=b==null||(info!=null&&info[0]!=g.explored.size()&&now-info[1]>2500);
+        if(need&&builtThisFrame<2){ builtThisFrame++; if(tiles.size()>600){ tiles.clear(); tileInfo.clear(); b=null; } float cell=8f*(1<<lvl),tileM=cell*32; int[] px=new int[32*32];
+            for(int j=0;j<32;j++)for(int i=0;i<32;i++){ float wx=tx*tileM+(i+0.5f)*cell,wz=tz*tileM+(j+0.5f)*cell;
+                if(!g.isExplored(wx,wz)){ px[j*32+i]=0xff0f1118; continue; }
+                int col=g.world.terrainColor(wx,wz); float sh=1+Math.max(-0.28f,Math.min(0.28f,(g.world.height(wx-cell,wz-cell)-g.world.height(wx+cell,wz+cell))*0.025f));
+                int r=Math.min(255,(int)(((col>>16)&255)*sh)),gg=Math.min(255,(int)(((col>>8)&255)*sh)),bb=Math.min(255,(int)((col&255)*sh)); px[j*32+i]=0xff000000|(r<<16)|(gg<<8)|bb; }
+            if(b==null) b=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888); b.setPixels(px,0,32,0,0,32,32); tiles.put(key,b); tileInfo.put(key,new long[]{g.explored.size(),now}); }
+        return b; }
+    void drawAtlas(Canvas c,Game g){
+        builtThisFrame=0; p.setStyle(Paint.Style.FILL); p.setColor(0xff0b0d12); c.drawRect(0,0,W,H,p);
+        mpp=Math.max(0.8f,Math.min(10f,mpp)); int lvl=mpp<2.4f?0:mpp<5.2f?1:2; float cell,tileM; int t0x,t1x,t0z,t1z;
+        while(true){ cell=8f*(1<<lvl); tileM=cell*32; t0x=(int)Math.floor((atlasCx-W/2*mpp)/tileM); t1x=(int)Math.floor((atlasCx+W/2*mpp)/tileM); t0z=(int)Math.floor((atlasCz-H/2*mpp)/tileM); t1z=(int)Math.floor((atlasCz+H/2*mpp)/tileM);
+            if((t1x-t0x+1)*(t1z-t0z+1)<=120||lvl>=5) break; lvl++; }
+        p.setFilterBitmap(true);
+        for(int tx=t0x;tx<=t1x;tx++)for(int tz=t0z;tz<=t1z;tz++){ Bitmap b=tileFor(g,lvl,tx,tz); if(b==null) continue; rf.set(sx(tx*tileM),sy(tz*tileM),sx((tx+1)*tileM)+1,sy((tz+1)*tileM)+1); c.drawBitmap(b,null,rf,p); }
+        // owned territory
+        p.setStyle(Paint.Style.FILL);
+        int rx=World.floorDiv(atlasCx,World.REG),rz=World.floorDiv(atlasCz,World.REG); int span=(int)Math.ceil(Math.max(W,H)/2*mpp/World.REG)+1;
+        ArrayList<World.Poi> vis=new ArrayList<>();
+        if(span<=14){ for(int i=rx-span;i<=rx+span;i++)for(int j=rz-span;j<=rz+span;j++){ World.Poi q=g.world.poiOfRegion(i,j); if(q==null||q.name==null) continue; vis.add(q); } }
+        else { for(String id:g.owned.keySet()) vis.add(g.findPoi(id)); }
+        for(World.Poi q:vis){ if(g.isOwned(q)){ p.setColor(0x33ffd040); c.drawCircle(sx(q.x),sy(q.z),90/mpp,p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(0x99ffd040); c.drawCircle(sx(q.x),sy(q.z),90/mpp,p); p.setStyle(Paint.Style.FILL); } }
+        // POIs
+        for(World.Poi q:vis){ if(!g.isExplored(q.x,q.z)) continue; float x=sx(q.x),y=sy(q.z); boolean own=g.isOwned(q); int col=own?0xffd040:q.type==World.T_TOWN?0x60a0ff:q.type==World.T_VILLAGE?0x60e080:g.cleared.contains(q.id)?0x909090:q.type==World.T_CAMP?0xff5040:q.type==World.T_RUIN?0xc060ff:0xffa030;
+            float r=u(q.type==World.T_TOWN||q.type==World.T_FORT?9:7); p.setColor(0xff000000|col); path.reset();
+            if(q.type==World.T_CAMP){ path.moveTo(x,y-r); path.lineTo(x+r,y+r); path.lineTo(x-r,y+r); path.close(); c.drawPath(path,p); }
+            else if(q.type==World.T_RUIN){ path.moveTo(x,y-r); path.lineTo(x+r,y); path.lineTo(x,y+r); path.lineTo(x-r,y); path.close(); c.drawPath(path,p); }
+            else { c.drawRect(x-r,y-r,x+r,y+r,p); if(q.type==World.T_FORT){ p.setColor(0xff000000); c.drawRect(x-r*0.3f,y-r,x+r*0.3f,y-r*0.3f,p); } }
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.2f)); p.setColor(q.id.equals(selPoi)?0xffffffff:0xff000000); c.drawCircle(x,y,r+u(3),p); p.setStyle(Paint.Style.FILL);
+            if(mpp<6.5f) txt(c,q.name+(own?" ★":"")+" L"+q.level,x,y+r+u(12),10,own?0xffe080:0xdddddd,Paint.Align.CENTER,true); }
+        // team routes and markers
+        for(Game.Team t:g.teams){ if(t.order!=Game.O_HOLD){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2)); p.setColor(t.order==Game.O_ATTACK?0xccff5040:0xcc60d0ff); p.setPathEffect(new DashPathEffect(new float[]{u(8),u(6)},0));
+                path.reset(); path.moveTo(sx(t.x),sy(t.z)); if(t.path!=null&&t.pi<t.path.size()){ for(int k=t.pi;k<t.path.size();k++) path.lineTo(sx(t.path.get(k)[0]),sy(t.path.get(k)[1])); } else { float[] tp=g.baseTarget(t); path.lineTo(sx(tp[0]),sy(tp[1])); }
+                c.drawPath(path,p); p.setPathEffect(null); p.setStyle(Paint.Style.FILL); } }
+        for(Game.Team t:g.teams){ float x=sx(t.x),y=sy(t.z); boolean mine=t==g.playerTeam(); boolean army=t.leader==null; int col=mine?0xffffff:army?0xff9a30:0x40d0ff; float r=u(mine?10:8);
+            p.setColor(0xff000000|col); c.drawCircle(x,y,r,p); p.setColor(0xff101018); c.drawCircle(x,y,r-u(2.5f),p); p.setColor(0xff000000|col); txt(c,t.heroes()>0?"H":"A",x,y+u(4),11,col,Paint.Align.CENTER,false);
+            if(t.id==selTeam){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.5f)); p.setColor(0xffffe040); c.drawCircle(x,y,r+u(4),p); p.setStyle(Paint.Style.FILL); }
+            txt(c,t.name+" ("+t.members.size()+")",x,y-r-u(5),10,mine?0xffffff:0xbfefff,Paint.Align.CENTER,true); }
+        for(Game.Unit e:g.units){ if(e.kind!=2||e.dead) continue; float x=sx(e.x),y=sy(e.z); if(x<0||x>W||y<0||y>H) continue; p.setColor(e.prey()?0xff50c050:0xffff3030); c.drawCircle(x,y,e.prey()?u(1.5f):u(2.2f),p); }
+        { float[] cq=new float[4]; for(Game.Route rt:new ArrayList<>(g.routes)){ int n=g.cartCount(rt); for(int i=0;i<n;i++){ if(!g.cartPos(rt,i,cq)) continue; float x=sx(cq[0]),y=sy(cq[1]); if(x<0||x>W||y<0||y>H) continue; p.setColor(0xff302010); c.drawCircle(x,y,u(3.6f),p); p.setColor(0xffffd060); c.drawCircle(x,y,u(2.4f),p); } } }
+        for(Game.Rumor ru:new ArrayList<>(g.rumors)){ float x=sx(ru.x),y=sy(ru.z); if(x<0||x>W||y<0||y>H) continue; p.setColor(0xff000000|(ru.kind==0?0xd070ff:ru.kind==1?0xff7040:0x60d0ff)); c.drawCircle(x,y,u(7),p); txt(c,"?",x,y+u(4),12,0xffffff,Paint.Align.CENTER,true); }
+        for(Game.LordArmy la:new ArrayList<>(g.lordArmies)){ float x=sx(la.x),y=sy(la.z); if(x<0||x>W||y<0||y>H) continue; float tx=sx(la.tx),ty=sy(la.tz); p.setColor(0x66000000|Game.realmColor(la.from)); p.setStrokeWidth(u(1.5f)); c.drawLine(x,y,tx,ty,p); p.setColor(0xffffffff); c.drawRect(x-u(5),y-u(4),x+u(5),y+u(4),p); p.setColor(0xff000000|Game.realmColor(la.from)); c.drawRect(x-u(3.8f),y-u(2.8f),x+u(3.8f),y+u(2.8f),p); }
+        for(Game.Ev ev:g.events){ float x=sx(ev.x),y=sy(ev.z); if(x<0||x>W||y<0||y>H) continue; p.setColor(0xffffffff); c.drawCircle(x,y,u(5f),p); p.setColor(0xff000000|Game.EV_COLOR[ev.type]); c.drawCircle(x,y,u(3.7f),p); }
+        // map hint when picking a target
+        if(atlasMode!=0){ rrect(c,W/2-u(170),u(48),u(340),u(26),0xcc402010,0xffffd070); txt(c,atlasMode==1?"Tap the map to set destination":atlasMode==2?"Tap an enemy site to attack":"Tap one of your settlements to garrison",W/2,u(66),12,0xffffff,Paint.Align.CENTER,false); }
+        // top bar
+        rrect(c,u(4),u(4),W-u(8),u(38),0xdd10141c,0x66ffffff);
+        button(c,u(8),u(7),u(88),u(32),"◀ 3D World",0xcc2a6a3a,()->{ open(S_NONE); });
+        button(c,u(100),u(7),u(60),u(32),g.paused?"▶ Play":"❚❚ Pause",g.paused?0xcc8a5a1a:0xcc3a4a6a,()->{ g.paused=!g.paused; });
+        button(c,u(164),u(7),u(46),u(32),g.simSpeed+"×",0xcc3a4a6a,()->{ g.simSpeed=g.simSpeed==1?2:g.simSpeed==2?4:g.simSpeed==4?8:1; });
+        button(c,u(214),u(7),u(34),u(32),"+",0xcc3a4a6a,()->mpp=Math.max(0.8f,mpp/1.35f)); button(c,u(252),u(7),u(34),u(32),"−",0xcc3a4a6a,()->mpp=Math.min(10f,mpp*1.35f));
+        button(c,u(290),u(7),u(70),u(32),"Center",0xcc3a4a6a,()->{ atlasCx=g.active.x; atlasCz=g.active.z; });
+        int day=(int)(g.time/480f)+1; txt(c,"ATLAS · "+g.title()+" "+g.kingdom.replace("Kingdom of ","Kingdom of ")+" · "+g.gold+"g · +"+(int)g.incomePerMin+"/min · Day "+day,u(372),u(29),12,0xffe080); txt(c,matLine(g),u(372),u(46),11,g.starving?0xffff6060:0xffd0e8c0);
+        drawAtlasLeft(c,g); drawAtlasRight(c,g);
+    }
+    void drawAtlasLeft(Canvas c,Game g){
+        float pw=u(210),top=u(46); rrect(c,0,top,pw,H-top,0xcc10141c,0x55ffffff); txt(c,"Companies & Armies",u(8),top+u(16),12,0xffd24a);
+        listRect.set(u(4),top+u(22),pw-u(4),H-u(4)); inList=true; scroll=sL; float ly=listRect.top-scroll,rowH=u(52); c.save(); c.clipRect(listRect);
+        for(final Game.Team t:new ArrayList<>(g.teams)){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean mine=t==g.playerTeam(); rrect(c,u(6),ly,pw-u(12),rowH-u(4),t.id==selTeam?0xcc304a6a:0x88202a3a,mine?0xffffffff:t.leader==null?0x99ff9a30:0x6640d0ff);
+                txt(c,t.name+(mine?" (you)":""),u(12),ly+u(15),12,0xffffff); txt(c,(t.heroes()>0?t.heroes()+"H ":"")+t.soldiers()+" troops · "+Game.ORDER_NAME[t.order],u(12),ly+u(30),10,0xaaddff);
+                txt(c,"Power "+fmtPow(g.teamPower(t)),u(12),ly+u(44),10,0xffd070); reg(u(6),ly,pw-u(12),rowH-u(4),()->{ selTeam=t.id; selPoi=null; atlasMode=0; atlasCx=t.x; atlasCz=t.z; }); }
+            ly+=rowH; }
+        c.restore(); listEnd(g.teams.size()*rowH); sL=scroll; mL=scrollMax; inList=false; listRect.setEmpty();
+    }
+    static String fmtPow(float v){ return v>=1e6f?String.format("%.1fM",v/1e6f):v>=1e3f?String.format("%.0fk",v/1e3f):String.format("%.0f",v); }
+    void atlasTap(Game g,float x,float y){
+        float wx=atlasCx+(x-W/2)*mpp,wz=atlasCz+(y-H/2)*mpp; float best=u(30); Game.Team bt=null; World.Poi bp=null;
+        for(Game.Team t:g.teams){ float d=(float)Math.hypot(sx(t.x)-x,sy(t.z)-y); if(d<best){ best=d; bt=t; } }
+        float bpd=u(28); int rx=World.floorDiv(wx,World.REG),rz=World.floorDiv(wz,World.REG);
+        for(int i=rx-1;i<=rx+1;i++)for(int j=rz-1;j<=rz+1;j++){ World.Poi q=g.world.poiOfRegion(i,j); if(q==null||q.name==null||!g.isExplored(q.x,q.z)) continue; float d=(float)Math.hypot(sx(q.x)-x,sy(q.z)-y); if(d<bpd){ bpd=d; bp=q; } }
+        Game.Team sel=selTeamObj(g);
+        if(atlasMode==2&&sel!=null&&bp!=null){ if(g.isOwned(bp)) g.orderGarrison(sel,bp); else g.orderAttack(sel,bp); atlasMode=0; return; }
+        if(atlasMode==3&&sel!=null&&bp!=null&&g.isOwned(bp)){ g.orderGarrison(sel,bp); say(g,sel.name+" garrisons "+bp.name); atlasMode=0; return; }
+        if(atlasMode==1&&sel!=null){ g.orderMove(sel,wx,wz); atlasMode=0; return; }
+        if(atlasMode!=0){ atlasMode=0; return; }
+        if(bt!=null&&(bp==null||best<=bpd)){ selTeam=bt.id; selPoi=null; return; }
+        if(bp!=null){ selPoi=bp.id; return; }
+        selPoi=null;
+    }
+    void say(Game g,String s){ g.say(s); }
+    void drawAtlasRight(Canvas c,Game g){
+        float pw=u(250),top=u(46),x0=W-pw; rrect(c,x0,top,pw,H-top,0xcc10141c,0x55ffffff);
+        listRect.set(x0+u(4),top+u(4),W-u(4),H-u(4)); inList=true; scroll=sR; float y=listRect.top-scroll; c.save(); c.clipRect(listRect); float bw=pw-u(16),bx=x0+u(8);
+        final Game.Team t=selTeamObj(g); final World.Poi poi=selPoi!=null?g.findPoi(selPoi):null; float start=y;
+        if(poi!=null&&t==null||poi!=null&&selPoi!=null&&atlasPoiFocus){ }
+        if(poi!=null){ y=drawPoiPanel(c,g,poi,t,bx,y,bw); }
+        else if(t!=null){ y=drawTeamPanel(c,g,t,bx,y,bw); }
+        else { y=wrap(c,"Tap a company or army to give orders. Tap a settlement to manage it. Drag to pan, pinch or +/− to zoom. Unexplored land is dark: send armies or heroes to reveal it.",bx,y+u(16),bw,11); }
+        c.restore(); listEnd(y-start+u(10)); sR=scroll; mR=scrollMax; inList=false; listRect.setEmpty();
+    }
+    boolean atlasPoiFocus=false;
+    float drawTeamPanel(Canvas c,final Game g,final Game.Team t,float bx,float y,float bw){
+        boolean mine=t==g.playerTeam();
+        txt(c,t.name+(mine?"  (your team)":""),bx,y+u(16),14,0xffffff); y+=u(22);
+        txt(c,Game.ORDER_NAME[t.order]+(t.targetPoi!=null&&t.order>=Game.O_ATTACK?" → "+g.findPoi(t.targetPoi).name:"")+" · "+(t.real?"in the field":"afar"),bx,y+u(12),11,0xaaddff); y+=u(18);
+        txt(c,"Power "+fmtPow(g.teamPower(t))+" · stance "+(t.stance==0?"defend":t.stance==1?"hold fire":"charge"),bx,y+u(12),11,0xffd070); y+=u(22);
+        for(final Game.Unit m:new ArrayList<>(t.members)){ if(m.kind!=0) continue; rrect(c,bx,y,bw,u(60),0x88202a3a,m==g.active?0xffffd24a:0x44ffffff);
+            txt(c,m.name.split(" ")[0]+" L"+m.level+" "+Defs.CLASS[m.cls].name+(t.leader==m?" ★":"")+(m.down?" (down)":""),bx+u(6),y+u(15),11,0xffffff); bar(c,bx+u(6),y+u(20),bw-u(12),u(6),m.hp/m.maxhp,0x40d060);
+            float bw2=(bw-u(16))/3f; button(c,bx+u(4),y+u(31),bw2,u(25),"Control",0xcc2a6a4a,()->{ if(!m.down){ g.setActive(m); selTeam=m.team.id; g.command=true; showToast("Now controlling "+m.name.split(" ")[0]); } });
+            boolean alone=m.team.members.size()==1; button(c,bx+u(8)+bw2,y+u(31),bw2,u(25),alone?"Own team":"Lead own",alone?0x88444444:0xcc6a4a8a,()->{ if(!alone){ g.heroOwnTeam(m); selTeam=m.team.id; } });
+            boolean inM=m.team==g.playerTeam(); button(c,bx+u(12)+2*bw2,y+u(31),bw2,u(25),inM?"Yours":"To mine",inM?0x88444444:0xcc2a6a6a,()->{ if(!inM) g.assignHero(m,g.playerTeam()); }); y+=u(64); }
+        int[] cnt=new int[4]; for(Game.Unit m:t.members) if(m.kind==1) cnt[Math.min(3,m.cls==2?2:m.cls==3?3:1)]++; if(t.soldiers()>0){ txt(c,"Troops: "+cnt[1]+" footmen · "+cnt[2]+" archers · "+cnt[3]+" mages",bx,y+u(12),11,0xffffff); y+=u(20); }
+        float bw2=(bw-u(6))/2f; float by=y; int k=0;
+        Object[][] acts={ {"Move to…",0xcc3a5a9a,(Runnable)()->{ atlasMode=1; }}, {"Attack site…",0xcc9a2a2a,(Runnable)()->{ atlasMode=2; }}, {"Garrison…",0xcc2a6a4a,(Runnable)()->{ atlasMode=3; }}, {"Hold",0xcc4a4a5a,(Runnable)()->{ g.orderHold(t); }},
+            {mine?"Take control":"Take direct control",0xcc2a8a4a,(Runnable)()->{ g.takeControl(t); prevCmd=false; open(S_NONE); rend.commandView=false; }}, {"Stance: "+(t.stance==0?"defend":t.stance==1?"hold":"charge"),0xcc5a4a2a,(Runnable)()->{ t.stance=(t.stance+1)%3; }},
+            {t.order==Game.O_CAMP?"Break camp":"Make camp (hunt)",t.order==Game.O_CAMP?0xcc8a4a2a:0xcc6a5a2a,(Runnable)()->{ if(t.order==Game.O_CAMP) g.orderHold(t); else g.orderCamp(t); }} };
+        for(Object[] a:acts){ button(c,bx+(k%2)*(bw2+u(6)),by+(k/2)*u(36),bw2,u(32),(String)a[0],(Integer)a[1],(Runnable)a[2]); k++; } y=by+((k+1)/2)*u(36);
+        if(!mine){ button(c,bx,y,bw2,u(32),"Join my team",0xcc2a6a6a,()->g.orderJoinPlayer(t)); button(c,bx+bw2+u(6),y,bw2,u(32),"Disband ✕",0xcc6a2a2a,()->{ if(t.heroes()==0&&g.teams.size()>1){ g.say(t.name+" disbanded."); for(Game.Unit m:new ArrayList<>(t.members)){ m.dead=true; g.removeUnit(m); } t.members.clear(); selTeam=g.playerTeam().id; } else showToast("Heroes can't be disbanded"); }); y+=u(36); }
+        if(t.soldiers()>=2){ button(c,bx,y,bw,u(30),"Split off half the troops as a new army",0xcc5a4a8a,()->{ Game.Team a=g.splitTeam(t,0.5f); if(a!=null) selTeam=a.id; }); y+=u(34); }
+        return y; }
+    float drawPoiPanel(Canvas c,final Game g,final World.Poi q,final Game.Team sel,float bx,float y,float bw){
+        final boolean own=g.isOwned(q); txt(c,q.name+(own?" ★":""),bx,y+u(16),15,own?0xffe080:0xffffff); y+=u(22);
+        txt(c,World.typeName(q)+" · level "+q.level+" · "+Defs.REALM[g.realmOf(q)]+" · "+Terrain.name(q.biome)+(g.unrestOf(q)>0?" · IN DISORDER":""),bx,y+u(12),11,g.unrestOf(q)>0?0xffffa040:0xaaddff); y+=u(18);
+        float bw2=(bw-u(6))/2f;
+        if(own){ final Game.Own o=g.owned.get(q.id); txt(c,"Defense "+(int)g.defenseOf(q,o)+" · Income "+String.format("%.1f",g.incomeOf(q,o))+"/10s",bx,y+u(12),11,0xffd070); y+=u(18);
+            txt(c,"Reserve: "+o.troops[1]+" footmen · "+o.troops[2]+" archers · "+o.troops[3]+" mages  (cap "+Game.resCap(o)+")",bx,y+u(12),10,0xffffff); y+=u(20);
+            String[] tn={"Footman","Archer","Mage"}; for(int i=0;i<3;i++){ final int cls=i+1; button(c,bx+(i%2)*(bw2+u(6)),y+(i/2)*u(34),bw2,u(30),"Hire "+tn[i]+" "+g.troopCost(q)+"g",g.gold>=g.troopCost(q)?0xcc7a5a1a:0x88444444,()->{ if(!g.recruitTroop(q,cls)) showToast("Reserve full or not enough gold"); }); } y+=u(70);
+            button(c,bx,y,bw,u(32),"Form army from reserve ("+o.stock()+")",o.stock()>0?0xcc2a6a4a:0x88444444,()->{ Game.Team a=g.formArmy(q); if(a!=null) selTeam=a.id; else showToast("No troops in reserve"); }); y+=u(36);
+            if(sel!=null){ button(c,bx,y,bw,u(32),"Garrison "+sel.name+" here",0xcc3a5a9a,()->g.orderGarrison(sel,q)); y+=u(36);
+                button(c,bx,y,bw,u(32),"Reinforce "+sel.name+" from reserve",o.stock()>0?0xcc5a4a8a:0x88444444,()->{ Game.Team a=g.formArmy(q); if(a!=null){ a.order=Game.O_JOINTEAM; a.targetTeam=sel.id; showToast("Reinforcements dispatched"); } }); y+=u(36); }
+            String[] nm={"Walls","Barracks","Market","Keep"}; int[] lv={o.walls,o.barracks,o.market,o.keep}; for(int k=0;k<4;k++){ final int kk=k; int cost=g.upgradeCost(q,k); button(c,bx+(k%2)*(bw2+u(6)),y+(k/2)*u(34),bw2,u(30),nm[k]+" "+lv[k]+" · "+cost+"g",g.gold>=cost?0xcc2a6a4a:0x88444444,()->{ if(!g.upgrade(q,kk)) showToast("Not enough gold"); }); } y+=u(72);
+            int tot=0; for(int v:g.rare) tot+=v; StringBuilder tb=new StringBuilder(); for(int k=0;k<6;k++) if(g.rare[k]>0) tb.append(g.rare[k]).append(' ').append(Defs.RARE_NAME[k]).append("  ");
+            if(tot>0||o.special>0){ txt(c,"TROPHIES: "+(tot>0?tb.toString().trim():"none"),bx,y+u(12),10,0xffe0a0); y+=u(18);
+                if(o.special>0){ txt(c,"Special: "+Defs.SPECIAL_NAME[o.special-1]+" - "+Defs.SPECIAL_DESC[o.special-1],bx,y+u(12),10,0x80ffb0); y+=u(20); }
+                else for(int k=0;k<6;k++){ if(g.rare[k]<1) continue; final int kk=k; boolean can=g.canBuildSpecial(q,k); button(c,bx,y,bw,u(30),"Raise "+Defs.SPECIAL_NAME[k]+" (2 "+Defs.RARE_NAME[k]+", "+g.specialGold(q,k)+"g, "+Game.costText(g.specialMat(k))+")",can?0xcc7a4a8a:0x88444444,()->{ if(!g.buildSpecial(q,kk)) showToast(g.rare[kk]<2?"Needs 2 "+Defs.RARE_NAME[kk]:"Not enough gold or materials"); }); y+=u(34); }
+                for(int k=0;k<6;k++){ if(g.rare[k]<(k==1?2:1)) continue; final int kk=k; boolean can=g.canCraftLegend(k); button(c,bx,y,bw,u(30),"Forge "+Defs.LEG_ITEM[k]+" ("+Defs.LEG_EFFECT[k]+") "+g.legendGold(k)+"g",can?0xcc9a6a1a:0x88444444,()->{ if(!g.craftLegend(kk)) showToast("Not enough gold, materials or pack space"); }); y+=u(34); } }
+            else { txt(c,"Slay legendary beasts from bounty boards for rare trophies.",bx,y+u(12),10,0xaaaaaa); y+=u(20); } }
+        else { boolean town=q.type==World.T_TOWN||q.type==World.T_VILLAGE; float gp=g.garrisonPower(q); txt(c,"Enemy strength "+fmtPow(gp),bx,y+u(12),11,0xff9090,Paint.Align.LEFT,true); y+=u(18);
+            if(sel!=null){ float tp=g.teamPower(sel); float ratio=tp/Math.max(1,gp); txt(c,sel.name+" odds "+String.format("%.1f",ratio)+":1 — "+(ratio>=2f?"strong":ratio>=1.2f?"favourable":ratio>=1f?"risky":"hopeless"),bx,y+u(12),11,ratio>=1.2f?0x80ff80:ratio>=1f?0xffe080:0xff7070,Paint.Align.LEFT,true); y+=u(22);
+                button(c,bx,y,bw,u(34),(town?"Conquer ":"Attack ")+q.name+" with "+sel.name,0xcc9a2a2a,()->{ g.orderAttack(sel,q); }); y+=u(38); }
+            else { txt(c,"Select a company or army to attack.",bx,y+u(12),11,0xaaaaaa); y+=u(20); }
+            if(town){ button(c,bx,y,bw,u(32),"Claim by tribute — "+g.claimCost(q)+"g",g.gold>=g.claimCost(q)?0xcc8a6a1a:0x88444444,()->{ if(!g.claimByGold(q)) showToast("Not enough gold"); }); y+=u(36); } }
+        button(c,bx,y,bw,u(28),"Close",0xcc444455,()->{ selPoi=null; }); y+=u(32);
+        return y; }
+
+    // ---------------- touch ----------------
+    private float pinch;
+    @Override public boolean onTouchEvent(MotionEvent e){
+        int act=e.getActionMasked(); int idx=e.getActionIndex();
+        if(act==MotionEvent.ACTION_DOWN||act==MotionEvent.ACTION_POINTER_DOWN){ pinch=0; down(e.getPointerId(idx),e.getX(idx),e.getY(idx)); }
+        else if(act==MotionEvent.ACTION_MOVE){
+            if(screen==S_ATLAS&&e.getPointerCount()==2){ float dx=e.getX(0)-e.getX(1),dy=e.getY(0)-e.getY(1); float dd=(float)Math.sqrt(dx*dx+dy*dy); if(pinch>0&&dd>10) mpp=Math.max(0.8f,Math.min(10f,mpp*pinch/dd)); pinch=dd; }
+            else { pinch=0; for(int i=0;i<e.getPointerCount();i++) move(e.getPointerId(i),e.getX(i),e.getY(i)); } }
+        else if(act==MotionEvent.ACTION_UP||act==MotionEvent.ACTION_POINTER_UP||act==MotionEvent.ACTION_CANCEL){ up(e.getPointerId(idx),e.getX(idx),e.getY(idx),act==MotionEvent.ACTION_CANCEL); }
+        return true;
+    }
+    Reg hit(float x,float y){ for(int i=regs.size()-1;i>=0;i--){ Reg r=regs.get(i); if(r.r.contains(x,y)) return r; } return null; }
+    void down(int id,float x,float y){
+        Ptr p2=new Ptr(); p2.sx=p2.lx=x; p2.sy=p2.ly=y; ptrs.put(id,p2); Game g=game; Reg r=hit(x,y); if(r!=null) Sfx.play(Sfx.CLICK);
+        if(screen==S_ATLAS){ p2.reg=r; p2.kind=5; p2.panel=(x<u(214)&&y>u(46))?1:(x>W-u(254)&&y>u(46))?2:0; if(p2.panel!=0) p2.kind=3; return; }
+        if(screen!=S_NONE){ p2.kind=3; p2.reg=r; return; }
+        if(r!=null){ p2.kind=2; p2.reg=r; if(r.down!=null&&g!=null) synchronized(g){ r.down.run(); } return; }
+        if(g!=null&&!g.command&&x<W*0.40f&&y>H*0.3f){ p2.kind=0; joyOn=true; moveJoy(x,y); return; }
+        p2.kind=1;
+    }
+    void moveJoy(float x,float y){ float dx=x-joyCx,dy=y-joyCy; float l=(float)Math.sqrt(dx*dx+dy*dy); if(l>joyR){ dx=dx/l*joyR; dy=dy/l*joyR; } thumbX=dx;thumbY=dy; Game g=game; if(g!=null){ g.inX=dx/joyR; g.inZ=-dy/joyR; } }
+    void move(int id,float x,float y){
+        Ptr p2=ptrs.get(id); if(p2==null) return; float dx=x-p2.lx,dy=y-p2.ly; if(Math.abs(x-p2.sx)+Math.abs(y-p2.sy)>u(12)) p2.moved=true; p2.lx=x;p2.ly=y; Game g=game;
+        if(p2.kind==3&&p2.moved){ if(screen==S_ATLAS){ if(p2.panel==1) sL=Math.max(0,Math.min(mL,sL-dy)); else if(p2.panel==2) sR=Math.max(0,Math.min(mR,sR-dy)); } else scroll=Math.max(0,Math.min(scrollMax,scroll-dy)); }
+        else if(p2.kind==5&&p2.moved&&p2.reg==null&&ptrs.size()==1){ atlasCx-=dx*mpp; atlasCz-=dy*mpp; }
+        else if(p2.kind==0) moveJoy(x,y);
+        else if(p2.kind==1&&g!=null){ if(g.command){ float s=0.075f; float c=(float)Math.cos(g.camYaw),sn=(float)Math.sin(g.camYaw); rend.panX+=(-c*dx*s)+(-sn*dy*s)*1f; rend.panZ+=(sn*dx*s)+(-c*dy*s)*1f; rend.panX=clampPan(rend.panX); rend.panZ=clampPan(rend.panZ); g.camYaw-=0; }
+            else { g.camYaw-=dx*0.006f; rend.camPitch=Math.max(0.12f,Math.min(1.25f,rend.camPitch+dy*0.004f)); } }
+    }
+    float clampPan(float v){ return Math.max(-90,Math.min(90,v)); }
+    void up(int id,float x,float y,boolean cancel){
+        Ptr p2=ptrs.remove(id); if(p2==null) return; Game g=game;
+        if(p2.kind==0){ joyOn=false; thumbX=thumbY=0; if(g!=null){ g.inX=0; g.inZ=0; } }
+        else if(p2.kind==2&&p2.reg!=null){ Reg r=p2.reg; if(r.up!=null&&g!=null) synchronized(g){ r.up.run(); } if(!cancel&&!p2.moved&&r.click!=null&&r.r.contains(x,y)){ if(g!=null) synchronized(g){ r.click.run(); } else r.click.run(); } }
+        else if(p2.kind==5){ if(!cancel&&!p2.moved){ if(p2.reg!=null&&p2.reg.click!=null&&p2.reg.r.contains(x,y)){ if(g!=null) synchronized(g){ p2.reg.click.run(); } } else if(p2.reg==null&&g!=null) synchronized(g){ atlasTap(g,x,y); } } }
+        else if(p2.kind==3){ if(!cancel&&!p2.moved&&p2.reg!=null&&p2.reg.click!=null&&p2.reg.r.contains(x,y)){ if(g!=null) synchronized(g){ p2.reg.click.run(); } else p2.reg.click.run(); } }
+        else if(p2.kind==1&&g!=null&&g.command&&!p2.moved&&!cancel){ synchronized(g){ float[] gp=rend.screenToGround(x,y,g.active.y); if(gp!=null){ Game.Unit t=g.unitAt(gp[0],gp[1],3f); if(t!=null){ g.commandAttack(t); showToast("Focus: "+t.name); } else { g.commandMove(gp[0],gp[1]); g.fx(2,gp[0],g.world.height(gp[0],gp[1]),gp[1],0,0,2f,0.8f,0x60ff90); } } } }
+    }
+}

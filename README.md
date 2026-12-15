@@ -1,0 +1,71 @@
+# Rags to Empire
+
+An offline medieval RPG for Android, built on top of the open-source strategy game
+[Unciv](https://github.com/yairm210/Unciv) (MPL-2.0). You start as a homeless boy, grow into a king, and end as a
+conquering emperor. The Atlas (strategic map) and a fully open 3D world are one integrated game.
+
+> **Status: work in progress.** Every build is checked by headless tests and software renders, but it has **not yet
+> been run on a real device or emulator**. Expect rough edges: sizes, camera heights, balance and frame rate on real
+> hardware are untested.
+
+## What is in the game
+
+- **Open 3D world** with biomes, terrain effects, stealth, weather-style hazards, points of interest, ruins, camps and forts.
+- **Kingdom building and conquest:** claim or conquer towns and villages, upgrade walls, barracks, markets, keeps and workshops,
+  raise armies, garrison, besiege, run caravans and trade routes.
+- **Heroes and squads:** recruit heroes, switch between them, lead squads; many classes, weapon types, gear slots,
+  rarities, levelling, talents and augments.
+- **Bounty boards:** wanted outlaws, slay contracts and rare **legendary beast hunts**.
+- **Wildlife and hunting:** peaceful deer, stags, aurochs and alpacas you can hunt for Food and hides; hostile wolves,
+  bears, spiders, rats, wasps, bulls and foxes.
+- **Foraging camps:** an army can pitch a temporary camp and hunt the local game to refill its food; each region's game
+  stock runs down and slowly regrows.
+- **Legendary trophies:** six legendary beasts drop rare trophies used to raise one **special building** per settlement
+  (Frostfang Lodge, Thunderhorn Hall, Silkweaver Loom, Royal Apiary, Dawn Shrine, Emberforge) and to forge
+  **legendary gear** with unique effects.
+- **Animated characters:** KayKit heroes and skeletons, Quaternius animals and monsters, Kenney characters, an animated
+  dragon; death animations and corpses; weapons held in the hand.
+- Fully **offline**.
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `game/src/com/ragsempire/` | The game: `World`, `Game` (rules, no GL), `Renderer`, `HudView`, `RagsActivity`, `Sfx`, `Terrain`, `Item`, `Defs`, `Aug`, model and animation decoders. `ModelData`, `AnimData` and `SfxData` are **generated** (see `tools/`). |
+| `game/test/` | Headless tests (Game logic, GL call fuzzing against a shim, UI fuzzing, soak/sim tests). |
+| `game/shim`, `game/testlib` | Android API shim and test libraries so the game runs on a plain JVM. |
+| `tools/` | Asset pipeline: GLB/GLTF/Collada to the compact model and animation blobs embedded in the Java sources. |
+| `build/` | APK pipeline (`build2.py`) and Unciv rule edits (`hodge.py`, `uncivdata/`). |
+| `releases/` | The latest built, debug-signed APK. |
+
+## Building
+
+The pipeline is script-driven and currently uses absolute paths (`/home/claude/...`) near the top of each script;
+edit them for your machine. It needs: JDK 8+, the Android SDK (`build-tools 34`, `android-34`), Python 3 with `hjson`,
+a stock `unciv.apk`, and the HackBox tool (from the MyTools repo) used to decode and rebuild the Unciv APK.
+
+1. (Optional) regenerate model data: `python3 tools/build_models.py` and `python3 tools/build_anim.py`
+   (needs the CC0 source packs listed in Credits).
+2. `python3 build/build2.py` compiles the game, edits the Unciv data, adds a dex, aligns and signs
+   (`/home/claude/apks/rags-to-empire.apk`). A debug keystore is generated if missing.
+3. Compile and run tests on a JVM:
+   `javac --release 8 -cp android.jar -d out game/src/com/ragsempire/*.java`, then run classes from `game/test`.
+
+## Credits and licences
+
+- **Unciv**: MPL-2.0, https://github.com/yairm210/Unciv. This project modifies its rules data and adds code; the Unciv parts remain MPL-2.0.
+- **Kenney** asset packs (CC0): https://kenney.nl
+- **KayKit** packs by Kay Lousberg (CC0): Adventurers, Skeletons, Medieval Hexagon, Dungeon Remastered.
+- **Quaternius** packs (CC0): animals, easy enemies, medieval village, modular medieval buildings, medieval weapons.
+- **Cethiel's dragon** (CC0, OpenGameArt).
+- Sound effects from a CC0 SFX kit.
+
+Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are included.
+
+## Known limits
+
+- The renderer uses vertex colours only (no texture mapping); models are stylised low-poly.
+- Rigid-part skinning leaves small gaps at joints on some animals.
+- Some effects, mesas and the warlord crown are still procedural shapes.
+- Hunting by camped armies is abstract (tents, fire and food income, no visible hunting parties).
+- The APK is large (30+ MB); it carries the whole Unciv base.

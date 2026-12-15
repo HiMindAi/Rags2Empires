@@ -1,0 +1,4 @@
+import com.ragsempire.*; import java.awt.image.BufferedImage; import javax.imageio.ImageIO; import java.io.File;
+public class Prev { public static void main(String[] a) throws Exception { World w=new World(123); int S=700; BufferedImage im=new BufferedImage(S,S,1); float sc=9f;
+ for(int j=0;j<S;j++)for(int i=0;i<S;i++){ float x=(i-S/2)*sc-2400,z=(j-S/2)*sc-1800; float h=w.height(x,z); int c=w.terrainColor(x,z); float hx=w.height(x+sc,z),hz=w.height(x,z+sc); float sl=Math.max(Math.abs(hx-h),Math.abs(hz-h))/sc; if(h>-0.2f) c=World.slopeTint(c,sl); if(h<-0.2f) c=0x1f4a6a; float sh=1+(h-hx)*0.12f; sh=Math.max(0.6f,Math.min(1.35f,sh)); int r=(int)Math.min(255,((c>>16)&255)*sh),g=(int)Math.min(255,((c>>8)&255)*sh),b=(int)Math.min(255,(c&255)*sh); im.setRGB(i,j,(r<<16)|(g<<8)|b); }
+ ImageIO.write(im,"png",new File("/tmp/prev.png")); } }

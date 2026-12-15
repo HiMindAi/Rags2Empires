@@ -1,0 +1,1 @@
+package android.opengl; public class GLSurfaceView { public interface Renderer { void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 g,javax.microedition.khronos.egl.EGLConfig c); void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 g,int w,int h); void onDrawFrame(javax.microedition.khronos.opengles.GL10 g); } }

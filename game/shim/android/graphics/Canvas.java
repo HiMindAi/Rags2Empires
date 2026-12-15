@@ -1,0 +1,6 @@
+package android.graphics; public class Canvas { public int draws=0, texts=0; String last="";
+ public void drawText(String s,float x,float y,Paint p){ if(s==null) throw new NullPointerException("drawText null"); if(Float.isNaN(x)||Float.isNaN(y)) throw new IllegalStateException("NaN text pos: "+s); texts++; draws++; }
+ public void drawRect(float a,float b,float c,float d,Paint p){ chk(a,b,c,d); draws++; } public void drawRoundRect(RectF r,float x,float y,Paint p){ if(r==null) throw new NullPointerException(); chk(r.left,r.top,r.right,r.bottom); draws++; }
+ public void drawCircle(float x,float y,float r,Paint p){ chk(x,y,r,r); draws++; } public void drawArc(RectF r,float a,float b,boolean c,Paint p){ draws++; } public void drawLine(float a,float b,float c,float d,Paint p){ chk(a,b,c,d); draws++; } public void drawPath(Path pa,Paint p){ draws++; }
+ public void drawBitmap(Bitmap b,Rect s,RectF d,Paint p){ if(b==null) throw new NullPointerException("bitmap"); draws++; } public int save(){ return 1; } public void restore(){} public boolean clipRect(float a,float b,float c,float d){ return true; } public boolean clipRect(RectF r){ return true; } public boolean clipPath(Path p){ return true; }
+ static void chk(float... v){ for(float f:v) if(Float.isNaN(f)) throw new IllegalStateException("NaN coordinate"); } }

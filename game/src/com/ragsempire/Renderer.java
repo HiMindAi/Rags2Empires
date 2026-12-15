@@ -1,0 +1,459 @@
+package com.ragsempire;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.opengl.Matrix;
+import java.nio.*;
+import java.util.*;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+/** OpenGL ES 2.0 renderer for the 3D open world. Simulation also ticks here (single game thread). */
+public final class Renderer implements GLSurfaceView.Renderer {
+    public static final class Bar { public float x,y,frac; public String name; public boolean ally,boss; public int level; }
+    public static final class TextP { public float x,y; public String s; public int color; }
+    public static final class Mark { public float x,y; public int color; public int kind; } // minimap
+    public static final class HudData { public ArrayList<Bar> bars=new ArrayList<>(); public ArrayList<TextP> texts=new ArrayList<>(); public int[] mini; public int mw,mh; public ArrayList<Mark> marks=new ArrayList<>(); public float miniCx,miniCz; public float mScale; }
+
+    public volatile Game game; public volatile boolean titleMode=true; public volatile HudData hud=new HudData();
+    public final World previewWorld=new World(777); // title background
+    public volatile float panX,panZ,camPitch=0.5f,camDist=8f; public volatile boolean commandView,atlasOpen;
+    private float fogK,fogR,fogG,fogB; private int prog,aPos,aCol,uMVP,uTint,uLight,uFog,uFogCol; private int w=1,h=1;
+    private final float[] proj=new float[16],view=new float[16],vp=new float[16],inv=new float[16],tmp=new float[16],tmp2=new float[16],model=new float[16];
+    private volatile float[] invVP=new float[16];
+    private long lastNs; private float camX,camY,camZ,tgtX,tgtY,tgtZ; private float title_t;
+    private float miniT=0; private int[] miniBuf=new int[40*40];
+    private static final class Chunk { int vbo,count,cx,cz; }
+    private final HashMap<Long,Chunk> chunks=new HashMap<>();
+    private Chunk cube,disc; private int unitVboCube,cubeCount,discVbo,discCount;
+    private int shadowVbo;
+    private Chunk beacon;
+
+    // ---------------- GL setup ----------------
+    private static int compile(int type,String src){ int s=GLES20.glCreateShader(type); GLES20.glShaderSource(s,src); GLES20.glCompileShader(s); return s; }
+    @Override public void onSurfaceCreated(GL10 gl,EGLConfig c){
+        String vs="attribute vec3 aPos;attribute vec3 aCol;uniform mat4 uMVP;uniform vec2 uFog;varying vec3 vCol;varying float vFog;void main(){gl_Position=uMVP*vec4(aPos,1.0);vCol=aCol;vFog=clamp((gl_Position.w-uFog.x)/(uFog.y-uFog.x),0.0,1.0);}";
+        String fs="precision mediump float;varying vec3 vCol;varying float vFog;uniform vec4 uTint;uniform vec3 uLight;uniform vec3 uFogCol;void main(){vec3 c=vCol*uTint.rgb*uLight;c=mix(c,uFogCol,vFog);gl_FragColor=vec4(c,uTint.a);}";
+        prog=GLES20.glCreateProgram(); GLES20.glAttachShader(prog,compile(GLES20.GL_VERTEX_SHADER,vs)); GLES20.glAttachShader(prog,compile(GLES20.GL_FRAGMENT_SHADER,fs)); GLES20.glLinkProgram(prog);
+        aPos=GLES20.glGetAttribLocation(prog,"aPos"); aCol=GLES20.glGetAttribLocation(prog,"aCol"); uMVP=GLES20.glGetUniformLocation(prog,"uMVP"); uTint=GLES20.glGetUniformLocation(prog,"uTint");
+        uLight=GLES20.glGetUniformLocation(prog,"uLight"); uFog=GLES20.glGetUniformLocation(prog,"uFog"); uFogCol=GLES20.glGetUniformLocation(prog,"uFogCol");
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        chunks.clear(); buildStatic(); lastNs=System.nanoTime();
+    }
+    private Chunk upload(MB m){ Chunk k=new Chunk(); int[] b=new int[1]; GLES20.glGenBuffers(1,b,0); k.vbo=b[0]; FloatBuffer fb=m.buffer(); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,k.vbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,fb.capacity()*4,fb,GLES20.GL_STATIC_DRAW); k.count=m.verts(); return k; }
+    private void buildStatic(){
+        MB m=new MB(); // unit cube: base-centred at origin, 1x1x1, fixed face shading
+        float[][] f={{0,1,3,2,0.55f},{4,6,7,5,1.0f},{0,4,5,1,0.8f},{2,3,7,6,0.75f},{0,2,6,4,0.65f},{1,5,7,3,0.7f}};
+        for(float[] q:f){ float[][] P=new float[4][]; for(int i=0;i<4;i++){ int k=(int)q[i]; P[i]=new float[]{(k&1)==0?-0.5f:0.5f,(k&4)==0?0:1,(k&2)==0?-0.5f:0.5f}; } float s=q[4];
+            for(int[] t:new int[][]{{0,1,2},{0,2,3}}) for(int i:t) m.vert(P[i][0],P[i][1],P[i][2],s,s,s); }
+        animChunks.clear(); staticModels.clear(); cube=upload(m);
+        MB d=new MB(); for(int i=0;i<20;i++){ float a0=i*6.2832f/20,a1=(i+1)*6.2832f/20; d.vert(0,0,0,1,1,1); d.vert((float)Math.cos(a0),0,(float)Math.sin(a0),1,1,1); d.vert((float)Math.cos(a1),0,(float)Math.sin(a1),1,1,1);} disc=upload(d);
+    }
+    @Override public void onSurfaceChanged(GL10 gl,int width,int height){ w=width;h=height; GLES20.glViewport(0,0,w,h); }
+
+    // ---------------- chunks ----------------
+    private Chunk buildChunk(World world,int cx,int cz){
+        MB m=new MB(); int N=16; float cell=World.CH/(float)N; float[][] H=new float[N+1][N+1];
+        for(int i=0;i<=N;i++)for(int j=0;j<=N;j++) H[i][j]=world.height(cx*World.CH+i*cell,cz*World.CH+j*cell);
+        for(int i=0;i<N;i++)for(int j=0;j<N;j++){
+            float x0=cx*World.CH+i*cell,z0=cz*World.CH+j*cell,x1=x0+cell,z1=z0+cell; float h00=H[i][j],h10=H[i+1][j],h01=H[i][j+1],h11=H[i+1][j+1];
+            int c1=world.terrainColor(x0+cell*0.33f,z0+cell*0.33f),c2=world.terrainColor(x0+cell*0.66f,z0+cell*0.66f);
+            float sl=Math.max(Math.max(Math.abs(h10-h00),Math.abs(h01-h00)),Math.max(Math.abs(h11-h10),Math.abs(h11-h01)))/cell; if(h00>-0.2f) c1=World.slopeTint(c1,sl); if(h11>-0.2f) c2=World.slopeTint(c2,sl);
+            if(h00<-0.2f&&h10<-0.2f&&h01<-0.2f) c1=0x1f4a6a; if(h11<-0.2f&&h10<-0.2f&&h01<-0.2f) c2=0x1f4a6a; // sea bed
+            m.tri(x0,h00,z0,x0,h01,z1,x1,h10,z0,c1,x0,h00-20,z0); m.tri(x1,h10,z0,x0,h01,z1,x1,h11,z1,c2,x1,h10-20,z0);
+        }
+        for(World.Feature f:world.features(cx,cz)) addFeature(m,f);
+        World.Poi p=world.poiNear(cx*World.CH+16,cz*World.CH+16);
+        if(p!=null){ int pcx=World.floorDiv(p.x,World.CH),pcz=World.floorDiv(p.z,World.CH); if(pcx==cx&&pcz==cz) for(World.Feature f:p.feats) addFeature(m,f); }
+        Chunk k=upload(m); k.cx=cx;k.cz=cz; return k;
+    }
+    private void addFeature(MB m,World.Feature f){
+        float s=f.scale; int seed=(int)(f.x*31+f.z*17);
+        { Game gm=game; if(gm!=null&&Game.harvestable(f.kind)&&gm.spent.containsKey(Game.fkey(f))){ if(f.kind==World.K_TREE||f.kind==World.K_PINE){ Models.Model st=Models.pick("stump",2,Math.abs(seed)); if(st!=null) m.model(st,f.x,f.y,f.z,f.rot,1.3f*s,1.3f*s,1.3f*s,0x5a4020,0x8a8680); else m.box(f.x,f.y,f.z,0.45f*s,0.45f*s,0.45f*s,f.rot,0x5a4020); } else if(f.kind==World.K_ROCK||f.kind==World.K_CRYSTAL||f.kind==World.K_MESA) m.box(f.x,f.y,f.z,0.5f*s,0.18f*s,0.5f*s,f.rot,0x6a6a64); return; } }
+        if(drawModel(m,f,s,seed)) return;
+        switch(f.kind){
+        case World.K_TREE: { int cc=f.color!=0?f.color:0x2f7a30+((seed&7)<<8); int c2=f.color!=0?World.mix(f.color,0xffffff,0.18f):0x3a8a36; m.box(f.x,f.y,f.z,0.4f*s,1.7f*s,0.4f*s,f.rot,f.color!=0?0x4a3a28:0x6a4a2a); m.blob(f.x,f.y+2.5f*s,f.z,1.5f*s,1.4f*s,1.5f*s,7,seed,cc); m.blob(f.x,f.y+3.5f*s,f.z,1.0f*s,1.0f*s,1.0f*s,6,seed+1,c2); break; }
+        case World.K_SHROOM: m.box(f.x,f.y,f.z,0.45f*s,1.4f*s,0.45f*s,0,0xe8e0c8); m.blob(f.x,f.y+1.6f*s,f.z,1.3f*s,0.65f*s,1.3f*s,7,seed,f.color); m.blob(f.x,f.y+1.95f*s,f.z,0.5f*s,0.2f*s,0.5f*s,5,seed+1,World.mix(f.color,0xffffff,0.5f)); break;
+        case World.K_CRYSTAL: m.cone(f.x,f.y,f.z,0.7f*s,3.2f*s,5,f.rot,f.color); m.cone(f.x+0.8f*s,f.y,f.z+0.3f*s,0.45f*s,2.0f*s,5,f.rot+0.6f,World.mix(f.color,0xffffff,0.3f)); m.cone(f.x-0.6f*s,f.y,f.z-0.5f*s,0.4f*s,1.6f*s,5,f.rot+1.2f,World.mix(f.color,0x000000,0.15f)); break;
+        case World.K_MESA: { float w=6f*s*0.5f; m.box(f.x,f.y,f.z,w*1.2f,2.4f*s*0.6f,w,f.rot,0xb4562c); m.box(f.x,f.y+1.4f*s*0.6f,f.z,w*1.05f,1.6f*s*0.6f,w*0.9f,f.rot,0xd8956a); m.box(f.x,f.y+2.4f*s*0.6f,f.z,w*0.9f,2.0f*s*0.6f,w*0.78f,f.rot,0x9a4a28); m.box(f.x,f.y+3.6f*s*0.6f,f.z,w*0.78f,1.4f*s*0.6f,w*0.66f,f.rot,0xc87a4a); break; }
+        case World.K_PINE: { boolean snow=f.color==1; m.box(f.x,f.y,f.z,0.35f*s,1.2f*s,0.35f*s,0,0x5a3a20);
+            m.cone(f.x,f.y+0.9f*s,f.z,1.5f*s,2.2f*s,7,f.rot,snow?0xcfe0d8:0x1f5a34); m.cone(f.x,f.y+2.3f*s,f.z,1.1f*s,2.0f*s,7,f.rot,snow?0xe4f0ee:0x286a3c); m.cone(f.x,f.y+3.5f*s,f.z,0.7f*s,1.8f*s,6,f.rot,snow?0xffffff:0x30784a); break; }
+        case World.K_CACTUS: m.box(f.x,f.y,f.z,0.5f*s,2.2f*s,0.5f*s,0,0x4a8a3a); m.box(f.x+0.45f*s,f.y+1.0f*s,f.z,0.7f*s,0.3f*s,0.3f*s,0,0x4a8a3a); m.box(f.x+0.7f*s,f.y+1.0f*s,f.z,0.28f*s,0.9f*s,0.28f*s,0,0x4a8a3a); break;
+        case World.K_ROCK: m.blob(f.x,f.y+0.4f*s,f.z,1.1f*s,0.8f*s,1.0f*s,6,seed,f.color!=0?f.color:0x8a8680); break;
+        case World.K_BUSH: m.blob(f.x,f.y+0.4f,f.z,0.8f,0.6f,0.8f,6,seed,0x3f8a3a); break;
+        case World.K_HOUSE: { float wd=5f*s,dp=4f*s; m.box(f.x,f.y,f.z,wd,2.6f*s,dp,f.rot,0xd8c8a0); m.cone(f.x,f.y+2.6f*s,f.z,3.6f*s,2.0f*s,4,f.rot+0.785f,f.color);
+            float c=(float)Math.cos(f.rot),sn=(float)Math.sin(f.rot); m.box(f.x+sn*dp*0.5f,f.y,f.z+c*dp*0.5f,1.0f*s,1.7f*s,0.15f,f.rot,0x4a3018); break; }
+        case World.K_TOWER: m.box(f.x,f.y,f.z,3.6f*s,9f*s,3.6f*s,f.rot,f.color); m.cone(f.x,f.y+9f*s,f.z,3.0f*s,3f*s,6,f.rot,0x8a3a2a); break;
+        case World.K_WALL: m.box(f.x,f.y,f.z,9.5f*s,4f*s,1.4f*s,f.rot,f.color); for(int i=-2;i<=2;i++){ float c=(float)Math.cos(f.rot),sn=(float)Math.sin(f.rot); m.box(f.x+c*i*1.9f*s,f.y+4f*s,f.z-sn*i*1.9f*s,0.9f*s,0.8f*s,1.4f*s,f.rot,f.color); } break;
+        case World.K_TENT: m.cone(f.x,f.y,f.z,2.2f*s,2.6f*s,4,f.rot+0.785f,f.color); break;
+        case World.K_FIRE: m.box(f.x,f.y,f.z,0.9f*s,0.25f*s,0.2f,0.4f,0x4a2a10); m.box(f.x,f.y,f.z,0.9f*s,0.25f*s,0.2f,1.9f,0x4a2a10); m.cone(f.x,f.y+0.1f,f.z,0.5f*s,1.1f*s,5,0,0xff8a20); break;
+        case World.K_KEEP: { float S=f.scale; m.box(f.x,f.y,f.z,9f*S,8f*S,9f*S,0,f.color); for(int i=0;i<4;i++){ float ax=(i&1)==0?-1:1,az=(i&2)==0?-1:1; m.box(f.x+ax*4.5f*S,f.y,f.z+az*4.5f*S,2.4f*S,11f*S,2.4f*S,0,f.color); m.cone(f.x+ax*4.5f*S,f.y+11f*S,f.z+az*4.5f*S,2.0f*S,2.6f*S,6,0,0x8a3a2a); }
+            m.box(f.x,f.y+8f*S,f.z,6f*S,2.4f*S,6f*S,0,0x8a8680); break; }
+        case World.K_PILLAR: m.box(f.x,f.y,f.z,1.2f,3.2f*s,1.2f,f.rot,f.color); m.box(f.x+0.2f,f.y+3.2f*s,f.z,1.5f,0.35f,1.5f,f.rot,f.color); break;
+        case World.K_STALL: m.box(f.x,f.y,f.z,2.2f,1.0f,1.2f,f.rot,0x7a5a30); m.cone(f.x,f.y+1.8f,f.z,2.0f,1.0f,4,f.rot+0.785f,f.color); m.box(f.x-0.9f,f.y,f.z,0.15f,1.9f,0.15f,0,0x4a3018); m.box(f.x+0.9f,f.y,f.z,0.15f,1.9f,0.15f,0,0x4a3018); break;
+        case World.K_CHEST: m.box(f.x,f.y,f.z,1.2f*s,0.7f*s,0.8f*s,f.rot,f.color); m.box(f.x,f.y+0.7f*s,f.z,1.2f*s,0.3f*s,0.8f*s,f.rot,0xb8902a); break;
+        }
+    }
+    private void updateChunks(World world,float px,float pz){
+        int pcx=World.floorDiv(px,World.CH),pcz=World.floorDiv(pz,World.CH); int R=commandView?6:5; int built=0;
+        { Game gm=game; if(gm!=null){ int[] dq; while((dq=gm.chunkDirty.poll())!=null){ Chunk old=chunks.remove(((long)dq[0]<<32)^(dq[1]&0xffffffffL)); if(old!=null) GLES20.glDeleteBuffers(1,new int[]{old.vbo},0); } } }
+        // build nearest first
+        for(int ring=0;ring<=R&&built<3;ring++) for(int i=-ring;i<=ring&&built<3;i++) for(int j=-ring;j<=ring&&built<3;j++){
+            if(Math.max(Math.abs(i),Math.abs(j))!=ring) continue; long key=((long)(pcx+i)<<32)^((pcz+j)&0xffffffffL);
+            if(!chunks.containsKey(key)){ chunks.put(key,buildChunk(world,pcx+i,pcz+j)); built++; } }
+        if(chunks.size()>(2*R+1)*(2*R+1)+30){ for(Iterator<Chunk> it=chunks.values().iterator();it.hasNext();){ Chunk c=it.next(); if(Math.abs(c.cx-pcx)>R+2||Math.abs(c.cz-pcz)>R+2){ GLES20.glDeleteBuffers(1,new int[]{c.vbo},0); it.remove(); } } }
+    }
+
+    // ---------------- drawing helpers ----------------
+    private void bind(Chunk c){ GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,c.vbo); GLES20.glVertexAttribPointer(aPos,3,GLES20.GL_FLOAT,false,24,0); GLES20.glEnableVertexAttribArray(aPos); GLES20.glVertexAttribPointer(aCol,3,GLES20.GL_FLOAT,false,24,12); GLES20.glEnableVertexAttribArray(aCol); }
+    private void draw(Chunk c,float[] m,float r,float g,float b,float a){
+        Matrix.multiplyMM(tmp2,0,vp,0,m,0); GLES20.glUniformMatrix4fv(uMVP,1,false,tmp2,0); GLES20.glUniform4f(uTint,r,g,b,a); GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,c.count); }
+    private void drawTint(Chunk c,float[] m,int col,float mul,float a){ draw(c,m,((col>>16)&255)/255f*mul,((col>>8)&255)/255f*mul,(col&255)/255f*mul,a); }
+    private final float[] base=new float[16], pm=new float[16];
+    private void part(float px,float py,float pz,float rx,float sx,float sy,float sz,int col,float mul){
+        System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,px,py,pz); if(rx!=0) Matrix.rotateM(pm,0,rx,1,0,0); Matrix.translateM(pm,0,0,-sy/2,0); Matrix.scaleM(pm,0,sx,sy,sz); drawTint(cube,pm,col,mul,1f); }
+    private void partBase(float px,float py,float pz,float rx,float sx,float sy,float sz,int col,float mul){ // pivot at bottom
+        System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,px,py,pz); if(rx!=0) Matrix.rotateM(pm,0,rx,1,0,0); Matrix.scaleM(pm,0,sx,sy,sz); drawTint(cube,pm,col,mul,1f); }
+    static int scale(int c,float k){ int r=(int)(((c>>16)&255)*k),g=(int)(((c>>8)&255)*k),b=(int)((c&255)*k); return (Math.min(255,r)<<16)|(Math.min(255,g)<<8)|Math.min(255,b); }
+
+    private final java.util.HashMap<String,Chunk[]> animChunks=new java.util.HashMap<String,Chunk[]>();
+    private final float[] poseBuf=new float[16*64], mm=new float[16];
+    private float animYaw; private double clock; private final int[] ptint=new int[16]; private boolean usePt;
+    private final java.util.HashMap<String,Chunk> staticModels=new java.util.HashMap<String,Chunk>(); private final float[] wm=new float[16],wm2=new float[16];
+    private final java.util.IdentityHashMap<Game.Unit,Double> downSince=new java.util.IdentityHashMap<Game.Unit,Double>();
+    private Chunk[] animParts(String key){ Chunk[] cs=animChunks.get(key); if(cs!=null) return cs; Anim.Model am=Anim.get(key); if(am==null) return null; cs=new Chunk[am.nparts];
+        for(int p=0;p<am.nparts;p++){ MB m=new MB(); float[] v=am.verts[p]; float cx=0,cy=0,cz=0; int nv=v.length/3; for(int i=0;i<v.length;i+=3){ cx+=v[i]; cy+=v[i+1]; cz+=v[i+2]; } if(nv>0){ cx/=nv; cy/=nv; cz/=nv; }
+            for(int t=0;t<v.length/9;t++) m.tri(v[t*9],v[t*9+1],v[t*9+2],v[t*9+3],v[t*9+4],v[t*9+5],v[t*9+6],v[t*9+7],v[t*9+8],am.rgb[p][t],cx,cy,cz);
+            cs[p]=upload(m); }
+        animChunks.put(key,cs); return cs; }
+    private static int mixCol(int a,int b,float k){ int r=(int)(((a>>16)&255)*(1-k)+((b>>16)&255)*k),g=(int)(((a>>8)&255)*(1-k)+((b>>8)&255)*k),bl=(int)((a&255)*(1-k)+(b&255)*k); return (r<<16)|(g<<8)|bl; }
+    /** Draw an animated CC0 model at the current unit transform (base). h = height in unit space. */
+    private boolean drawAnim(String key,int clip,float phase,float h,float tintK,int tint,float flash,float yoff){
+        Anim.Model am=Anim.get(key); if(am==null) return false; Chunk[] cs=animParts(key); if(cs==null) return false;
+        if(!am.pose(clip,phase,poseBuf)){ if(!am.pose(Anim.IDLE,phase,poseBuf)) return false; }
+        int col=mixCol(0xffffff,tint,tintK);
+        for(int p=0;p<cs.length;p++){ int pc=usePt&&p<ptint.length?ptint[p]:col; System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0,yoff,0); float yw=key.startsWith("q")?-90f:animYaw; if(yw!=0) Matrix.rotateM(pm,0,yw,0,1,0); Matrix.scaleM(pm,0,h,h,h); Matrix.multiplyMM(mm,0,pm,0,poseBuf,p*16); bind(cs[p]); drawTint(cs[p],mm,pc,flash,1f); }
+        animYaw=0f; bind(cube); return true; }
+    private static String foeKey(Game.Unit u){ int hv=System.identityHashCode(u)>>>4;
+        switch(u.cls){ case Defs.WOLF: return Anim.get("qa_wolf")!=null?"qa_wolf":"an_dog"; case Defs.BEAR: return "an_polar"; case Defs.SKELETON: return hv%3==0?"sk_minion":hv%3==1?"sk_warrior":"sk_rogue"; case Defs.WRAITH: return "chr_ghost"; case Defs.ORC: case Defs.GOBLIN: case Defs.TROLL: return "chr_orc";
+            case Defs.GOLEM: return "chr_zombie"; case Defs.WYVERN: return "an_dragon"; case Defs.DMAGE: return "sk_mage"; case Defs.BANDIT: return (hv&1)==0?"kk_rogue":"kk_hood"; case Defs.BARCHER: return "kk_hood"; case Defs.WARLORD: return "kk_barb"; case Defs.GUARD_UNIT: return "kk_knight"; case Defs.SPIDER: return "qe_spider"; case Defs.RAT: return "qe_rat"; case Defs.WASP: return "qe_wasp"; case Defs.BULL: return "qa_bull"; case Defs.FOX: return "qa_fox"; case Defs.DEER: return "qa_deer"; case Defs.STAG: return "qa_stag"; case Defs.AUROCH: return "qa_cow"; case Defs.ALPACA: return "qa_alpaca"; case Defs.LEG0: return "qa_wolf"; case Defs.LEG0+1: return "qa_bull"; case Defs.LEG0+2: return "qe_spider"; case Defs.LEG0+3: return "qe_wasp"; case Defs.LEG0+4: return "qa_stag"; case Defs.LEG0+5: return "qa_fox"; default: return null; } }
+    private boolean modelFoe(Game.Unit u,Defs.Foe f,float flash,boolean moving){
+        String key=foeKey(u); if(key==null) return false; if(Anim.get(key)==null) return false; float h=1.8f,k=0.55f; int tint=f.color; boolean quad=false;
+        switch(u.cls){ case Defs.WOLF: h=(key.startsWith("qa_")?0.95f:1.05f); k=(key.startsWith("qa_")?0.3f:0.6f); quad=true; break; case Defs.BEAR: h=1.25f; k=0.75f; quad=true; break; case Defs.SKELETON: h=1.5f; k=0f; break; case Defs.WRAITH: h=1.9f; k=0.5f; break;
+            case Defs.ORC: h=1.9f; k=0.15f; break; case Defs.GOBLIN: h=1.45f; k=0.45f; break; case Defs.TROLL: h=2.1f; k=0.5f; break; case Defs.GOLEM: h=2.0f; k=0.75f; break; case Defs.WYVERN: h=2.9f; k=0.3f; break; case Defs.DMAGE: h=1.55f; k=0.35f; break; case Defs.WARLORD: h=1.95f; k=0.3f; break; case Defs.BANDIT: case Defs.BARCHER: h=1.5f; k=0.12f; break; case Defs.GUARD_UNIT: h=1.55f; k=0.2f; break; case Defs.SPIDER: h=0.9f; k=0.25f; quad=true; break; case Defs.RAT: h=0.55f; k=0.3f; quad=true; break; case Defs.WASP: h=0.8f; k=0.2f; quad=true; break; case Defs.BULL: h=1.5f; k=0.3f; quad=true; break; case Defs.FOX: h=0.7f; k=0.2f; quad=true; break; case Defs.DEER: h=1.35f; k=0.08f; quad=true; break; case Defs.STAG: h=1.5f; k=0.08f; quad=true; break; case Defs.AUROCH: h=1.3f; k=0.12f; quad=true; break; case Defs.ALPACA: h=1.3f; k=0.05f; quad=true; break;
+            case Defs.LEG0: h=0.95f; k=0.55f; quad=true; break; case Defs.LEG0+1: h=1.5f; k=0.5f; quad=true; break; case Defs.LEG0+2: h=0.9f; k=0.55f; quad=true; break; case Defs.LEG0+3: h=0.8f; k=0.5f; quad=true; break; case Defs.LEG0+4: h=1.5f; k=0.6f; quad=true; break; case Defs.LEG0+5: h=0.7f; k=0.65f; quad=true; break; default: h=1.8f; k=0.6f; }
+        Anim.Model am=Anim.get(key); if(am==null) return false; int clip; float ph; float seed=u.x*0.37f+u.z*0.21f;
+        if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.7f; }
+        else if(u.attackAnim>0){ clip=(quad||u.cls==Defs.WYVERN)?Anim.ATTACK:(f.style==1?Anim.SHOOT:f.style==2?Anim.CAST:(((int)(u.x*7))&1)==0?Anim.ATTACK:Anim.ATTACK2); ph=1f-u.attackAnim/0.3f; }
+        else if(moving){ clip=(quad&&(!u.prey()||u.fleeT>0f||u.target!=null))?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
+        else if(u.prey()&&((int)(clock/7+seed*3)&1)==0&&am.hasClip(Anim.SIT)){ clip=Anim.SIT; ph=(float)(clock/am.duration(Anim.SIT))+seed; }
+        else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))+seed; }
+        float yoff=u.cls==Defs.WASP||u.cls==Defs.LEG0+3?1.1f+(float)Math.sin(clock*5+seed)*0.12f:u.cls==Defs.WRAITH?0.35f+(float)Math.sin(clock*1.6+seed)*0.1f:0f;
+        if(!drawAnim(key,clip,ph,h,k,tint,flash,yoff)) return false;
+        float wm=flash; switch(u.cls){
+            case Defs.SKELETON: if(key.equals("sk_warrior")){ drawSlot(key,false,"sk_blade",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"sk_shield_s",h,yoff,0xffffff,0f,wm,1f,0f); } else if(key.equals("sk_minion")){ drawSlot(key,false,"sk_axe",h,yoff,0xffffff,0f,wm,1f,0f); } else { drawSlot(key,false,"sk_blade",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"sk_blade",h,yoff,0xffffff,0f,wm,1f,0f); } break;
+            case Defs.DMAGE: drawSlot(key,false,"sk_staff",h,yoff,0xffffff,0f,wm*1.2f,1f,0f); break;
+            case Defs.BANDIT: drawSlot(key,false,"k_dagger",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"k_dagger",h,yoff,0xffffff,0f,wm,1f,0f); break;
+            case Defs.BARCHER: drawSlot(key,false,"k_crossbow_1handed",h,yoff,0xffffff,0f,wm,1f,0f); break;
+            case Defs.WARLORD: drawSlot(key,false,"k_axe_1handed",h,yoff,0xffd060,0.3f,wm,1.15f,0f); drawSlot(key,true,"k_shield_round_barbarian",h,yoff,0xffffff,0f,wm,1.15f,0f); break;
+            case Defs.GUARD_UNIT: if(key.equals("qa_knight")) break; drawSlot(key,false,"k_sword_1handed",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"k_shield_square",h,yoff,f.color,0.4f,wm,1f,0f); break;
+            case Defs.GOBLIN: drawHeld(key,false,"w_sword",0,0.5f,0.1f,h,yoff,0x90a070,0.3f,flash); break;
+            case Defs.ORC: drawHeld(key,false,"w_axe",0,1.0f,0.1f,h,yoff,0xa0a0a8,0.2f,flash); break;
+            case Defs.TROLL: drawHeld(key,false,"w_hammer",0,1.5f,0.1f,h,yoff,0x808088,0.3f,flash); break;
+            default: break; }
+        if(u.cls==Defs.WARLORD||(u.boss&&!Defs.isLegend(u.cls))) partBase(0,h*1.0f+0.05f,0,0,0.36f,0.15f,0.36f,0xffd040,1.2f);
+        return true; }
+    private Chunk staticModel(String key){ Chunk c=staticModels.get(key); if(c!=null) return c; Models.Model mo=Models.get(key); if(mo==null) return null; MB m=new MB(); m.model(mo,0,0,0,0,1,1,1,0xffffff,0xffffff); c=upload(m); staticModels.put(key,c); return c; }
+    /** Attach a CC0 weapon/shield model to a hand of the body drawn by the last drawAnim call (poseBuf still holds its pose). mode 0 = along the arm, 1 = upright, 2 = shield. */
+    private void drawHeld(String body,boolean left,String wkey,int mode,float L,float shift,float h,float yoff,int tint,float k,float mul){
+        float[] hd=Anim.HAND.get(body); Chunk c=staticModel(wkey); if(hd==null||c==null) return; int o=left?4:0; int part=(int)hd[o]; if(part<0) return; int q=part*16; float hx=hd[o+1],hy=hd[o+2],hz=hd[o+3];
+        float px=poseBuf[q]*hx+poseBuf[q+4]*hy+poseBuf[q+8]*hz+poseBuf[q+12],py=poseBuf[q+1]*hx+poseBuf[q+5]*hy+poseBuf[q+9]*hz+poseBuf[q+13],pz=poseBuf[q+2]*hx+poseBuf[q+6]*hy+poseBuf[q+10]*hz+poseBuf[q+14];
+        float dx=px-poseBuf[q+12],dy=py-poseBuf[q+13],dz=pz-poseBuf[q+14]; float dl=(float)Math.sqrt(dx*dx+dy*dy+dz*dz); if(dl<1e-5f){ dx=0;dy=-1;dz=0; } else { dx/=dl; dy/=dl; dz/=dl; }
+        float yx,yy,yz,xx,xy,xz,zx,zy,zz;
+        if(mode==2){ xx=0;xy=0;xz=-1; yx=0;yy=1;yz=0; zx=1;zy=0;zz=0; }
+        else { if(mode==1){ yx=0;yy=1;yz=0; } else { yx=dx;yy=dy;yz=dz; }
+            xx=yy*1-yz*0; xy=yz*0-yx*1; xz=yx*0-yy*0; /* cross(y,f) with f=(0,0,1) */ float xl=(float)Math.sqrt(xx*xx+xy*xy+xz*xz); if(xl<1e-4f){ xx=1;xy=0;xz=0; } else { xx/=xl; xy/=xl; xz/=xl; }
+            zx=xy*yz-xz*yy; zy=xz*yx-xx*yz; zz=xx*yy-xy*yx; }
+        Matrix.setIdentityM(wm,0); wm[0]=xx;wm[1]=xy;wm[2]=xz; wm[4]=yx;wm[5]=yy;wm[6]=yz; wm[8]=zx;wm[9]=zy;wm[10]=zz; wm[12]=px*h; wm[13]=py*h+yoff; wm[14]=pz*h;
+        Matrix.multiplyMM(wm2,0,base,0,wm,0); Matrix.scaleM(wm2,0,L,L,L); if(shift!=0) Matrix.translateM(wm2,0,0,-shift,0);
+        bind(c); drawTint(c,wm2,mixCol(0xffffff,tint,k),mul,1f); bind(cube); }
+    /** Attach a native-scale weapon to a KayKit hand slot (pose matrix maps slot space straight to model space). */
+    private void drawSlot(String body,boolean left,String wkey,float h,float yoff,int tint,float k,float mul,float scl,float shift){
+        float[] hd=Anim.HAND.get(body); Chunk c=staticModel(wkey); if(hd==null||c==null||hd.length<10) return; int part=(int)hd[left?4:0]; if(part<0) return;
+        System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0,yoff,0); Matrix.scaleM(pm,0,h,h,h); Matrix.multiplyMM(wm2,0,pm,0,poseBuf,part*16); if(scl!=1f) Matrix.scaleM(wm2,0,scl,scl,scl); if(shift!=0) Matrix.translateM(wm2,0,0,-shift,0);
+        bind(c); drawTint(c,wm2,mixCol(0xffffff,tint,k),mul,1f); bind(cube); }
+    private boolean drawHeroKK(Game.Unit u,Defs.Cls c,float flash,boolean moving){
+        if(Anim.get("kk_knight")==null) return false;
+        Item w=u.gear[0]; int wt=w!=null?w.wtype:(c.style==1?5:c.style==2?6:c.pref); int hv=Math.abs((u.name==null?"":u.name).hashCode()+u.cls*7); boolean alt=(hv&1)==0;
+        String key; switch(wt){ case 0: case 3: key=alt?"kk_knight":"kk_barb"; break; case 1: case 2: key="kk_barb"; break; case 4: key=alt?"kk_rogue":"kk_hood"; break; case 5: key=alt?"kk_hood":"kk_rogue"; break; default: key="kk_mage"; }
+        Anim.Model am=Anim.get(key); if(am==null) return false; String roles=Anim.ROLE.get(key); if(roles==null) return false;
+        int clip; float ph; float seed=u.x*0.37f+u.z*0.21f;
+        if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.9f; }
+        else if(u.down){ Double t0=downSince.get(u); if(t0==null){ t0=clock; downSince.put(u,t0); } clip=Anim.DIE; ph=(float)((clock-t0)/0.9); }
+        else { downSince.remove(u);
+            if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(wt==3||wt==1)?Anim.ATTACK2H:(((int)(u.x*5))&1)==0?Anim.ATTACK:Anim.ATTACK2; ph=1f-u.attackAnim/0.28f; }
+            else if(u.riding){ clip=Anim.SIT; ph=0f; }
+            else if(u.guard>0){ clip=Anim.BLOCK; ph=(float)(clock/am.duration(Anim.BLOCK)); }
+            else if(moving){ clip=u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
+            else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))+seed; } }
+        Item arm=u.gear[2]; int torso=arm!=null?arm.matColor():c.color; float tk=arm!=null?0.55f:0.18f;
+        int legT=u.gear[3]!=null?u.gear[3].matColor():0xffffff; float lk=u.gear[3]!=null?0.5f:0f; int helm=u.gear[1]!=null?u.gear[1].matColor():0xffffff; float hk=u.gear[1]!=null?0.4f:0f;
+        for(int i=0;i<16;i++) ptint[i]=0xffffff;
+        for(int p=0;p<roles.length()&&p<16;p++){ switch(roles.charAt(p)){ case '0': ptint[p]=mixCol(0xffffff,legT,lk); break; case '1': ptint[p]=mixCol(0xffffff,torso,tk); break; case '2': ptint[p]=mixCol(0xffffff,torso,tk*0.6f); break; case '3': ptint[p]=mixCol(0xffffff,helm,hk); break; default: break; } }
+        float h=1.5f; usePt=true; boolean ok=drawAnim(key,clip,ph,h,0f,0xffffff,flash,0f); usePt=false; if(!ok) return false;
+        int wc=w!=null?w.matColor():0xffffff; float wr=w!=null&&w.rarity>=3?1.5f:1f; float wm_=flash*wr; float wk=w!=null?0.3f:0f; boolean knightish=key.equals("kk_knight"); int rar=w!=null?w.rarity:0; int vh=Math.abs(u.name!=null?u.name.hashCode():0);
+        switch(wt){ case 5: drawSlot(key,false,"k_crossbow_1handed",h,0f,wc,wk,wm_,1f,0f); break;
+            case 6: drawSlot(key,false,"k_staff",h,0f,w!=null?w.color():0xffffff,w!=null?0.5f:0f,flash*1.3f,1f,0f); break;
+            case 4: { int dv=(System.identityHashCode(u)>>>5)&1; String dk=rar>=2&&Models.get("qw_dagger")!=null?(dv==0?"qw_dagger":"qw_dagger_2"):"k_dagger"; float ds=dk.startsWith("qw")?0.45f:1f; drawSlot(key,false,dk,h,0f,wc,wk*0.6f,wm_,ds,0f); drawSlot(key,true,dk,h,0f,wc,wk*0.6f,wm_,ds,0f); } break;
+            case 3: if(rar>=2&&Models.get("qw_spear")!=null) drawSlot(key,false,"qw_spear",h,0f,wc,0.15f,wm_,0.32f,0f); else drawSlot(key,false,"w_spear",h,0f,wc,0.25f,wm_,2.8f,0.25f); break;
+            case 1: { String ak=rar>=4?"qw_axe_double":rar>=2?((vh&1)==0?"qw_axe":"qw_axe_small"):"k_axe_1handed"; float as=ak.equals("qw_axe_double")?0.26f:ak.startsWith("qw")?0.28f:1f; if(Models.get(ak)==null){ ak="k_axe_1handed"; as=1f; } drawSlot(key,false,ak,h,0f,wc,ak.startsWith("qw")?0.15f:wk,wm_,as,0f); } break;
+            case 2: { String hk2=rar>=3?"qw_hammer_double":rar>=1?"qw_hammer_small":"k_axe_1handed"; float hs=hk2.startsWith("qw")?0.3f:1f; if(Models.get(hk2)==null){ hk2="k_axe_1handed"; hs=1f; } drawSlot(key,false,hk2,h,0f,wc,hk2.startsWith("qw")?0.15f:wk,wm_,hs,0f); } break;
+            default: { String sk=rar>=4?((vh&1)==0?"qw_claymore":"qw_sword_golden"):rar>=3?"qw_sword_big":rar>=2?((vh&1)==0?"qw_sword":"qw_sword_2"):"k_sword_1handed"; float ss=sk.equals("qw_claymore")||sk.equals("qw_sword_big")?0.24f:sk.startsWith("qw")?0.29f:1f; if(Models.get(sk)==null){ sk="k_sword_1handed"; ss=1f; } drawSlot(key,false,sk,h,0f,wc,sk.startsWith("qw")?0.12f:wk,wm_,ss,0f); } }
+        if(wt<=3&&wt!=3||wt==3){ if(knightish) drawSlot(key,true,alt?"k_shield_round":"k_shield_square",h,0f,0xffffff,0f,u.guard>0?1.4f:flash,1f,0f); else if(key.equals("kk_barb")) drawSlot(key,true,"k_shield_round_barbarian",h,0f,0xffffff,0f,u.guard>0?1.4f:flash,1f,0f); }
+        return true; }
+    private boolean drawHero(Game.Unit u,Defs.Cls c,float flash,boolean moving){
+        if(u.kind==0&&drawHeroKK(u,c,flash,moving)) return true;
+        if(Anim.get("bc_a")==null) return false;
+        String key; String nm=u.name==null?"":u.name; int hv=Math.abs(nm.hashCode()+u.cls*7);
+        if(u.kind==1) key="bc_soldier"; else if(u.kind==3) key="bc_a"; else if(c.style==1) key="bc_archer"; else key="bc_"+(char)('a'+hv%12);
+        Anim.Model am=Anim.get(key); if(am==null) return false;
+        Item w=u.gear[0]; int wt=w!=null?w.wtype:(c.style==1?5:c.style==2?6:c.pref); if(u.kind==1||u.kind==3){ wt=u.kind==3?0:(c.style==1?5:c.style==2?6:0); }
+        int clip; float ph; float seed=u.x*0.37f+u.z*0.21f;
+        if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.5f; }
+        else if(u.down){ Double t0=downSince.get(u); if(t0==null){ t0=clock; downSince.put(u,t0); } clip=Anim.DIE; ph=(float)((clock-t0)/0.5); }
+        else { downSince.remove(u);
+            if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(((int)(u.x*5))&1)==0||wt==4?Anim.ATTACK:Anim.ATTACK2; if(wt==3||wt==1||wt==2) clip=Anim.ATTACK; ph=1f-u.attackAnim/0.28f; }
+            else if(u.riding){ clip=Anim.SIT; ph=0f; }
+            else if(moving){ clip=u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
+            else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))+seed; } }
+        Item arm=u.gear[2]; int accent=c.color; if(u.kind==1) accent=scale(c.color,0.8f); int torso=arm!=null?arm.matColor():accent; float tk=arm!=null?0.6f:(u.kind==0&&u.cls==0&&arm==null?0.15f:0.45f); if(u.kind==3){ torso=0xcfcab8; tk=0.9f; }
+        int legT=u.gear[3]!=null?u.gear[3].matColor():0x6a5a48; float lk=u.gear[3]!=null?0.55f:0.25f; int helm=u.gear[1]!=null?u.gear[1].matColor():(u.kind==1?0x9098a0:0xffffff); float hk=u.gear[1]!=null||u.kind==1?0.4f:0f;
+        for(int i=0;i<16;i++) ptint[i]=0xffffff;
+        ptint[0]=ptint[1]=mixCol(0xffffff,legT,lk); ptint[2]=mixCol(0xffffff,torso,tk); ptint[3]=ptint[4]=mixCol(0xffffff,torso,tk*0.7f); ptint[5]=mixCol(0xffffff,helm,hk);
+        if(key.equals("bc_archer")||key.equals("bc_soldier")) { ptint[0]=ptint[1]=0xffffff; ptint[3]=ptint[4]=0xffffff; ptint[5]=mixCol(0xffffff,helm,hk); ptint[2]=mixCol(0xffffff,torso,tk*0.7f); }
+        float h=1.75f; usePt=true; boolean ok=drawAnim(key,clip,ph,h,0f,0xffffff,flash,0f); usePt=false; if(!ok) return false;
+        int wc=w!=null?w.matColor():0xb0b4bc; float wr=w!=null&&w.rarity>=3?1.5f:1f;
+        switch(wt){ case 5: drawHeld(key,true,"w_bow",1,1.05f,0.5f,h,0f,w!=null?w.color():0x9a7040,0.35f,flash*wr); break;
+            case 6: drawHeld(key,false,"w_spear",1,2.1f,0.3f,h,0f,w!=null?w.color():0x9060ff,0.6f,flash*1.5f); break;
+            case 3: drawHeld(key,false,"w_spear",0,2.0f,0.25f,h,0f,wc,0.25f,flash*wr); break;
+            case 1: drawHeld(key,false,"w_axe",0,0.95f,0.1f,h,0f,wc,0.3f,flash*wr); break;
+            case 2: drawHeld(key,false,"w_hammer",0,0.85f,0.1f,h,0f,wc,0.3f,flash*wr); break;
+            case 4: drawHeld(key,false,"w_sword",0,0.45f,0.1f,h,0f,wc,0.3f,flash*wr); break;
+            default: drawHeld(key,false,"w_sword",0,0.85f,0.1f,h,0f,wc,0.25f,flash*wr); }
+        if(!u.down&&(u.kind==1||(u.kind==0&&u.guard>0)||(u.kind==0&&wt==0&&c.style==0))) drawHeld(key,true,u.kind==1?"w_shield":"w_shieldr",2,0.62f,0.5f,h,0f,u.kind==1?scale(c.color,0.9f):0x7a9fd8,0.5f,u.guard>0?1.5f:flash);
+        return true; }
+    private float deadAge=-1f;
+    private void drawUnit(Game.Unit u,Game g){
+        float flash=u.flash>0?1.9f:1f; float sc=1f; boolean moving=u.mv>0;
+        float sw=moving?(float)Math.sin(u.anim)*38f:0f; float breath=(float)Math.sin(u.anim*0.3f+u.x)*0.01f;
+        Matrix.setIdentityM(base,0); Matrix.translateM(base,0,u.x,u.y,u.z); Matrix.rotateM(base,0,(float)Math.toDegrees(u.face),0,1,0);
+        if(deadAge>=0&&u.kind==2){ float pr=Math.min(1f,deadAge/0.4f); Defs.Foe ff=u.fc(); if(ff.quad){ Matrix.rotateM(base,0,pr*85f,0,0,1); Matrix.translateM(base,0,0,pr*0.1f,0); } if(deadAge>2.6f) Matrix.translateM(base,0,0,-(deadAge-2.6f)*1.1f,0); }
+        if(u.down&&(u.kind==2||Anim.get("bc_a")==null)){ Matrix.rotateM(base,0,-88,1,0,0); Matrix.translateM(base,0,0,0.2f,0); }
+        int skin=0xe0b890;
+        if(u.kind==2){ Defs.Foe f=u.fc(); sc=f.scale*(u.boss?1.35f:1f); Matrix.scaleM(base,0,sc,sc,sc); int col=f.color; int dark=scale(col,0.6f);
+            if(modelFoe(u,f,flash,moving)){}
+            else if(f.quad){ float leg=moving?sw*0.8f:0; partBase(0,0.55f,0,0,0.55f,0.5f,1.3f,col,flash);
+                part(0.2f,0.55f,0.45f,leg,0.18f,0.55f,0.2f,dark,flash); part(-0.2f,0.55f,0.45f,-leg,0.18f,0.55f,0.2f,dark,flash); part(0.2f,0.55f,-0.45f,-leg,0.18f,0.55f,0.2f,dark,flash); part(-0.2f,0.55f,-0.45f,leg,0.18f,0.55f,0.2f,dark,flash);
+                partBase(0,0.75f,0.85f,0,0.42f,0.4f,0.5f,scale(col,1.1f),flash); partBase(0,1.0f,0.95f,0,0.16f,0.15f,0.2f,0x202020,flash); partBase(0,0.85f,-0.75f,-25,0.12f,0.12f,0.6f,dark,flash);
+                if(f.hp>=300){ part(0.5f,1.05f,0.1f,0,0.12f,0.9f,1.6f,scale(col,0.8f),flash); part(-0.5f,1.05f,0.1f,0,0.12f,0.9f,1.6f,scale(col,0.8f),flash); } }
+            else { part(0.14f,0.7f,0,sw,0.22f,0.7f,0.25f,dark,flash); part(-0.14f,0.7f,0,-sw,0.22f,0.7f,0.25f,dark,flash);
+                partBase(0,0.7f+breath,0,0,0.58f,0.65f,0.32f,col,flash); partBase(0,1.35f,0,0,0.34f,0.34f,0.34f,f.color==0xe8e4d0||f.color==0x7090c0?col:scale(col,1.1f),flash);
+                float atk=u.attackAnim>0?(float)Math.sin((1-u.attackAnim/0.28f)*3.14f)*(-110):0; part(0.38f,1.33f,0,atk-15+(moving?-sw:0),0.17f,0.6f,0.17f,col,flash); part(-0.38f,1.33f,0,moving?sw:0,0.17f,0.6f,0.17f,col,flash);
+                if(f.style==1) part(-0.4f,0.9f,0.3f,-10,0.05f,1.0f,0.05f,0x6a4a2a,1f);
+                else if(f.style==2) { partBase(0.42f,0.4f,0.2f,0,0.06f,1.7f,0.06f,0x6a4a2a,1f); partBase(0.42f,2.0f,0.2f,0,0.2f,0.2f,0.2f,0xc080ff,1.6f); }
+                else { System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0.42f,0.75f,0.35f); Matrix.rotateM(pm,0,atk-15,1,0,0); Matrix.rotateM(pm,0,90,1,0,0); Matrix.scaleM(pm,0,0.08f,u.cls==Defs.TROLL?1.5f:u.cls==Defs.GOLEM?0.6f:0.9f,0.08f); drawTint(cube,pm,0xb0b4bc,1f,1f); }
+                if(u.cls==Defs.WARLORD||u.boss) partBase(0,1.69f,0,0,0.36f,0.15f,0.36f,0xffd040,1.2f);
+                if(u.cls==Defs.GOBLIN||u.cls==Defs.ORC||u.cls==Defs.TROLL||u.cls==Defs.GOLEM) { partBase(0,1.35f,0.17f,0,0.1f,0.08f,0.05f,0xff3020,1.8f); } } }
+        else {
+            animYaw=(u.kind==0&&u.riding&&!u.down)?90f:0f;
+            if(u.kind==0&&u.riding&&!u.down&&drawAnim(Anim.get("qa_horse")!=null?"qa_horse":"an_horse",moving?Anim.RUN:Anim.IDLE,moving?u.anim*0.159f:0f,2.0f,Anim.get("qa_horse")!=null?0.45f:0.85f,u.mount>=3?0x303036:u.mount==2?0x8a5a36:0xd0a070,flash,0f)){ Matrix.translateM(base,0,0,1.2f,0); }
+            else if(u.kind==0&&u.riding&&!u.down){ int hc=u.mount>=3?0x26262c:u.mount==2?0x6a4226:0x9a6a3a; float lg=moving?sw*0.9f:0; part(0.2f,0.85f,0.5f,lg,0.16f,0.85f,0.18f,scale(hc,0.7f),flash); part(-0.2f,0.85f,0.5f,-lg,0.16f,0.85f,0.18f,scale(hc,0.7f),flash); part(0.2f,0.85f,-0.5f,-lg,0.16f,0.85f,0.18f,scale(hc,0.7f),flash); part(-0.2f,0.85f,-0.5f,lg,0.16f,0.85f,0.18f,scale(hc,0.7f),flash);
+                partBase(0,0.85f,0,0,0.6f,0.55f,1.5f,hc,flash); partBase(0,1.2f,0.8f,-25,0.26f,0.6f,0.3f,hc,flash); partBase(0,1.65f,1.05f,0,0.22f,0.28f,0.5f,scale(hc,1.1f),flash); partBase(0,1.0f,-0.8f,-30,0.1f,0.1f,0.6f,scale(hc,0.6f),flash); partBase(0,1.42f,0.1f,0,0.5f,0.08f,0.6f,0x7a2a2a,1f);
+                Matrix.translateM(base,0,0,1.38f,0); }
+            Defs.Cls c=u.hc(); if(u.kind==1||u.kind==3) { sc=0.88f; Matrix.scaleM(base,0,sc,sc,sc); }
+            if(drawHero(u,c,flash,moving)) return;
+            int tunic=c.color; Item arm=u.gear[2]; if(arm!=null) tunic=blend(c.color,arm.matColor(),0.55f); if(u.kind==1) tunic=scale(c.color,0.7f); if(u.kind==3) { tunic=0xcfcab8; skin=0xcfcab8; }
+            int legc=scale(u.gear[3]!=null?u.gear[3].matColor():0x4a3a2a,0.9f); if(u.cls==0&&u.kind==0&&arm==null) tunic=0x8a7a62;
+            part(0.14f,0.7f,0,sw,0.22f,0.7f,0.25f,legc,flash); part(-0.14f,0.7f,0,-sw,0.22f,0.7f,0.25f,legc,flash);
+            partBase(0,0.7f+breath,0,0,0.58f,0.65f,0.32f,tunic,flash);
+            partBase(0,1.35f,0,0,0.34f,0.34f,0.34f,skin,flash);
+            if(u.gear[1]!=null||u.kind==1){ partBase(0,1.55f,0,0,0.38f,0.2f,0.38f,u.gear[1]!=null?u.gear[1].matColor():0x808890,flash); if(u.gear[1]!=null&&u.gear[1].ilvl>12) { partBase(0,1.73f,0,0,0.06f,0.22f,0.3f,u.gear[1].color(),1.4f); } }
+            else partBase(0,1.62f,0,0,0.36f,0.12f,0.36f,scale(c.color,0.5f),flash);
+            if(arm!=null&&arm.ilvl>8){ partBase(0.4f,1.25f,0,0,0.22f,0.12f,0.3f,arm.matColor(),flash); partBase(-0.4f,1.25f,0,0,0.22f,0.12f,0.3f,arm.matColor(),flash); }
+            float atk=u.attackAnim>0?(float)Math.sin((1-Math.min(1,u.attackAnim/0.28f))*3.14f)*(-110):0; part(0.38f,1.33f,0,atk-15+(moving?-sw:0),0.17f,0.6f,0.17f,tunic,flash); part(-0.38f,1.33f,0,moving?sw:0,0.17f,0.6f,0.17f,tunic,flash);
+            Item w=u.gear[0]; int wt=w!=null?w.wtype:(c.style==1?5:c.style==2?6:c.pref); int wc=w!=null?w.matColor():0xb0b4bc; float wr=w!=null&&w.rarity>=3?1.5f:1f;
+            if(u.kind==1||u.kind==3){ wt=u.kind==3?0:(c.style==1?5:c.style==2?6:0); }
+            if(wt==5){ part(-0.42f,1.0f,0.25f,-8,0.05f,1.1f,0.07f,0x7a5a30,1f); }
+            else if(wt==6){ partBase(0.44f,0.2f,0.25f,0,0.06f,1.9f,0.06f,0x7a5a30,1f); partBase(0.44f,2.0f,0.25f,0,0.18f,0.2f,0.18f,w!=null?w.color():0x80c0ff,1.7f); }
+            else { float len=wt==3?1.9f:wt==4?0.5f:wt==0?1.0f:0.9f; System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0.4f,0.78f,0.1f); Matrix.rotateM(pm,0,atk-15+(moving?-sw:0),1,0,0); Matrix.translateM(pm,0,0,-0.45f,0); Matrix.rotateM(pm,0,90,1,0,0);
+                float[] sv=pm.clone(); Matrix.scaleM(pm,0,0.07f,len,0.07f); drawTint(cube,pm,wt==3||wt==2||wt==1?0x7a5a30:wc,wr*flash,1f);
+                if(wt==1){ System.arraycopy(sv,0,pm,0,16); Matrix.translateM(pm,0,0,len*0.8f,0); Matrix.scaleM(pm,0,0.07f,0.35f,0.5f); drawTint(cube,pm,wc,wr,1f); }
+                else if(wt==2){ System.arraycopy(sv,0,pm,0,16); Matrix.translateM(pm,0,0,len*0.85f,0); Matrix.scaleM(pm,0,0.26f,0.26f,0.26f); drawTint(cube,pm,wc,wr,1f); }
+                else if(wt==3){ System.arraycopy(sv,0,pm,0,16); Matrix.translateM(pm,0,0,len,0); Matrix.scaleM(pm,0,0.12f,0.3f,0.12f); drawTint(cube,pm,wc,wr,1f); }
+                else if(wt==0||wt==4){ System.arraycopy(sv,0,pm,0,16); Matrix.translateM(pm,0,0,0.0f,0); Matrix.scaleM(pm,0,0.3f,0.06f,0.1f); drawTint(cube,pm,0xc0a040,1f,1f); } }
+            if(u.kind==0&&u.cls!=0&&(u.gear[4]!=null)) partBase(-0.38f,0.78f,0,0,0.1f,0.08f,0.1f,u.gear[4].color(),1.6f);
+            if(u.kind==0&&u.guard>0) { partBase(-0.5f,0.6f,0.15f,0,0.1f,0.9f,0.7f,0x6a8fcf,1.6f); }
+            // class cape/accent for heroes so each class reads at a glance
+            if(u.kind==0) partBase(0,0.75f,-0.2f,0,0.5f,0.55f,0.06f,scale(c.color,0.8f),1f);
+        }
+    }
+
+    float[] groundMat=new float[16];
+    private void shadow(float x,float y,float z,float r){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,x,y+0.05f,z); Matrix.scaleM(model,0,r,1,r); draw(disc,model,0.05f,0.05f,0.08f,0.38f); }
+
+    // ---------------- frame ----------------
+    @Override public void onDrawFrame(GL10 gl10){
+        long now=System.nanoTime(); float dt=Math.min(0.1f,(now-lastNs)/1e9f); lastNs=now; clock+=dt;
+        Game g=game; Sfx.tick(titleMode?null:g,dt); boolean title=titleMode||g==null; World world=title?previewWorld:g.world;
+        float dayF=title?0.33f:g.dayFrac(); float sunH=(float)Math.sin(dayF*6.2832f-1.2f); // -1..1
+        float k=Math.max(0f,Math.min(1f,sunH*2f+0.5f)); float lr=0.30f+0.72f*k,lg=0.34f+0.68f*k,lb=0.55f+0.42f*k; if(sunH>-0.15f&&sunH<0.25f){ lr+=0.18f; lb-=0.1f; }
+        float sr=0.04f+0.50f*k,sg=0.06f+0.72f*k,sb=0.14f+0.90f*k; if(sunH>-0.15f&&sunH<0.25f){ sr+=0.35f; sg+=0.12f; } sr=Math.min(1,sr);sg=Math.min(1,sg);sb=Math.min(1,sb);
+        if(!title&&g.active!=null){ int tb=g.active.terr; float tk=Terrain.FOG[tb]>=0?Terrain.FOGK[tb]:0f; int tc=Terrain.FOG[tb]>=0?Terrain.FOG[tb]:0xffffff; float e=Math.min(1f,dt*0.6f); fogK+=(tk-fogK)*e; fogR+=(((tc>>16)&255)/255f-fogR)*e; fogG+=(((tc>>8)&255)/255f-fogG)*e; fogB+=((tc&255)/255f-fogB)*e; float dayK=0.35f+0.65f*Math.min(1f,k*1.2f); sr+=(fogR*dayK-sr)*fogK; sg+=(fogG*dayK-sg)*fogK; sb+=(fogB*dayK-sb)*fogK; }
+        GLES20.glClearColor(sr,sg,sb,1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
+        float aspect=(float)w/h; Matrix.perspectiveM(proj,0,60f,aspect,0.4f,260f);
+        if(title){ title_t+=dt; float a=title_t*0.05f; tgtX=30+(float)Math.cos(a)*40; tgtZ=30+(float)Math.sin(a)*40; tgtY=world.height(tgtX,tgtZ)+2f; float cx=tgtX+(float)Math.cos(a+1.2f)*22,cz=tgtZ+(float)Math.sin(a+1.2f)*22; camX=cx;camZ=cz;camY=world.height(cx,cz)+11f; }
+        else synchronized(g){
+            for(int sp=0;sp<g.simSpeed;sp++) g.update(dt); Game.Unit a=g.active;
+            if(commandView){ if(Math.abs(panX)+Math.abs(panZ)<1e-3f&&false){} tgtX=a.x+panX; tgtZ=a.z+panZ; tgtY=world.height(tgtX,tgtZ); float dist=38f,pitch=1.1f; camX=tgtX+(float)Math.sin(g.camYaw)*(float)Math.cos(pitch)*dist; camZ=tgtZ+(float)Math.cos(g.camYaw)*(float)Math.cos(pitch)*dist; camY=tgtY+(float)Math.sin(pitch)*dist; }
+            else { panX=0;panZ=0; tgtX=a.x; tgtZ=a.z; tgtY=a.y+1.7f; float dist=camDist,pitch=camPitch; camX=tgtX+(float)Math.sin(g.camYaw)*(float)Math.cos(pitch)*dist; camZ=tgtZ+(float)Math.cos(g.camYaw)*(float)Math.cos(pitch)*dist; camY=tgtY+(float)Math.sin(pitch)*dist;
+                float gh=world.height(camX,camZ)+1.0f; if(camY<gh) camY=gh; }
+        }
+        if(atlasOpen&&!title){ return; }
+        Matrix.setLookAtM(view,0,camX,camY,camZ,tgtX,tgtY,tgtZ,0,1,0); Matrix.multiplyMM(vp,0,proj,0,view,0);
+        Matrix.invertM(inv,0,vp,0); invVP=inv.clone();
+        if(title) updateChunks(world,tgtX,tgtZ); else synchronized(g){ updateChunks(world,tgtX,tgtZ); }
+        GLES20.glUseProgram(prog); GLES20.glUniform3f(uLight,lr,lg,lb); GLES20.glUniform2f(uFog,70f,commandView?250f:190f); GLES20.glUniform3f(uFogCol,sr,sg,sb);
+        Matrix.setIdentityM(model,0);
+        // terrain + scenery
+        for(Chunk c:chunks.values()){ float mx=c.cx*World.CH+16-camX,mz=c.cz*World.CH+16-camZ; if(mx*mx+mz*mz>230*230) continue; bind(c); draw(c,model,1,1,1,1); }
+        if(title){ publishEmpty(); return; }
+        synchronized(g){
+            bind(cube);
+            for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age; drawUnit(cp.u,g); deadAge=-1f; }
+            // beacons & banners
+            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g);
+            // projectiles
+            for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
+            GLES20.glDepthMask(false);
+            bind(disc);
+            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.kind==2?0.5f*u.fc().scale*1.1f:0.55f); }
+            // water
+            drawWater(world);
+            // fx rings
+            for(Game.Fx f:g.fxs){ float t=1-f.life/f.max; bind(disc);
+                if(f.type==1){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f.x,f.y+0.1f,f.z); Matrix.scaleM(model,0,f.r*t,1,f.r*t); drawTint(disc,model,f.color,1f,1f-t); }
+                else if(f.type==2||f.type==3){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f.x,f.y+0.12f,f.z); float rr=f.type==2?f.r*(0.3f+0.7f*t):f.r*(0.5f+0.5f*t); Matrix.scaleM(model,0,rr,1,rr); drawTint(disc,model,f.color,1.2f,0.55f*(1-t)); } }
+            bind(cube);
+            for(Game.Fx f:g.fxs){ if(f.type==4){ float t=1-f.life/f.max; for(int i=0;i<7;i++){ float s=i/6f; float px=f.x+(f.x2-f.x)*s,pz=f.z+(f.z2-f.z)*s; float py=f.y+(world.height(f.x2,f.z2)+1f-f.y)*s; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px+(float)Math.sin(i*7+t*30)*0.3f,py,pz); Matrix.scaleM(model,0,0.22f,0.22f,0.22f); drawTint(cube,model,f.color,1.8f,0.9f*(1-t)); } } }
+            GLES20.glDepthMask(true);
+            buildHud(g,world,dt);
+        }
+    }
+    private void publishEmpty(){ hud=new HudData(); }
+
+    private void drawWater(World world){
+        float cx=(float)Math.floor(camX/16)*16,cz=(float)Math.floor(camZ/16)*16; MB m=waterMesh; if(m==null){ m=new MB(); int n=18; float s=16; for(int i=-n;i<n;i++)for(int j=-n;j<n;j++){ int c=((i+j)&1)==0?0x3a78b0:0x3570a8; m.tri(i*s,0,j*s,(i+1)*s,0,j*s,i*s,0,(j+1)*s,c,0,-10,0); m.tri((i+1)*s,0,j*s,(i+1)*s,0,(j+1)*s,i*s,0,(j+1)*s,c,0,-10,0);} waterMesh=m; waterChunk=upload(m); }
+        bind(waterChunk); Matrix.setIdentityM(model,0); Matrix.translateM(model,0,cx,-0.25f+(float)Math.sin(System.nanoTime()/6e8)*0.05f,cz); draw(waterChunk,model,1f,1f,1f,0.72f);
+    }
+    private MB waterMesh; private Chunk waterChunk;
+    private final float[] cp=new float[4];
+    /** Draws the feature with a recorded CC0 model when one exists; false => caller uses the procedural fallback. */
+    private boolean drawModel(MB m,World.Feature f,float s,int seed){
+        int v=Math.abs(seed); Models.Model mo;
+        switch(f.kind){
+        case World.K_TREE: mo=Models.pick("tree",4,v); if(mo==null) return false; { int cc=f.color!=0?f.color:0x2f7a30+((seed&7)<<8); float H=4.8f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,cc,0x8a8680); } return true;
+        case World.K_PINE: mo=Models.pick("pine",3,v); if(mo==null) return false; { boolean snow=f.color==1; float H=6.2f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,snow?0xdfeee8:0x2a6a3c,0x8a8680); } return true;
+        case World.K_CACTUS: mo=Models.pick("cactus",2,v); if(mo==null) return false; { float H=2.5f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0x4a8a3a,0x8a8680); } return true;
+        case World.K_ROCK: mo=Models.pick("rock",4,v); if(mo==null) return false; { float W=(Math.floorMod(v,4)==3?1.5f:2.5f)*s; int sc=f.color!=0?f.color:0x8a8680; m.model(mo,f.x,f.y,f.z,f.rot,W,W*1.2f,W,0x587a44,sc); } return true;
+        case World.K_BUSH: mo=Models.pick("bush",3,v); if(mo==null) return false; { float W=2.0f; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0x3f8a3a,0x8a8680); } return true;
+        case World.K_SHROOM: mo=Models.pick("shroom",3,v); if(mo==null) return false; { float H=2.3f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,f.color!=0?f.color:0xc86a3a,0x8a8680); } return true;
+        case World.K_TENT: mo=Models.pick("tent",2,v); if(mo==null) return false; { float H=3.0f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,f.color,0x8a8680); } return true;
+        case World.K_HOUSE: { int hr=v%21; String[] cn={"red","blue","green","yellow"}; String hk=hr<5?"hx_home_a_"+cn[(v/20)%4]:hr<9?"hx_home_b_"+cn[(v/20)%4]:hr==9?"hx_tavern":hr==10?"hx_smith":hr==11?"hx_church":hr<16?"qv_house"+(hr-11):hr==16?"qv_inn":hr==17?"qv_smith":hr==18?"qv_mill":hr==19?"qv_stable":"qv_sawmill"; Models.Model hm=Models.get(hk); if(hm!=null){ float W=(hr<9?4.8f:hr<12?6.0f:hr<16?5.2f:6.4f)*s; m.model(hm,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); return true; } }
+        mo=Models.pick("house",3,v); if(mo==null) return false; { float W=5.6f*s; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,f.color,0x8a8680); } return true;
+        case World.K_KEEP: { Models.Model cs=Models.get("hx_castle"); if(cs!=null){ float W=15f*f.scale; m.model(cs,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); return true; } Models.Model tw=Models.get("tower0"),wl=Models.get("wall0"); if(tw==null||wl==null) return false; float S=f.scale; float o=5.4f*S;
+            m.model(tw,f.x,f.y,f.z,f.rot,6.4f*S,9.5f*S,6.4f*S,0x8a3a2a,f.color);
+            for(int i=0;i<4;i++){ float ax=(i&1)==0?-1:1,az=(i&2)==0?-1:1; m.model(tw,f.x+ax*o,f.y,f.z+az*o,f.rot,3.7f*S,12f*S,3.7f*S,0x8a3a2a,f.color); }
+            for(int i=0;i<2;i++){ float sg=i==0?-1:1; m.model(wl,f.x,f.y,f.z+sg*o,f.rot+1.5708f,2.2f*S,3.6f*S,7.2f*S,0x8a3a2a,f.color); m.model(wl,f.x+sg*o,f.y,f.z,f.rot,2.2f*S,3.6f*S,7.2f*S,0x8a3a2a,f.color); } } return true;
+        case World.K_TOWER: { int tv=v%7; Models.Model tm=Models.get(tv==0?"hx_tower_a":tv==1?"hx_tower_b":tv==2?"qv_wtower":tv==3?"qv_sqtower":tv==4?"qv_tower":tv==5?"qv_ltower":"qv_ptower"); if(tm!=null){ if(tv<2){ float W=4.4f*s; m.model(tm,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } else { float H=10f*s; m.model(tm,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); } return true; } }
+        mo=Models.get("tower0"); if(mo==null) return false; m.model(mo,f.x,f.y,f.z,f.rot,5.3f*s,11f*s,5.3f*s,0x8a3a2a,f.color); return true;
+        case World.K_WALL: { Models.Model qw=Models.get(v%5==0?"qv_gate":v%5==1?"qv_twall":"qv_wall"); if(qw!=null){ m.model(qw,f.x,f.y,f.z,f.rot,9.5f*s,(v%5==1?4.6f:4.0f)*s,4.0f*s,0xffffff,0xffffff); return true; } }
+        mo=Models.get("wall0"); if(mo==null) return false; m.model(mo,f.x,f.y,f.z,f.rot+1.5708f,3.2f*s,3.66f*s,9.5f*s,0x8a3a2a,f.color); return true;
+        case World.K_FIRE: mo=Models.get((v&1)==1&&Models.get("qv_bonfire")!=null?"qv_bonfire":"p_fire"); if(mo==null) return false; { float W=1.9f*s; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
+        case World.K_PROP: { int vi=Math.max(0,f.color); String pk; float W;
+            switch(vi){ case 0: pk=(v&1)==1?"qv_barrel":"d_barrel"; W=(v&1)==1?1.6f:1.5f; break; case 1: pk="d_keg"; W=1.4f; break; case 2: pk=(v&1)==1?"qv_crate":"d_crates"; W=(v&1)==1?1.5f:2.0f; break; case 3: pk=(v&1)==1?"qv_bags":"d_bstack"; W=2.0f; break; case 4: pk="d_trunk"; W=1.6f; break; case 5: pk="d_table"; W=2.8f; break;
+                case 6: pk=(v%4==0)?"qv_rock1":(v%4==1)?"qv_rock2":(v%4==2)?"qv_rock3":"d_rubble"; W=3.2f; break; case 7: pk="qv_hay"; W=2.6f; break; case 8: pk="qv_well"; W=2.8f; break; case 9: pk="qv_bench"; W=2.4f; break; case 10: pk="qv_cauldron"; W=1.8f; break; case 11: pk="qv_dummy"; W=2.2f; break; case 12: pk="qv_target"; W=2.4f; break; case 13: pk="qv_banner"; W=3.0f; break; case 14: pk="qv_cart"; W=2.8f; break; case 16: pk="qv_belltower"; W=8.5f; break; case 17: pk="qv_fence"; W=3.4f; break; default: pk="qv_gazebo"; W=4.2f; }
+            mo=Models.get(pk); if(mo==null) mo=Models.get("d_barrel"); if(mo==null) return false; W*=s; if(vi==11||vi==12||vi==13) { m.model(mo,f.x,f.y,f.z,f.rot,W*0.8f,W*1.5f,W*0.8f,0xffffff,0xffffff); return true; } m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
+        case World.K_PILLAR: { Models.Model dp=Models.get("d_pillar"); if(dp!=null){ float H=3.4f*s; m.model(dp,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); return true; } }
+        mo=Models.get("p_pillar"); if(mo==null) return false; { float H=3.6f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); } return true;
+        case World.K_STALL: mo=Models.get(v%4==0?"p_stall0":v%4==1?"p_stall1":v%4==2?"qv_stand1":"qv_stand2"); if(mo==null) return false; { float W=3.2f; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
+        case World.K_CHEST: mo=Models.get(f.color==0x7a4aa0?"d_chestg":"d_chest"); if(mo==null) mo=Models.get("p_chest"); if(mo==null) return false; { float W=1.5f*s; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0xffffff,0xffffff); } return true;
+        case World.K_CRYSTAL: mo=Models.get("p_crystal"); if(mo==null) return false; { float H=3.4f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0xffffff,0xffffff); } return true;
+        default: return false; }
+    }
+    private Chunk staticModelT(String key,int t1){ String k=key+"|"+t1; Chunk c=staticModels.get(k); if(c!=null) return c; Models.Model mo=Models.get(key); if(mo==null) return null; MB m=new MB(); m.model(mo,0,0,0,0,1,1,1,t1,t1); c=upload(m); staticModels.put(k,c); return c; }
+    private void drawCaravans(Game g){ if(g.routes.isEmpty()) return; bind(cube); Chunk cart=staticModel("p_cart");
+        for(Game.Route rt:new ArrayList<>(g.routes)){ int n=g.cartCount(rt); for(int i=0;i<n;i++){ if(!g.cartPos(rt,i,cp)) continue; float dx=cp[0]-camX,dz=cp[1]-camZ; if(dx*dx+dz*dz>150f*150f) continue;
+            float y=g.world.height(cp[0],cp[1]); if(y<-0.2f) continue; float ang=(float)Math.toDegrees(Math.atan2(cp[2],cp[3]));
+            if(cart!=null&&Anim.get("an_horse")!=null){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,cp[0],y,cp[1]); Matrix.rotateM(model,0,ang,0,1,0); Matrix.scaleM(model,0,3.1f,3.1f,3.1f); bind(cart); drawTint(cart,model,0xffffff,1f,1f); bind(cube);
+                float fx=(float)Math.sin(Math.toRadians(ang)),fz=(float)Math.cos(Math.toRadians(ang)); float hx=cp[0]+fx*3.3f,hz=cp[1]+fz*3.3f; float hy=g.world.height(hx,hz);
+                Matrix.setIdentityM(base,0); Matrix.translateM(base,0,hx,hy,hz); Matrix.rotateM(base,0,ang,0,1,0); animYaw=90f; drawAnim((i%3==2&&Anim.get("qa_donkey")!=null)?"qa_donkey":"qa_horse",Anim.WALK,(float)(clock*1.1+i*0.37),1.9f,Anim.get("qa_horse")!=null?0.45f:0.8f,(i&1)==0?0x8a5a36:0xd0a070,1f,0f); continue; }
+            Matrix.setIdentityM(model,0); Matrix.translateM(model,0,cp[0],y+0.5f,cp[1]); Matrix.rotateM(model,0,ang,0,1,0); Matrix.scaleM(model,0,1.5f,0.7f,2.6f); drawTint(cube,model,0x7a5226,1f,1f); } } }
+    private void drawCamps(Game g){ boolean any=false; for(Game.Team t:g.teams) if(t.order==Game.O_CAMP){ any=true; break; } if(!any) return;
+        for(Game.Team t:g.teams){ if(t.order!=Game.O_CAMP) continue; float dx=t.x-camX,dz=t.z-camZ; if(dx*dx+dz*dz>160f*160f) continue;
+            for(int i=0;i<4;i++){ float a=i*1.57f+0.5f; float px=t.x+(float)Math.cos(a)*7f,pz=t.z+(float)Math.sin(a)*7f; Chunk tc=staticModel(i%2==0?"tent0":"tent1"); if(tc==null) continue; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px,g.world.height(px,pz),pz); Matrix.rotateM(model,0,(float)(-Math.toDegrees(a))-90f,0,1,0); Matrix.scaleM(model,0,3.6f,3.6f,3.6f); bind(tc); drawTint(tc,model,0xffffff,1f,1f); }
+            Chunk fc=staticModel("p_fire"); if(fc!=null){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,t.x,g.world.height(t.x,t.z),t.z); Matrix.scaleM(model,0,1.8f,1.8f,1.8f); bind(fc); drawTint(fc,model,0xffffff,1.2f+0.15f*(float)Math.sin(clock*9),1f); } }
+        bind(cube); }
+    private void drawArmies(Game g){ if(g.lordArmies.isEmpty()) return; bind(cube);
+        for(Game.LordArmy a:new ArrayList<>(g.lordArmies)){ float dx=a.x-camX,dz=a.z-camZ; if(dx*dx+dz*dz>170f*170f) continue; int col=Game.realmColor(a.from); float l=(float)Math.sqrt((a.tx-a.x)*(a.tx-a.x)+(a.tz-a.z)*(a.tz-a.z)); if(l<1e-3f) continue; float fx=(a.tx-a.x)/l,fz=(a.tz-a.z)/l; float ang=(float)Math.toDegrees(Math.atan2(fx,fz));
+            float by=g.world.height(a.x,a.z); boolean models=Anim.get("bc_soldier")!=null;
+            Chunk fl=staticModelT("p_flag",col); if(fl!=null){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,a.x,by,a.z); Matrix.rotateM(model,0,ang,0,1,0); Matrix.scaleM(model,0,7f,7f,7f); bind(fl); drawTint(fl,model,0xffffff,1.1f,1f); bind(cube); }
+            for(int i=0;i<a.size;i++){ float ox=(i%3-1)*2.2f,bk=(i/3)*2.6f; float sx=a.x+ox*fz-fx*bk,sz=a.z-ox*fx-fz*bk; float sy=g.world.height(sx,sz);
+                if(models){ Matrix.setIdentityM(base,0); Matrix.translateM(base,0,sx,sy,sz); Matrix.rotateM(base,0,ang,0,1,0); Matrix.scaleM(base,0,0.92f,0.92f,0.92f); for(int q=0;q<16;q++) ptint[q]=0xffffff; ptint[2]=mixCol(0xffffff,col,0.7f); ptint[5]=0xa8b0b8; usePt=true; drawAnim("bc_soldier",Anim.WALK,(float)(clock*1.5+i*0.23),1.75f,0f,0xffffff,1f,0f); usePt=false; drawHeld("bc_soldier",false,"w_spear",0,2.0f,0.25f,1.75f,0f,0xc8ccd4,0.25f,1f); drawHeld("bc_soldier",true,"w_shield",2,0.62f,0.5f,1.75f,0f,col,0.6f,1f); }
+                else { Matrix.setIdentityM(model,0); Matrix.translateM(model,0,sx,sy,sz); Matrix.rotateM(model,0,ang,0,1,0); Matrix.scaleM(model,0,0.6f,1.7f,0.4f); drawTint(cube,model,col,0.7f,1f); } }
+            int rows=(a.size+2)/3; if(a.size>=6){ Chunk rm=staticModel("s_ram"); if(rm!=null){ float bk=(rows+1)*2.6f; float rx=a.x-fx*bk,rz=a.z-fz*bk; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,rx,g.world.height(rx,rz),rz); Matrix.rotateM(model,0,ang+90f,0,1,0); Matrix.scaleM(model,0,2.6f,2.6f,2.6f); bind(rm); drawTint(rm,model,0xffffff,1f,1f); bind(cube); } }
+            if(a.size>=9){ Chunk ct=staticModel("s_catapult"); if(ct!=null){ float bk=(rows+1)*2.6f+4.5f; float rx=a.x-fx*bk,rz=a.z-fz*bk; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,rx,g.world.height(rx,rz),rz); Matrix.rotateM(model,0,ang+90f,0,1,0); Matrix.scaleM(model,0,3.2f,3.2f,3.2f); bind(ct); drawTint(ct,model,0xffffff,1f,1f); bind(cube); } } } }
+    private void drawPois(Game g){
+        World world=g.world; int rx=World.floorDiv(camX,World.REG),rz=World.floorDiv(camZ,World.REG);
+        for(int i=rx-2;i<=rx+2;i++)for(int j=rz-2;j<=rz+2;j++){ World.Poi p=world.poiOfRegion(i,j); if(p==null||p.name==null) continue; boolean own=g.isOwned(p);
+            bind(cube); // banner pole + flag
+            int fc=own?0xffd040:(p.type==World.T_TOWN||p.type==World.T_VILLAGE)?(g.hostile.contains(p.id)?0xd02020:0x4080e0):g.cleared.contains(p.id)?0x808080:0xd02020;
+            Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x+2.5f,p.y,p.z+2.5f); Matrix.scaleM(model,0,0.18f,7f,0.18f); drawTint(cube,model,0x6a4a2a,1f,1f);
+            float wave=(float)Math.sin(System.nanoTime()/3e8+p.x)*8f; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x+2.5f,p.y+5.2f,p.z+2.5f); Matrix.rotateM(model,0,wave,0,1,0); Matrix.translateM(model,0,0.9f,0,0); Matrix.scaleM(model,0,1.8f,1.4f,0.08f); drawTint(cube,model,fc,1.3f,1f);
+            if(own){ int sp=g.specialAt(p); if(sp>0){ String[] lk={"hx_tower_a","qv_stable","qv_mill","qv_inn","hx_church","qv_smith"}; float[] ls={7f,8.5f,8f,8f,7.5f,7f}; Chunk lc=staticModel(lk[sp-1]); if(lc!=null){ float lx=p.x-13f,lz=p.z+9f; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,lx,g.world.height(lx,lz),lz); Matrix.scaleM(model,0,ls[sp-1],ls[sp-1],ls[sp-1]); bind(lc); drawTint(lc,model,0xffffff,1f,1f); bind(cube);
+                Chunk cr=staticModelT("p_crystal",Defs.RARE_COLOR[sp-1]); if(cr!=null){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,lx,g.world.height(lx,lz)+10f+0.4f*(float)Math.sin(clock*2),lz); Matrix.rotateM(model,0,(float)(clock*40%360),0,1,0); Matrix.scaleM(model,0,2.2f,2.2f,2.2f); bind(cr); drawTint(cr,model,0xffffff,1.4f,1f); bind(cube); } } } }
+            // light beam
+            GLES20.glDepthMask(false); int bc=own?0xffd040:p.type==World.T_TOWN?0x60a0ff:p.type==World.T_VILLAGE?0x60e080:p.type==World.T_CAMP?0xff5040:p.type==World.T_RUIN?0xc060ff:0xffa030;
+            Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,0.7f,70f,0.7f); drawTint(cube,model,bc,1.8f,0.28f); GLES20.glDepthMask(true);
+        }
+    }
+    private void drawEvents(Game g){ if(g.events.isEmpty()) return; GLES20.glDepthMask(false); float pulse=1f+0.25f*(float)Math.sin(System.nanoTime()/2.5e8);
+        for(Game.Ev e:g.events){ int c=Game.EV_COLOR[e.type]; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,e.x,e.y,e.z); Matrix.scaleM(model,0,0.5f,45f,0.5f); drawTint(cube,model,c,1.8f,0.30f);
+            Matrix.setIdentityM(model,0); Matrix.translateM(model,0,e.x,e.y+1.2f,e.z); Matrix.rotateM(model,0,(System.nanoTime()/6000000L)%360,0,1,0); Matrix.scaleM(model,0,0.9f*pulse,0.9f*pulse,0.9f*pulse); drawTint(cube,model,c,1.6f,0.85f); }
+        GLES20.glDepthMask(true); }
+    private final float[] pv=new float[4];
+    private boolean project(float x,float y,float z,float[] out){ pv[0]=x;pv[1]=y;pv[2]=z;pv[3]=1; float[] r=new float[4]; Matrix.multiplyMV(r,0,vp,0,pv,0); if(r[3]<=0.1f) return false; out[0]=(r[0]/r[3]*0.5f+0.5f)*w; out[1]=(1-(r[1]/r[3]*0.5f+0.5f))*h; return out[0]>-50&&out[0]<w+50&&out[1]>-50&&out[1]<h+50; }
+    private void buildHud(Game g,World world,float dt){
+        HudData d=new HudData(); float[] s=new float[2];
+        for(Game.Unit u:g.units){ if(u.dead||u.kind!=2) continue; float dx=u.x-g.active.x,dz=u.z-g.active.z; if(dx*dx+dz*dz>35*35) continue; if(u.hp>=u.maxhp&&!u.boss&&dx*dx+dz*dz>18*18) continue;
+            if(project(u.x,u.y+2.3f*(u.kind==2?u.fc().scale:1f),u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=false;b.boss=u.boss;b.level=u.level; d.bars.add(b); } }
+        for(Game.Unit u:g.units){ if(u.dead||u.kind==2||u==g.active) continue; if(u.kind==1||u.kind==3) continue; if(project(u.x,u.y+2.3f,u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=true;b.level=u.level; d.bars.add(b); } }
+        for(Game.FText t:g.texts){ if(project(t.x,t.y,t.z,s)){ TextP p=new TextP(); p.x=s[0];p.y=s[1];p.s=t.s;p.color=t.color; d.texts.add(p); } }
+        miniT-=dt; d.miniCx=g.active.x; d.miniCz=g.active.z; d.mScale=6f; d.mw=40; d.mh=40;
+        if(miniT<=0||miniBuf==null){ miniT=0.6f; for(int j=0;j<40;j++)for(int i=0;i<40;i++){ float wx=g.active.x+(i-20)*6f,wz=g.active.z+(j-20)*6f; int c=world.terrainColor(wx,wz); miniBuf[j*40+i]=0xff000000|c; } miniSnapshot=miniBuf.clone(); }
+        d.mini=miniSnapshot;
+        int rx=World.floorDiv(g.active.x,World.REG),rz=World.floorDiv(g.active.z,World.REG);
+        for(int i=rx-1;i<=rx+1;i++)for(int j=rz-1;j<=rz+1;j++){ World.Poi p=world.poiOfRegion(i,j); if(p==null||p.name==null) continue; Mark m=new Mark(); m.x=p.x;m.y=p.z; m.kind=p.type; m.color=g.isOwned(p)?0xffd040:p.type==World.T_TOWN?0x60a0ff:p.type==World.T_VILLAGE?0x60e080:g.cleared.contains(p.id)?0x909090:p.type==World.T_CAMP?0xff5040:p.type==World.T_RUIN?0xc060ff:0xffa030; d.marks.add(m); }
+        for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-g.active.x,dz=u.z-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; if(u.kind==2&&dx*dx+dz*dz>60*60) continue; Mark m=new Mark(); m.x=u.x;m.y=u.z;m.kind=10+(u.kind==2?1:0); m.color=u.kind==2?0xff3030:u==g.active?0xffffff:0x60ff60; d.marks.add(m); }
+        for(Game.Team t:g.teams){ if(t.real) continue; float dx=t.x-g.active.x,dz=t.z-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; Mark m=new Mark(); m.x=t.x;m.y=t.z;m.kind=12;m.color=t.leader==null?0xff9a30:0x40d0ff; d.marks.add(m); }
+        for(Game.Ev e:g.events){ float dx=e.x-g.active.x,dz=e.z-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; Mark m=new Mark(); m.x=e.x;m.y=e.z;m.kind=13;m.color=Game.EV_COLOR[e.type]; d.marks.add(m); }
+        hud=d;
+    }
+    private int[] miniSnapshot=new int[40*40];
+
+    /** ray-cast a screen position onto the ground (UI thread). Returns {x,z} or null. */
+    public float[] screenToGround(float sx,float sy,float planeY){
+        float[] iv=invVP; if(iv==null) return null; float nx=sx/w*2-1, ny=1-sy/h*2; float[] a=new float[4],b=new float[4]; float[] p0={nx,ny,-1,1},p1={nx,ny,1,1};
+        Matrix.multiplyMV(a,0,iv,0,p0,0); Matrix.multiplyMV(b,0,iv,0,p1,0); for(int i=0;i<3;i++){ a[i]/=a[3]; b[i]/=b[3]; }
+        float dy=b[1]-a[1]; if(Math.abs(dy)<1e-5f) return null; float t=(planeY-a[1])/dy; if(t<0) return null; return new float[]{a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t};
+    }
+    static int blend(int a,int b,float t){ int r=(int)(((a>>16)&255)*(1-t)+((b>>16)&255)*t),g=(int)(((a>>8)&255)*(1-t)+((b>>8)&255)*t),bl=(int)((a&255)*(1-t)+(b&255)*t); return (r<<16)|(g<<8)|bl; }
+}

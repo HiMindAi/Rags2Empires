@@ -1,0 +1,1 @@
+package android.graphics; public class Bitmap { public enum Config{ARGB_8888} int w,h; public static Bitmap createBitmap(int w,int h,Config c){ Bitmap b=new Bitmap(); b.w=w;b.h=h; return b; } public void setPixels(int[] p,int off,int stride,int x,int y,int w,int h){ if(p==null||p.length<off+stride*(h-1)+w) throw new IllegalArgumentException("pixels too small"); } }

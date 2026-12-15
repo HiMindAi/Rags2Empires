@@ -1,0 +1,3 @@
+package android.graphics; public class Paint { public static final int ANTI_ALIAS_FLAG=1; public enum Style{FILL,STROKE,FILL_AND_STROKE} public enum Align{LEFT,CENTER,RIGHT}
+ float ts=12; public Paint(){} public Paint(int f){} public Typeface setTypeface(Typeface t){ return t; } public void setTextSize(float s){ if(s<=0) throw new IllegalArgumentException("textSize"); ts=s; } public void setTextAlign(Align a){} public void setColor(int c){} public void setStyle(Style s){} public void setStrokeWidth(float w){} public PathEffect setPathEffect(PathEffect e){ return e; } public void setFilterBitmap(boolean b){}
+ public float measureText(String s){ if(s==null) throw new NullPointerException("text"); return s.length()*ts*0.5f; } }
