@@ -429,9 +429,9 @@ public final class HudView extends View {
         ArrayList<World.Poi> vis=new ArrayList<>();
         if(span<=14){ for(int i=rx-span;i<=rx+span;i++)for(int j=rz-span;j<=rz+span;j++){ World.Poi q=g.world.poiOfRegion(i,j); if(q==null||q.name==null) continue; vis.add(q); } }
         else { for(String id:g.owned.keySet()) vis.add(g.findPoi(id)); }
-        for(World.Poi q:vis){ if(g.isOwned(q)){ p.setColor(0x33ffd040); c.drawCircle(sx(q.x),sy(q.z),90/mpp,p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(0x99ffd040); c.drawCircle(sx(q.x),sy(q.z),90/mpp,p); p.setStyle(Paint.Style.FILL); } }
+        for(World.Poi q:vis){ if(g.isOwned(q)&&poiShown(g,q)){ p.setColor(0x33ffd040); c.drawCircle(sx(q.x),sy(q.z),90/mpp,p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(0x99ffd040); c.drawCircle(sx(q.x),sy(q.z),90/mpp,p); p.setStyle(Paint.Style.FILL); } }
         // POIs
-        for(World.Poi q:vis){ if(!g.isExplored(q.x,q.z)) continue; float x=sx(q.x),y=sy(q.z); boolean own=g.isOwned(q); int col=own?0xffd040:q.type==World.T_TOWN?0x60a0ff:q.type==World.T_VILLAGE?0x60e080:g.cleared.contains(q.id)?0x909090:q.type==World.T_CAMP?0xff5040:q.type==World.T_RUIN?0xc060ff:0xffa030;
+        for(World.Poi q:vis){ if(!g.isExplored(q.x,q.z)||!poiShown(g,q)) continue; float x=sx(q.x),y=sy(q.z); boolean own=g.isOwned(q); int col=own?0xffd040:q.type==World.T_TOWN?0x60a0ff:q.type==World.T_VILLAGE?0x60e080:g.cleared.contains(q.id)?0x909090:q.type==World.T_CAMP?0xff5040:q.type==World.T_RUIN?0xc060ff:0xffa030;
             float r=u(q.type==World.T_TOWN||q.type==World.T_FORT?9:7); p.setColor(0xff000000|col); path.reset();
             if(q.type==World.T_CAMP){ path.moveTo(x,y-r); path.lineTo(x+r,y+r); path.lineTo(x-r,y+r); path.close(); c.drawPath(path,p); }
             else if(q.type==World.T_RUIN){ path.moveTo(x,y-r); path.lineTo(x+r,y); path.lineTo(x,y+r); path.lineTo(x-r,y); path.close(); c.drawPath(path,p); }
@@ -462,6 +462,7 @@ public final class HudView extends View {
         button(c,u(290),u(7),u(70),u(32),"Center",0xcc3a4a6a,()->{ atlasCx=g.active.x; atlasCz=g.active.z; });
         int day=(int)(g.time/480f)+1; txt(c,"ATLAS · "+g.title()+" "+g.kingdom.replace("Kingdom of ","Kingdom of ")+" · "+g.gold+"g · +"+(int)g.incomePerMin+"/min · Day "+day,u(372),u(29),12,0xffe080); txt(c,matLine(g),u(372),u(46),11,g.starving?0xffff6060:0xffd0e8c0);
         drawAtlasLeft(c,g); drawAtlasRight(c,g);
+        button(c,u(218),H-u(38),u(104),u(32),"Show: "+PF_NAME[poiFilter],poiFilter==0?0xcc3a4a6a:0xcc8a5a1a,()->{ poiFilter=(poiFilter+1)%4; });
     }
     void drawAtlasLeft(Canvas c,Game g){
         float pw=u(210),top=u(46); rrect(c,0,top,pw,H-top,0xcc10141c,0x55ffffff); txt(c,"Companies & Armies",u(8),top+u(16),12,0xffd24a);
@@ -473,11 +474,14 @@ public final class HudView extends View {
         c.restore(); listEnd(g.teams.size()*rowH); sL=scroll; mL=scrollMax; inList=false; listRect.setEmpty();
     }
     static String fmtPow(float v){ return v>=1e6f?String.format("%.1fM",v/1e6f):v>=1e3f?String.format("%.0fk",v/1e3f):String.format("%.0f",v); }
+    static final String[] PF_NAME={"All sites","Mine","Targets","Towns"}; private int poiFilter;
+    boolean poiShown(Game g,World.Poi q){ if(poiFilter==0||q.id.equals(selPoi)) return true; boolean own=g.isOwned(q);
+        if(poiFilter==1) return own; if(poiFilter==2) return !own&&q.type!=World.T_TOWN&&q.type!=World.T_VILLAGE&&!g.cleared.contains(q.id); return q.type==World.T_TOWN||q.type==World.T_VILLAGE; }
     void atlasTap(Game g,float x,float y){
         float wx=atlasCx+(x-W/2)*mpp,wz=atlasCz+(y-H/2)*mpp; float best=u(30); Game.Team bt=null; World.Poi bp=null;
         for(Game.Team t:g.teams){ float d=(float)Math.hypot(sx(t.x)-x,sy(t.z)-y); if(d<best){ best=d; bt=t; } }
         float bpd=u(28); int rx=World.floorDiv(wx,World.REG),rz=World.floorDiv(wz,World.REG);
-        for(int i=rx-1;i<=rx+1;i++)for(int j=rz-1;j<=rz+1;j++){ World.Poi q=g.world.poiOfRegion(i,j); if(q==null||q.name==null||!g.isExplored(q.x,q.z)) continue; float d=(float)Math.hypot(sx(q.x)-x,sy(q.z)-y); if(d<bpd){ bpd=d; bp=q; } }
+        for(int i=rx-1;i<=rx+1;i++)for(int j=rz-1;j<=rz+1;j++){ World.Poi q=g.world.poiOfRegion(i,j); if(q==null||q.name==null||!g.isExplored(q.x,q.z)||!poiShown(g,q)) continue; float d=(float)Math.hypot(sx(q.x)-x,sy(q.z)-y); if(d<bpd){ bpd=d; bp=q; } }
         Game.Team sel=selTeamObj(g);
         if(atlasMode==2&&sel!=null&&bp!=null){ if(g.isOwned(bp)) g.orderGarrison(sel,bp); else g.orderAttack(sel,bp); atlasMode=0; return; }
         if(atlasMode==3&&sel!=null&&bp!=null&&g.isOwned(bp)){ g.orderGarrison(sel,bp); say(g,sel.name+" garrisons "+bp.name); atlasMode=0; return; }
