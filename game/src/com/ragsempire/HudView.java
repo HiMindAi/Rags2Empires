@@ -414,8 +414,9 @@ public final class HudView extends View {
     }
     void drawDilemma(Canvas c,Game g){
         int id=g.dilemma; if(id<0||id>=Morality.D_COUNT){ open(S_NONE); return; }
-        panel(c,Morality.D_TITLE[id],false); float y=wrap(c,Morality.D_TEXT[id],u(30),u(70),W-u(60),14)+u(10); float bh=u(40),bw=W-u(60);
-        for(int k=0;k<3;k++){ final int kk=k; boolean can=g.dilemmaCan(id,k); button(c,u(30),y,bw,bh,Morality.D_OPT[id][k]+"   —   "+g.dilemmaHint(id,k),can?(k==0?0xcc2a6a4a:k==1?0xcc3a4a6a:0xcc7a3a3a):0x88444444,()->{ if(!g.resolveDilemma(kk)) showToast("You cannot afford that"); else open(S_NONE); }); y+=bh+u(6); }
+        panel(c,g.dilemmaTitle(id),false); float y=wrap(c,g.dilemmaText(id),u(30),u(70),W-u(60),14)+u(10); float bh=u(42),bw=W-u(60);
+        for(int k=0;k<3;k++){ final int kk=k; boolean can=g.dilemmaCan(id,k); button(c,u(30),y,bw,bh,"",can?(k==0?0xcc2a6a4a:k==1?0xcc3a4a6a:0xcc7a3a3a):0x88444444,()->{ if(!g.resolveDilemma(kk)) showToast("You cannot afford that"); else open(S_NONE); });
+            txt(c,g.dilemmaLabel(id,k),u(42),y+u(17),14,0xffffffff); String hint=g.dilemmaHint(id,k); float hs=10f; tp.setTextSize(hs*d); while(hs>7f&&tp.measureText(hint)>bw-u(24)){ hs-=0.5f; tp.setTextSize(hs*d); } txt(c,hint,u(42),y+u(33),hs,can?0xffbfe0ff:0xff999999); y+=bh+u(6); }
         txt(c,"Your choice will be remembered.",u(30),y+u(6),11,0xff888888);
     }
     void drawRecruit(Canvas c,Game g){

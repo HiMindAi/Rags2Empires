@@ -47,7 +47,7 @@ public final class Morality {
         return L.toArray(new String[0]); }
 
     // ---- dilemmas ----
-    public static final int D_COUNT=7;
+    public static final int D_COUNT=Dilemmas.COUNT;
     public static final String[] D_TITLE={"A Hungry Boy","The Captured Chief","Petition of the Starving","The Grain Thief","The Smuggler's Cargo","Mercy on the Field","The Priest's Plea"};
     public static final String[] D_TEXT={
         "A ragged boy lingers at the edge of your fire, eyeing your food. He is thin as a rail. He reminds you of someone you used to be.",
