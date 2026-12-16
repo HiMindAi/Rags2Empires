@@ -243,7 +243,7 @@ public final class HudView extends View {
     void drawRes(Canvas c,Game g){
         panel(c,"Resources & Trade",true); float x=u(24),y=u(52);
         txt(c,"Gold "+g.gold+"   ·   Army "+g.armyUpkeepMin()+" soldiers eat "+String.format("%.1f",g.armyUpkeepMin()*Game.EAT)+" food/min"+(g.starving?"   ·   FAMINE!":""),x,y+u(14),12,g.starving?0xffff6060:0xffe080);
-        { StringBuilder rb=new StringBuilder(); for(int k=0;k<6;k++) if(g.rare[k]>0) rb.append(g.rare[k]).append(' ').append(Defs.RARE_NAME[k]).append("  "); txt(c,"Hunted "+g.hunted+" beasts"+(rb.length()>0?"  ·  Trophies: "+rb.toString().trim():""),x,y+u(46),10,0xffe0a0); }
+        { StringBuilder rb=new StringBuilder(); for(int k=0;k<6;k++) if(g.rare[k]>0) rb.append(g.rare[k]).append(' ').append(Defs.RARE_NAME[k]).append("  "); txt(c,"Hunted "+g.hunted+" beasts · Fished "+g.fished+(g.fished==1?" catch":" catches")+(rb.length()>0?"  ·  Trophies: "+rb.toString().trim():""),x,y+u(46),10,0xffe0a0); }
         txt(c,"Settlements produce materials by terrain. Spend them on buildings, troops, and the crown. Storage cap "+g.matCap()+" (Keeps and settlements raise it).",x,y+u(32),10,0xffaaddff);
         listBegin(u(100)); float ly=listRect.top-scroll,rowH=u(74); c.save(); c.clipRect(listRect);
         for(int i=0;i<4;i++){ final int ri=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(6),0x88202a3a,0x55000000|Game.MAT_COLOR[i]);
