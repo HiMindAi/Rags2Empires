@@ -232,7 +232,7 @@ public final class Game {
         giveMat(v); spent.put(fkey(f),240f); dirtySpent(fkey(f)); addXp(active,2+active.level/2); floatText(f.x,f.y+2.2f,f.z,plunderText(v),0xc8e8a0); fx(1,f.x,f.y+0.8f,f.z,0,0,2f,0.6f,0xc8e8a0); snd(Sfx.LOOT,f.x,f.z); }
     // ---------- conscience (morality) ----------
     public float align; public int taxPolicy=1,conduct=1; public final ArrayList<String> deeds=new ArrayList<>();
-    public int dilemma=-1; public float dilemmaT=240f,moralWorldT=420f,almsCd,moralSec; final float[] relDrift=new float[Defs.REALM.length];
+    public int dilemma=-1; public float dilemmaT=240f,moralWorldT=420f,almsCd,moralSec,auraT; final float[] relDrift=new float[Defs.REALM.length];
     public int moralTier(){ return Morality.tier(align); }
     public String epithet(){ return Morality.EPITHET[moralTier()]; }
     /** Record a moral deed. Positive = honourable, negative = cruel. Gains shrink as you near the extremes. */
@@ -252,6 +252,7 @@ public final class Game {
     public boolean giveAlms(World.Poi p){ int c=almsCost(p); if(p==null||almsCd>0||gold<c) return false; gold-=c; almsCd=120f; deed(2f,"Gave alms to the poor of "+p.name); Own o=owned.get(p.id); if(o!=null) o.loy=Math.min(100f,o.loy+6f); if(active!=null){ addXp(active,4+active.level); snd(Sfx.COIN,active.x,active.z); } say("The poor of "+p.name+" bless your name."); return true; }
     void moralTick(float dt){
         if(almsCd>0) almsCd-=dt; moralSec+=dt; if(moralSec<1f) return; float s=moralSec; moralSec=0f; if(active==null) return;
+        auraT+=s; if(auraT>=2.5f){ auraT=0f; if(align>=70f) fx(1,active.x,active.y+0.1f,active.z,0,0,1.8f,1.0f,0xffe070); else if(align<=-70f) fx(1,active.x,active.y+0.1f,active.z,0,0,1.8f,1.0f,0xc02020); }
         if(ownedCount()>0){ float d=Morality.TAX_DRIFT[taxPolicy]/60f*s; if((d>0&&align<60f)||(d<0&&align>-60f)) align=Math.max(-100f,Math.min(100f,align+d)); }
         for(Map.Entry<String,Own> e:owned.entrySet()){ Own o=e.getValue(); World.Poi p=findPoi(e.getKey()); if(p==null) continue;
             float target=Math.max(0f,Math.min(100f,58f+align*0.22f+Morality.TAX_LOY[taxPolicy]+(o.stock()>0?4f:0f))); float step=0.04f*s; if(o.loy<target) o.loy=Math.min(target,o.loy+step); else o.loy=Math.max(target,o.loy-step);
