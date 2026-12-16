@@ -18,6 +18,7 @@ conquering emperor. The Atlas (strategic map) and a fully open 3D world are one 
 - **Bounty boards:** wanted outlaws, slay contracts and rare **legendary beast hunts**.
 - **Wildlife and hunting:** peaceful deer, stags, aurochs and alpacas you can hunt for Food and hides; hostile wolves,
   bears, spiders, rats, wasps, bulls and foxes.
+- **Conscience (morality):** a -100 to +100 reputation (Tyrant ... Pragmatic ... Paragon) shaped by your deeds. Honourable acts (rescuing caravans, defending towns, alms, sparing the conquered, lowering taxes) raise it; cruel ones (unprovoked war, sacking towns, betraying allies, harsh taxes, starving your troops) lower it. Perks differ by side: the good get cheaper troops, prices and alliances and a damage bonus; the feared get bigger plunder and tribute, enemy dread, faster vassals. Taxes and conduct of war are policies. Settlements have a contentment meter (riots when low, volunteers when high). Seven moral dilemma events, class leanings (some heroes refuse the wrong reputation), realms that warm or cool to you, and a Conscience screen with a deed log. Saved with the game.
 - **Fishing:** stand at a shoreline and the Gather button becomes Fish; catches give food, with a chance of gold or a potion.
 - **Atlas site filter:** show all sites, only yours, attack targets, or towns.
 - **Terrain footsteps:** soft, hard and wet step sounds depending on the ground.

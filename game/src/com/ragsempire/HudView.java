@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -55,6 +55,7 @@ public final class HudView extends View {
         Game g=game;
         if(screen==S_TITLE||g==null){ drawTitle(c); }
         else synchronized(g){
+            if(g.dilemma>=0&&screen==S_NONE&&!g.command) open(S_DILEMMA); else if(screen==S_DILEMMA&&g.dilemma<0) open(S_NONE);
             if(screen!=S_ATLAS&&(screen==S_NONE||screen>=S_PAUSE)) drawHud(c,g);
             if(screen!=S_NONE) drawMenu(c,g);
         }
@@ -89,6 +90,7 @@ public final class HudView extends View {
         float ry=y+u(60); for(int i=0;i<g.roster.size()&&i<8;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,u(150),u(17),act?0xaa304060:0x88101018,act?0xffffd24a:0x33ffffff);
             txt(c,h.name.split(" ")[0]+" L"+h.level+(h.down?" ✝":"")+(h.team!=a.team?" ⚑":""),x+u(5),ry+u(12.5f),10,h.down?0xff6060:0xffffff); bar(c,x+u(92),ry+u(6),u(54),u(6),h.hp/h.maxhp,0x40d060);
             Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.active=h; h.hasGoal=false; } }); ry+=u(18.5f); }
+        if(screen==S_NONE){ int mt=g.moralTier(); rrect(c,x,ry,u(150),u(17),0x88101018,0x44000000|Morality.COLOR[mt]); txt(c,"\u2696 "+Morality.TIER[mt]+" "+String.format("%+d",Math.round(g.align)),x+u(5),ry+u(12.5f),10,0xff000000|Morality.COLOR[mt]); reg(x,ry,u(150),u(17),()->open(S_MORAL)); }
         // top centre
         float cx=W/2-u(60); rrect(c,cx-u(70),u(6),u(340),u(24),0x99101018,0x55ffffff);
         txt(c,g.title()+" · "+g.gold+"g · ♥"+g.potions+(g.starving?" · FAMINE":" · F"+(int)g.mat[0]+" T"+(int)g.mat[1]+" S"+(int)g.mat[2]+" I"+(int)g.mat[3]),cx-u(62),u(23),12,g.starving?0xffff6060:0xffe080); if(a!=null){ txt(c,Terrain.name(a.terr)+" · "+Terrain.TIP[a.terr].split("[.,:] ")[0]+(g.blessT>0?" · BLESSED "+(int)g.blessT+"s":""),cx-u(62),u(37),11,g.blessT>0?0xffc080ff:Terrain.COLOR[a.terr]|0xff000000);
@@ -151,11 +153,12 @@ public final class HudView extends View {
               "Recruit up to 8 heroes. Switch between them with ⇄ or the party list. Hire soldiers to build each hero's squad.",
               "Map button = command view: tap ground to move your party, tap an enemy to focus it. Fol/Hold/Chg sets party behavior.",
               "Own 6 settlements + a Keep and you can be crowned King; 25 settlements lets you proclaim an Empire. The world is endless — enemies scale with distance.",
+              "Your deeds shape your Conscience (Menu): mercy, alms and justice raise it, sacking and betrayal lower it. Tyrants and paragons get different perks; set taxes and war conduct there.",
               "'Unciv Empire' (Menu) opens the full Unciv strategy game with your realm exported: settlements, gold and learning carry in; tap Resume. Results are paid out when you come back."};
             float hy=u(70); for(String s:t){ hy=wrap(c,s,u(30),hy,W-u(60),13)+u(8); } break;
         case S_PAUSE: panel(c,"Menu",true); { float bw=u(240),bh=u(40),x0=W/2-bw-u(6),y0=u(60),x=x0,y=y0;
-            String[] names={"Resume","Inventory & Gear","Party & Squads","Kingdom","Diplomacy","Resources & Trade","Augments","Save Game","Unciv Empire (grand strategy)","Main Menu"};
-            for(int i=0;i<names.length;i++){ final int k=i; button(c,x,y,bw,bh,names[i],0xcc2a3a5a,()->{ switch(k){ case 0: open(S_NONE); break; case 1: selHero=g.roster.indexOf(g.active); open(S_INV); break; case 2: open(S_PARTY); break; case 3: open(S_KING); break; case 4: open(S_DIPLO); break; case 5: open(S_RES); break; case 6: augConfirm=-1; open(S_AUG); break; case 7: host.saveNow(); showToast("Game saved"); break; case 8: host.saveNow(); host.launchAtlas(); break; case 9: host.saveNow(); host.toTitle(); break; } }); y+=bh+u(7); if(k==4){ x=x0+bw+u(12); y=y0; } } } break;
+            String[] names={"Resume","Inventory & Gear","Party & Squads","Kingdom","Diplomacy","Conscience","Resources & Trade","Augments","Save Game","Unciv Empire (grand strategy)","Main Menu"};
+            for(int i=0;i<names.length;i++){ final int k=i; button(c,x,y,bw,bh,names[i],0xcc2a3a5a,()->{ switch(k){ case 0: open(S_NONE); break; case 1: selHero=g.roster.indexOf(g.active); open(S_INV); break; case 2: open(S_PARTY); break; case 3: open(S_KING); break; case 4: open(S_DIPLO); break; case 5: open(S_MORAL); break; case 6: open(S_RES); break; case 7: augConfirm=-1; open(S_AUG); break; case 8: host.saveNow(); showToast("Game saved"); break; case 9: host.saveNow(); host.launchAtlas(); break; case 10: host.saveNow(); host.toTitle(); break; } }); y+=bh+u(7); if(k==5){ x=x0+bw+u(12); y=y0; } } } break;
         case S_INV: drawInv(c,g); break;
         case S_PARTY: drawParty(c,g); break;
         case S_KING: drawKing(c,g); break;
@@ -164,6 +167,8 @@ public final class HudView extends View {
         case S_AUG: drawAug(c,g); break;
         case S_TAL: drawTal(c,g); break;
         case S_BNT: drawBnt(c,g); break;
+        case S_MORAL: drawMoral(c,g); break;
+        case S_DILEMMA: drawDilemma(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -330,7 +335,7 @@ public final class HudView extends View {
     }
     void drawKing(Canvas c,Game g){
         panel(c,"Kingdom of "+g.kingdom.replace("Kingdom of ",""),true); float x=u(24),y=u(52);
-        txt(c,g.title()+" "+g.active.name,x,y+u(14),15,0xffffff); txt(c,"Settlements: "+g.ownedCount()+"   Gold: "+g.gold+"   Income: ~"+(int)g.incomePerMin+"/min",x,y+u(32),12,0xffe080);
+        txt(c,g.title()+" "+g.active.name+(g.epithet().isEmpty()?"":" "+g.epithet()),x,y+u(14),15,0xffffff); txt(c,"Settlements: "+g.ownedCount()+"   Gold: "+g.gold+"   Income: ~"+(int)g.incomePerMin+"/min",x,y+u(32),12,0xffe080);
         float bx=W-u(24)-u(280);
         if(!g.crowned) button(c,bx,y,u(280),u(30),g.canCrown()?"Crown yourself King ("+g.crownCost()+"g + "+Game.costText(g.crownMat())+")":"Crown: 6 settlements, a Keep, "+g.crownCost()+"g + "+Game.costText(g.crownMat()),g.canCrown()?0xcc8a6a1a:0x88444444,()->{ if(g.canCrown()) g.crown(); });
         else if(!g.empire) button(c,bx,y,u(280),u(30),g.canEmpire()?"Proclaim EMPIRE ("+g.empireCost()+"g + mats)":"Empire: 25 settlements, "+g.empireCost()+"g + "+Game.costText(g.empireMat()),g.canEmpire()?0xcc8a2a8a:0x88444444,()->{ if(g.canEmpire()) g.proclaimEmpire(); });
@@ -340,7 +345,7 @@ public final class HudView extends View {
         ArrayList<String> ids=new ArrayList<>(g.owned.keySet()); Collections.sort(ids);
         for(String id:ids){ final World.Poi p2=g.findPoi(id); final Game.Own o=g.owned.get(id); if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
             rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,0x55ffd24a);
-            txt(c,p2.name+" — "+World.typeName(p2)+" (lvl "+p2.level+", "+Defs.REALM[g.realmOf(p2)]+", "+Terrain.name(p2.biome)+")",u(34),ly+u(18),13,0xffffff); float[] yl=g.yieldOf(p2,o); txt(c,"Defense "+(int)g.defenseOf(p2,o)+"  Gold "+String.format("%.1f",g.incomeOf(p2,o))+"/10s  ·  per min: "+String.format("%.0fF %.0fT %.0fS %.0fI",yl[0],yl[1],yl[2],yl[3]),u(34),ly+u(34),11,0xaaaaaa);
+            txt(c,p2.name+" — "+World.typeName(p2)+" (lvl "+p2.level+", "+Defs.REALM[g.realmOf(p2)]+", "+Terrain.name(p2.biome)+")",u(34),ly+u(18),13,0xffffff); float[] yl=g.yieldOf(p2,o); txt(c,"Defense "+(int)g.defenseOf(p2,o)+"  Gold "+String.format("%.1f",g.incomeOf(p2,o))+"/10s  ·  per min: "+String.format("%.0fF %.0fT %.0fS %.0fI",yl[0],yl[1],yl[2],yl[3])+"  ·  Content "+Math.round(o.loy)+"%",u(34),ly+u(34),11,o.loy<25?0xffff7060:o.loy>=80?0xff90e890:0xffaaaaaa);
             float ux=u(34),uw=(W-u(68))/5f;
             for(int k=0;k<5;k++){ final int kk=k; int cost=g.upgradeCost(p2,k); int lvk=Game.bLevel(o,k); int[] mc=g.matCost(k,lvk); boolean ok=g.gold>=cost&&g.canPay(mc); button(c,ux+k*uw,ly+u(40),uw-u(6),u(26),Game.B_NAME[k]+" "+lvk+" · "+cost+"g",ok?0xcc2a6a4a:0x88444444,()->{ if(!g.upgrade(p2,kk)) showToast(g.gold<g.upgradeCost(p2,kk)?"Not enough gold":"Not enough materials ("+Game.costText(g.matCost(kk,Game.bLevel(o,kk)))+")"); }); txt(c,Game.costText(mc),ux+k*uw+u(4),ly+u(78),10,g.canPay(mc)?0xffc8d8a8:0xffff8080); } }
             ly+=rowH; }
@@ -361,6 +366,7 @@ public final class HudView extends View {
         if(!own&&town){ items.add(new Object[]{"Claim by tribute — "+g.claimCost(p2)+"g",g.gold>=g.claimCost(p2)?0xcc8a6a1a:0x88444444,(Runnable)()->{ if(g.claimByGold(p2)){ showToast(p2.name+" is yours!"); } else showToast("Not enough gold"); }});
             items.add(new Object[]{"Conquer by force (fight the guards)",0xcc9a2a2a,(Runnable)()->{ g.startConquest(p2); open(S_NONE); }}); }
         if(town&&g.mountCost(g.active)>=0) items.add(new Object[]{"Stable: buy "+Game.MOUNT_NAME[g.active.mount+1]+" — "+g.mountCost(g.active)+"g",g.gold>=g.mountCost(g.active)?0xcc6a4a2a:0x88444444,(Runnable)()->{ if(!g.buyMount(g.active)) showToast("Not enough gold"); }});
+        if(town) items.add(new Object[]{"Give alms — "+g.almsCost(p2)+"g"+(g.almsCd>0?" ("+(int)g.almsCd+"s)":""),g.almsCd<=0&&g.gold>=g.almsCost(p2)?0xcc3a6a7a:0x88444444,(Runnable)()->{ if(!g.giveAlms(p2)) showToast(g.almsCd>0?"The poor have been given alms recently":"Not enough gold"); else showToast("The poor bless your name"); }});
         if(town) items.add(new Object[]{"Tavern rumour — "+g.rumorCost()+"g",g.gold>=g.rumorCost()?0xcc4a3a6a:0x88444444,(Runnable)()->{ if(!g.buyRumor()) showToast(g.gold<g.rumorCost()?"Not enough gold":"Nothing new to hear"); else showToast("Rumour marked on the Atlas"); }});
         if(town) items.add(new Object[]{"Bounty Board"+(g.bounties.isEmpty()?"":" ("+g.bounties.size()+" active)"),0xcc7a4a2a,(Runnable)()->open(S_BNT)});
         items.add(new Object[]{"Strategic Map (Atlas)",0xcc6a4a1a,(Runnable)()->{ open(S_ATLAS); selPoi=p2.id; atlasCx=p2.x; atlasCz=p2.z; }});
@@ -387,11 +393,36 @@ public final class HudView extends View {
                 button(c,W-u(24)-u(110),ly+u(4),u(100),rowH-u(10),"Sell "+Math.max(1,it.value/2)+"g",0xcc7a5a1a,()->g.sell(it)); } ly+=rowH; count++; } }
         c.restore(); listEnd(count*rowH);
     }
+    void drawMoral(Canvas c,Game g){
+        panel(c,"Conscience",true); listBegin(u(50)); float ly=listRect.top-scroll,x=u(26),w=W-u(52),y0=ly; c.save(); c.clipRect(listRect);
+        int mt=g.moralTier(); int col=0xff000000|Morality.COLOR[mt];
+        txt(c,Morality.TIER[mt]+(g.epithet().isEmpty()?"":"  ("+g.active.name.split(" ")[0]+" "+g.epithet()+")")+"   "+String.format("%+.1f",g.align),x,ly+u(18),16,col);
+        float bx=x,by=ly+u(28),bw=w,bh=u(12); int[] edges={-100,-70,-40,-15,15,40,70,100}; for(int i=0;i<7;i++){ p.setColor(0x96000000|Morality.COLOR[i]); float x1=bx+bw*(edges[i]+100)/200f,x2=bx+bw*(edges[i+1]+100)/200f; c.drawRect(x1,by,x2-1,by+bh,p); }
+        float mx=bx+bw*(g.align+100f)/200f; p.setColor(0xffffffff); c.drawRect(mx-u(2),by-u(4),mx+u(2),by+bh+u(4),p);
+        txt(c,"Tyrant",bx,by+bh+u(14),9,0xffc08080); txt(c,"Paragon",bx+bw,by+bh+u(14),9,0xffffe070,Paint.Align.RIGHT,true);
+        ly+=u(66); txt(c,"What your reputation does",x,ly,12,0xffffd24a); ly+=u(16);
+        for(String pl:Morality.perkLines(g.align)){ txt(c,"• "+pl,x+u(6),ly,10,0xffdde8ff); ly+=u(14); }
+        Game.Unit a=g.active; int ln=Morality.lean(a.cls); if(ln!=0){ float r=Morality.resonance(a.cls,g.align); txt(c,a.name.split(" ")[0]+" is "+(ln>0?"an honourable":"a dark")+" class: "+(r>1.001f?String.format("+%.1f%% damage from your conscience.",(r-1f)*100f):r<0.999f?String.format("uneasy: %.1f%% damage.",(r-1f)*100f):"unmoved for now."),x+u(6),ly,10,r<0.999f?0xffff9060:0xffa0e0a0); ly+=u(14); }
+        ly+=u(10); txt(c,"Tax policy (all settlements)",x,ly,12,0xffffd24a); ly+=u(8); float bw3=(w-u(12))/3f;
+        for(int k=0;k<3;k++){ final int kk=k; button(c,x+k*(bw3+u(6)),ly,bw3,u(30),Morality.TAX_NAME[k],g.taxPolicy==k?0xcc8a6a1a:0xcc2a3a5a,()->g.setTax(kk)); } ly+=u(44); txt(c,Morality.TAX_DESC[g.taxPolicy],x+u(4),ly,10,0xffaaddff); ly+=u(22);
+        txt(c,"Conduct of war (towns you conquer)",x,ly,12,0xffffd24a); ly+=u(8);
+        for(int k=0;k<3;k++){ final int kk=k; button(c,x+k*(bw3+u(6)),ly,bw3,u(30),Morality.CONDUCT_NAME[k],g.conduct==k?0xcc8a6a1a:0xcc2a3a5a,()->g.setConduct(kk)); } ly+=u(44); ly=wrap(c,Morality.CONDUCT_DESC[g.conduct],x+u(4),ly,w-u(8),10)+u(10);
+        txt(c,"Recent deeds",x,ly,12,0xffffd24a); ly+=u(16);
+        if(g.deeds.isEmpty()){ txt(c,"None yet. A boy with nothing has no deeds to his name.",x+u(6),ly,10,0xff888888); ly+=u(14); }
+        for(String d:g.deeds){ txt(c,d,x+u(6),ly,10,d.startsWith("+")?0xff90d8ff:0xffff8870); ly+=u(14); }
+        ly+=u(8); c.restore(); listEnd(ly-y0);
+    }
+    void drawDilemma(Canvas c,Game g){
+        int id=g.dilemma; if(id<0||id>=Morality.D_COUNT){ open(S_NONE); return; }
+        panel(c,Morality.D_TITLE[id],false); float y=wrap(c,Morality.D_TEXT[id],u(30),u(70),W-u(60),14)+u(10); float bh=u(40),bw=W-u(60);
+        for(int k=0;k<3;k++){ final int kk=k; boolean can=g.dilemmaCan(id,k); button(c,u(30),y,bw,bh,Morality.D_OPT[id][k]+"   —   "+g.dilemmaHint(id,k),can?(k==0?0xcc2a6a4a:k==1?0xcc3a4a6a:0xcc7a3a3a):0x88444444,()->{ if(!g.resolveDilemma(kk)) showToast("You cannot afford that"); else open(S_NONE); }); y+=bh+u(6); }
+        txt(c,"Your choice will be remembered.",u(30),y+u(6),11,0xff888888);
+    }
     void drawRecruit(Canvas c,Game g){
         panel(c,"Tavern — Recruit Heroes ("+g.roster.size()+"/8) — Gold "+g.gold,true); final World.Poi p2=hubPoi; if(p2==null) return; Game.Offer[] os=g.recruitOffers(p2); float y=u(58);
         for(final Game.Offer o:os){ boolean has=false; for(Game.Unit h:g.roster) if(h.name.equals(o.name)) has=true; Defs.Cls cl=Defs.CLASS[o.cls]; rrect(c,u(24),y,W-u(48),u(78),0x88202a3a,0x55ffffff);
             txt(c,o.name+" — Level "+o.level+" "+cl.name,u(34),y+u(22),15,0xffffff); txt(c,cl.desc,u(34),y+u(40),11,0xaaaaaa); txt(c,"Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   Style: "+(cl.style==0?"melee":cl.style==1?"bow":"magic"),u(34),y+u(58),11,0xaaddff);
-            button(c,W-u(24)-u(150),y+u(18),u(140),u(40),has?"Recruited":o.cost+"g",has?0x88444444:g.gold>=o.cost?0xcc2a6a4a:0x88444444,()->{ if(!g.recruit(o)) showToast(g.roster.size()>=8?"Roster full":"Not enough gold"); }); y+=u(86); }
+            boolean ref=Morality.refuses(o.cls,g.align); button(c,W-u(24)-u(150),y+u(18),u(140),u(40),has?"Recruited":ref?"Refuses you":o.cost+"g",has||ref?0x88444444:g.gold>=o.cost?0xcc2a6a4a:0x88444444,()->{ String why=g.recruitBlock(o); if(why!=null||!g.recruit(o)) showToast(why!=null?why:"Not enough gold"); }); if(ref) txt(c,(Morality.lean(o.cls)>0?"Honourable":"Dark")+" heroes shun your reputation",W-u(24)-u(150),y+u(70),9,0xffff9060); y+=u(86); }
         txt(c,"New recruits appear after you rest at a tavern.",u(34),y+u(10),11,0xaaaaaa);
     }
     void drawClass(Canvas c,Game g){

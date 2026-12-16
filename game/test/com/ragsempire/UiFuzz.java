@@ -26,19 +26,20 @@ public class UiFuzz {
       hv.game=null; mOpen.invoke(hv,HudView.S_TITLE); hv.game=null; try{ mOnDraw.invoke(hv,cv); mOpen.invoke(hv,HudView.S_HELP); mOnDraw.invoke(hv,cv); }catch(InvocationTargetException e){ err("title",e.getCause()); }
       hv.game=g; mOpen.invoke(hv,HudView.S_NONE);
       // exhaustive: every screen, click every region once
-      for(int screen=0;screen<=16;screen++){ if(screen==HudView.S_TITLE||screen==HudView.S_HELP) continue;
+      for(int screen=0;screen<=18;screen++){ if(screen==HudView.S_TITLE||screen==HudView.S_HELP) continue;
         synchronized(g){ mOpen.invoke(hv,screen); } 
         // HUD data needed for minimap/bars: publish a plausible one
         Renderer.HudData hd=new Renderer.HudData(); hd.mini=new int[1600]; hd.mw=40;hd.mh=40; hd.mScale=6; hd.miniCx=g.active.x; hd.miniCz=g.active.z; Renderer.Bar b=new Renderer.Bar(); b.x=100;b.y=100;b.frac=0.5f;b.name="Orc";b.level=3; hd.bars.add(b); Renderer.TextP tp=new Renderer.TextP(); tp.x=50;tp.y=50;tp.s="12";tp.color=0xffffff; hd.texts.add(tp); Renderer.Mark mk=new Renderer.Mark(); mk.x=g.active.x+10;mk.y=g.active.z;mk.kind=2;mk.color=0xff0000; hd.marks.add(mk); fHud.set(rend,hd);
         for(int pass=0;pass<2;pass++){
+          if(screen==HudView.S_DILEMMA) synchronized(g){ g.dilemma=r.nextInt(Morality.D_COUNT); }
           try{ mOnDraw.invoke(hv,cv); draws++; }catch(InvocationTargetException e){ err("draw screen "+screen,e.getCause()); continue; }
           ArrayList<?> regs=new ArrayList<>((ArrayList<?>)fRegs.get(hv));
           for(Object reg:regs){ RectF rr=(RectF)fr.get(reg); float cx=rr.centerX(),cy=rr.centerY(); if(Float.isNaN(cx)) { err("nan reg",new RuntimeException("NaN region")); continue; }
             try{ int sc=hv.screen; mDown.invoke(hv,1,cx,cy); mUp.invoke(hv,1,cx,cy,false); clicks++; mOnDraw.invoke(hv,cv); draws++; if(r.nextInt(8)==0){ g.update(0.05f); } if(hv.screen!=screen){ synchronized(g){ mOpen.invoke(hv,screen); } } }catch(InvocationTargetException e){ err("click screen "+screen,e.getCause()); synchronized(g){ mOpen.invoke(hv,screen); } } } } }
       // random walk across screens
       for(int step=0;step<4000;step++){
-        try{ if(r.nextInt(15)==0){ synchronized(g){ mOpen.invoke(hv,new int[]{0,2,3,4,5,6,7,8,9,11}[r.nextInt(10)]); } }
-          if(hv.game==null) hv.game=g;
+        try{ if(r.nextInt(15)==0){ synchronized(g){ mOpen.invoke(hv,new int[]{0,2,3,4,5,6,7,8,9,11,17,18}[r.nextInt(12)]); } }
+          if(hv.game==null) hv.game=g; if(hv.screen==HudView.S_DILEMMA) synchronized(g){ g.dilemma=r.nextInt(Morality.D_COUNT); g.align=r.nextInt(201)-100; }
           mOnDraw.invoke(hv,cv); draws++; ArrayList<?> regs=new ArrayList<>((ArrayList<?>)fRegs.get(hv)); int kind=r.nextInt(10);
           if(kind<6&&!regs.isEmpty()){ RectF rr=(RectF)fr.get(regs.get(r.nextInt(regs.size()))); mDown.invoke(hv,1,rr.centerX(),rr.centerY()); mUp.invoke(hv,1,rr.centerX(),rr.centerY(),false); clicks++; }
           else if(kind<8){ float x=r.nextInt(hv.w),y=r.nextInt(hv.h); mDown.invoke(hv,2,x,y); for(int k=0;k<3;k++) mMove.invoke(hv,2,x+r.nextInt(80)-40,y+r.nextInt(120)-60); mUp.invoke(hv,2,x,y,false); }
