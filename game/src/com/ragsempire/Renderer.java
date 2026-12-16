@@ -333,7 +333,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             bind(cube);
             for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age; drawUnit(cp.u,g); deadAge=-1f; }
             // beacons & banners
-            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawLoot(g);
+            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawLoot(g); drawBobber(g);
             // projectiles
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
@@ -409,6 +409,9 @@ public final class Renderer implements GLSurfaceView.Renderer {
         for(float[] f:g.lootFx){ int k=(int)f[7]; String key=k==13?"rq_crystal"+(1+((int)f[8])%5):LKEY[Math.max(0,Math.min(LKEY.length-1,k))]; Chunk c=staticModel(key); if(c==null) continue; float fade=f[6]>0.8f?Math.max(0f,1f-(f[6]-0.8f)/0.4f):1f; float s=(k==0?0.45f:0.7f)*fade;
             Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f[0],f[1],f[2]); Matrix.rotateM(model,0,(float)(f[6]*420%360),0,1,0); Matrix.scaleM(model,0,s,s,s); bind(c); drawTint(c,model,0xffffff,1.5f,1f); }
         bind(cube); }
+    private void drawBobber(Game g){ World.Feature f=g.gatherTarget; if(f==null||f.kind!=Game.FISH||g.active==null||g.command) return; float t=(float)(System.nanoTime()/1e9%1000.0); float bob=(float)Math.sin(t*(g.gathering?7f:2.5f))*(g.gathering?0.07f:0.03f); float dip=g.gathering&&g.gatherProg>0.8f?-0.12f:0f; bind(cube);
+        Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f.x,f.y+0.12f+bob+dip,f.z); Matrix.scaleM(model,0,0.16f,0.16f,0.16f); drawTint(cube,model,0xe03020,1f,1f);
+        Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f.x,f.y+0.30f+bob+dip,f.z); Matrix.scaleM(model,0,0.10f,0.10f,0.10f); drawTint(cube,model,0xf4f4f0,1f,1f); }
     private void drawCamps(Game g){ boolean any=false; for(Game.Team t:g.teams) if(t.order==Game.O_CAMP){ any=true; break; } if(!any) return;
         for(Game.Team t:g.teams){ if(t.order!=Game.O_CAMP) continue; float dx=t.x-camX,dz=t.z-camZ; if(dx*dx+dz*dz>160f*160f) continue;
             for(int i=0;i<4;i++){ float a=i*1.57f+0.5f; float px=t.x+(float)Math.cos(a)*7f,pz=t.z+(float)Math.sin(a)*7f; Chunk tc=staticModel(i%2==0?"tent0":"tent1"); if(tc==null) continue; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px,g.world.height(px,pz),pz); Matrix.rotateM(model,0,(float)(-Math.toDegrees(a))-90f,0,1,0); Matrix.scaleM(model,0,3.6f,3.6f,3.6f); bind(tc); drawTint(tc,model,0xffffff,1f,1f); }
