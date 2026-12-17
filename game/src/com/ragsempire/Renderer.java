@@ -9,7 +9,7 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** OpenGL ES 2.0 renderer for the 3D open world. Simulation also ticks here (single game thread). */
 public final class Renderer implements GLSurfaceView.Renderer {
-    public static final class Bar { public float x,y,frac; public String name; public boolean ally,boss; public int level; }
+    public static final class Bar { public float x,y,frac,poise=1f; public String tag; public String name; public boolean ally,boss; public int level; }
     public static final class TextP { public float x,y; public String s; public int color; }
     public static final class Mark { public float x,y; public int color; public int kind; } // minimap
     public static final class HudData { public ArrayList<Bar> bars=new ArrayList<>(); public ArrayList<TextP> texts=new ArrayList<>(); public int[] mini; public int mw,mh; public ArrayList<Mark> marks=new ArrayList<>(); public float miniCx,miniCz; public float mScale; }
@@ -453,8 +453,8 @@ public final class Renderer implements GLSurfaceView.Renderer {
     private void buildHud(Game g,World world,float dt){
         HudData d=new HudData(); float[] s=new float[2];
         for(Game.Unit u:g.units){ if(u.dead||u.kind!=2) continue; float dx=u.x-g.active.x,dz=u.z-g.active.z; if(dx*dx+dz*dz>35*35) continue; if(u.hp>=u.maxhp&&!u.boss&&dx*dx+dz*dz>18*18) continue;
-            if(project(u.x,u.y+2.3f*(u.kind==2?u.fc().scale:1f),u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=false;b.boss=u.boss;b.level=u.level; d.bars.add(b); } }
-        for(Game.Unit u:g.units){ if(u.dead||u.kind==2||u==g.active) continue; if(u.kind==1||u.kind==3) continue; if(project(u.x,u.y+2.3f,u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=true;b.level=u.level; d.bars.add(b); } }
+            if(project(u.x,u.y+2.3f*(u.kind==2?u.fc().scale:1f),u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=false;b.boss=u.boss;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
+        for(Game.Unit u:g.units){ if(u.dead||u.kind==2||u==g.active) continue; if(u.kind==1||u.kind==3) continue; if(project(u.x,u.y+2.3f,u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=true;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
         for(Game.FText t:g.texts){ if(project(t.x,t.y,t.z,s)){ TextP p=new TextP(); p.x=s[0];p.y=s[1];p.s=t.s;p.color=t.color; d.texts.add(p); } }
         miniT-=dt; d.miniCx=g.active.x; d.miniCz=g.active.z; d.mScale=6f; d.mw=40; d.mh=40;
         if(miniT<=0||miniBuf==null){ miniT=0.6f; for(int j=0;j<40;j++)for(int i=0;i<40;i++){ float wx=g.active.x+(i-20)*6f,wz=g.active.z+(j-20)*6f; int c=world.terrainColor(wx,wz); miniBuf[j*40+i]=0xff000000|c; } miniSnapshot=miniBuf.clone(); }

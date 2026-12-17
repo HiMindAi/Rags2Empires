@@ -79,7 +79,7 @@ public final class HudView extends View {
         Game.Unit a=g.active; Renderer.HudData hd=rend.hud;
         // enemy bars / floating text
         if(hd!=null&&screen==S_NONE){
-            for(Renderer.Bar b:hd.bars){ float bw=u(b.boss?80:44); bar(c,b.x-bw/2,b.y,bw,u(b.boss?7:5),b.frac,b.ally?0x40d060:b.boss?0xd040ff:0xe03030); if(b.name!=null&&(b.boss||b.ally)) txt(c,b.name+" L"+b.level,b.x,b.y-u(3),b.boss?12:10,b.boss?0xffa0ff:0xc0ffc0,Paint.Align.CENTER,true); }
+            for(Renderer.Bar b:hd.bars){ float bw=u(b.boss?80:44); bar(c,b.x-bw/2,b.y,bw,u(b.boss?7:5),b.frac,b.ally?0x40d060:b.boss?0xd040ff:0xe03030); if(b.poise<0.999f) bar(c,b.x-bw/2,b.y+u(b.boss?8:6),bw,u(2),b.poise,0xe0c040); if(b.tag!=null) txt(c,b.tag,b.x,b.y+u(b.boss?20:17),9,0xffe0a0,Paint.Align.CENTER,true); if(b.name!=null&&(b.boss||b.ally)) txt(c,b.name+" L"+b.level,b.x,b.y-u(3),b.boss?12:10,b.boss?0xffa0ff:0xc0ffc0,Paint.Align.CENTER,true); }
             for(Renderer.TextP t:hd.texts) txt(c,t.s,t.x,t.y,15,t.color,Paint.Align.CENTER,true);
         }
         // top-left hero panel
@@ -115,12 +115,13 @@ public final class HudView extends View {
         float ar=u(46); circleBtn(c,W-u(72),H-u(72),ar,"ATK",0xb03030,0,()->g.attackHeld=true,()->g.attackHeld=false,null);
         Defs.Cls cl=Defs.CLASS[a.cls];
         skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124));
+        if(a!=null&&!g.command) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
         circleBtn(c,W-u(196),H-u(100),u(22),"♥"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); });
         if(a!=null&&a.mount>0&&!g.command) circleBtn(c,W-u(60),H-u(228),u(26),a.riding?"Dismount":a.dismountT>0?(int)Math.ceil(a.dismountT)+"s":"Ride",a.riding?0x2a6a8a:0x6a4a2a,0,null,null,()->g.toggleRide(g.active));
         if((g.gatherTarget!=null||g.gathering)&&!g.command) circleBtn(c,W-u(60),H-u(160),u(26),g.gathering?"...":g.gatherLabel(),0x7a6a2a,g.gathering?1f-g.gatherProg:0,null,null,()->g.startGather());
         World.Poi hub=g.hub(); if(hub!=null&&!g.command) circleBtn(c,W-u(210),H-u(48),u(28),"Enter",0x2a7a3a,0,null,null,()->{ hubPoi=hub; open(S_HUB); });
         // joystick
-        joyR=u(62); joyCx=u(100); joyCy=H-u(96); p.setColor(0x44ffffff); c.drawCircle(joyCx,joyCy,joyR,p); p.setColor(0x88ffffff); c.drawCircle(joyCx+(joyOn?thumbX:0),joyCy+(joyOn?thumbY:0),u(26),p);
+        joyR=u(62); joyCx=u(100); joyCy=H-u(96); p.setColor(0x44ffffff); c.drawCircle(joyCx,joyCy,joyR,p); p.setColor(0x88ffffff); c.drawCircle(joyCx+(joyOn?thumbX:0),joyCy+(joyOn?thumbY:0),u(26),p); { String sl=g.statusLine(a); if(sl.length()>0) txt(c,sl,joyCx,joyCy-joyR-u(10),11,0xffffa0,Paint.Align.CENTER,true); }
         if(g.command){ txt(c,"COMMAND VIEW — tap ground to move party, tap enemy to focus",W/2,H-u(8),11,0xffd070,Paint.Align.CENTER,true); }
     }
     void skillBtn(Canvas c,Game g,Game.Unit a,int i,float cx,float cy){
