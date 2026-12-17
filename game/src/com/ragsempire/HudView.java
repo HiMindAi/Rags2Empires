@@ -90,6 +90,7 @@ public final class HudView extends View {
         float ry=y+u(60); for(int i=0;i<g.roster.size()&&i<8;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,u(150),u(17),act?0xaa304060:0x88101018,act?0xffffd24a:0x33ffffff);
             txt(c,h.name.split(" ")[0]+" L"+h.level+(h.down?" ✝":"")+(h.team!=a.team?" ⚑":""),x+u(5),ry+u(12.5f),10,h.down?0xff6060:0xffffff); bar(c,x+u(92),ry+u(6),u(54),u(6),h.hp/h.maxhp,0x40d060);
             Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.active=h; h.hasGoal=false; } }); ry+=u(18.5f); }
+        if(screen==S_NONE&&g.delveFloor>0) txt(c,"DELVE · Floor "+g.delveFloor+"/"+Game.DELVE_FLOORS+" · "+g.delveFoes.size()+" foes left",W/2f,u(84),13,0xff80c0ff,Paint.Align.CENTER,true);
         if(screen==S_NONE&&g.arenaWave>0) txt(c,"ARENA · Round "+g.arenaWave+"/3 · "+g.arenaFoes.size()+" foes left",W/2f,u(84),13,0xffff9060,Paint.Align.CENTER,true);
         if(screen==S_NONE){ int mt=g.moralTier(); rrect(c,x,ry,u(150),u(17),0x88101018,0x44000000|Morality.COLOR[mt]); txt(c,"\u2696 "+Morality.TIER[mt]+" "+String.format("%+d",Math.round(g.align)),x+u(5),ry+u(12.5f),10,0xff000000|Morality.COLOR[mt]); reg(x,ry,u(150),u(17),()->open(S_MORAL)); }
         // top centre
@@ -370,6 +371,7 @@ public final class HudView extends View {
         if(town&&g.mountCost(g.active)>=0) items.add(new Object[]{"Stable: buy "+Game.MOUNT_NAME[g.active.mount+1]+" — "+g.mountCost(g.active)+"g",g.gold>=g.mountCost(g.active)?0xcc6a4a2a:0x88444444,(Runnable)()->{ if(!g.buyMount(g.active)) showToast("Not enough gold"); }});
         if(town) items.add(new Object[]{"Give alms — "+g.almsCost(p2)+"g"+(g.almsCd>0?" ("+(int)g.almsCd+"s)":""),g.almsCd<=0&&g.gold>=g.almsCost(p2)?0xcc3a6a7a:0x88444444,(Runnable)()->{ if(!g.giveAlms(p2)) showToast(g.almsCd>0?"The poor have been given alms recently":"Not enough gold"); else showToast("The poor bless your name"); }});
         if(p2.type==World.T_TOWN){ String ab=g.arenaBlock(p2); items.add(new Object[]{"Arena tournament — "+g.arenaCost(p2)+"g (3 rounds, wins: "+g.arenaWins+")",ab==null?0xcc7a3a3a:0x88444444,(Runnable)()->{ String why=g.arenaBlock(p2); if(why!=null) showToast(why); else if(g.startArena(p2)) open(S_NONE); }}); }
+        if(p2.type==World.T_RUIN&&own){ String db=g.delveBlock(p2); items.add(new Object[]{"Delve the depths — 5 floors (done: "+g.delves+")",db==null?0xcc3a5a7a:0x88444444,(Runnable)()->{ String why=g.delveBlock(p2); if(why!=null) showToast(why); else if(g.startDelve(p2)) open(S_NONE); }}); }
         if(town) items.add(new Object[]{"Tavern rumour — "+g.rumorCost()+"g",g.gold>=g.rumorCost()?0xcc4a3a6a:0x88444444,(Runnable)()->{ if(!g.buyRumor()) showToast(g.gold<g.rumorCost()?"Not enough gold":"Nothing new to hear"); else showToast("Rumour marked on the Atlas"); }});
         if(town) items.add(new Object[]{"Bounty Board"+(g.bounties.isEmpty()?"":" ("+g.bounties.size()+" active)"),0xcc7a4a2a,(Runnable)()->open(S_BNT)});
         items.add(new Object[]{"Strategic Map (Atlas)",0xcc6a4a1a,(Runnable)()->{ open(S_ATLAS); selPoi=p2.id; atlasCx=p2.x; atlasCz=p2.z; }});
