@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -55,7 +55,7 @@ public final class HudView extends View {
         Game g=game;
         if(screen==S_TITLE||g==null){ drawTitle(c); }
         else synchronized(g){
-            if(g.dilemma>=0&&screen==S_NONE&&!g.command) open(S_DILEMMA); else if(screen==S_DILEMMA&&g.dilemma<0) open(S_NONE);
+            if(g.dilemma>=0&&screen==S_NONE&&!g.command) open(S_DILEMMA); else if(screen==S_DILEMMA&&g.dilemma<0) open(S_NONE); else if(g.merchant!=null&&screen==S_NONE&&!g.command) open(S_MERCHANT); else if(screen==S_MERCHANT&&g.merchant==null) open(S_NONE);
             if(screen!=S_ATLAS&&(screen==S_NONE||screen>=S_PAUSE)) drawHud(c,g);
             if(screen!=S_NONE) drawMenu(c,g);
         }
@@ -170,6 +170,7 @@ public final class HudView extends View {
         case S_BNT: drawBnt(c,g); break;
         case S_MORAL: drawMoral(c,g); break;
         case S_DILEMMA: drawDilemma(c,g); break;
+        case S_MERCHANT: drawMerchant(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -414,6 +415,17 @@ public final class HudView extends View {
         if(g.deeds.isEmpty()){ txt(c,"None yet. A boy with nothing has no deeds to his name.",x+u(6),ly,10,0xff888888); ly+=u(14); }
         for(String d:g.deeds){ txt(c,d,x+u(6),ly,10,d.startsWith("+")?0xff90d8ff:0xffff8870); ly+=u(14); }
         ly+=u(8); c.restore(); listEnd(ly-y0);
+    }
+    void drawMerchant(Canvas c,Game g){
+        final Game.Ev e=g.merchant; if(e==null||e.wares==null){ open(S_NONE); return; }
+        panel(c,"Travelling Merchant — Gold "+g.gold,false); button(c,W-u(104),u(18),u(80),u(34),"Leave",0xcc7a3a3a,()->{ g.merchant=null; open(S_NONE); });
+        listBegin(u(58)); float ly=listRect.top-scroll,rowH=u(46); c.save(); c.clipRect(listRect);
+        for(int i=0;i<e.wares.size();i++){ final int ii=i; final Game.Ware w=e.wares.get(i); if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),u(42),0x88202a3a,0x55000000|(w.item!=null?w.item.color():0xffd040));
+                txt(c,w.name,u(34),ly+u(16),12,w.item!=null?w.item.color():0xffffff); txt(c,w.desc,u(34),ly+u(32),10,0xaaaaaa);
+                boolean can=!w.sold&&g.gold>=w.price; button(c,W-u(30)-u(110),ly+u(5),u(106),u(32),w.sold?"Sold":w.price+"g",can?0xcc2a6a4a:0x88444444,()->{ String why=g.buyWare(e,ii); if(why!=null) showToast(why); }); } ly+=rowH; }
+        boolean any=false; for(Game.Ware w:e.wares) if(!w.sold) any=true;
+        if(any){ button(c,u(24),ly+u(4),W-u(48),u(34),"Rob the merchant (-4 honour, his guards will fight)",0xcc7a2a2a,()->{ g.robMerchant(e); open(S_NONE); }); ly+=u(44); }
+        c.restore(); listEnd(ly-(listRect.top-scroll));
     }
     void drawDilemma(Canvas c,Game g){
         int id=g.dilemma; if(id<0||id>=Morality.D_COUNT){ open(S_NONE); return; }

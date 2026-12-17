@@ -11,6 +11,7 @@ public class GlFuzz { static int fishDraws;
     for(int round=0;round<4;round++){
       Game g=UiFuzz.richGame(40+round); r.game=g; r.titleMode=false; g.time=round*120f;
       for(int f=0;f<2500;f++){
+        if(f%400==0) g.spawnMerchant();
         if(f%50==0){ World.Feature fb=new World.Feature(); fb.kind=Game.FISH; fb.x=g.active.x+3; fb.z=g.active.z; fb.y=0; g.gatherTarget=fb; g.gathering=(f/50)%2==0; g.gatherProg=(f%100)/100f; fishDraws++; }
         try{
           r.commandView=g.command=(f/400)%3==1; r.atlasOpen=(f/400)%3==2; if(r.atlasOpen) g.command=true;

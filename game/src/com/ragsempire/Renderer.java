@@ -333,7 +333,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             bind(cube);
             for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age; drawUnit(cp.u,g); deadAge=-1f; }
             // beacons & banners
-            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawLoot(g); drawBobber(g);
+            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawMerchants(g); drawLoot(g); drawBobber(g);
             // projectiles
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
@@ -412,6 +412,10 @@ public final class Renderer implements GLSurfaceView.Renderer {
     private void drawBobber(Game g){ World.Feature f=g.gatherTarget; if(f==null||f.kind!=Game.FISH||g.active==null||g.command) return; float t=(float)(System.nanoTime()/1e9%1000.0); float bob=(float)Math.sin(t*(g.gathering?7f:2.5f))*(g.gathering?0.07f:0.03f); float dip=g.gathering&&g.gatherProg>0.8f?-0.12f:0f; bind(cube);
         Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f.x,f.y+0.12f+bob+dip,f.z); Matrix.scaleM(model,0,0.16f,0.16f,0.16f); drawTint(cube,model,0xe03020,1f,1f);
         Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f.x,f.y+0.30f+bob+dip,f.z); Matrix.scaleM(model,0,0.10f,0.10f,0.10f); drawTint(cube,model,0xf4f4f0,1f,1f); }
+    private void drawMerchants(Game g){ for(Game.Ev e:g.events){ if(e.type!=Game.EV_MERCHANT) continue; float dx=e.x-camX,dz=e.z-camZ; if(dx*dx+dz*dz>170f*170f) continue;
+            String[] ks={"qv_stand1","qv_cart","qv_barrel","qv_crate","qv_barrel","qv_bags","p_fire","rq_potion1_filled","rq_book1_closed","rq_gold_ingots"}; float[] ox={0f,5.2f,-3f,-2.2f,2.6f,3.4f,-1f,0.8f,-0.6f,0.2f},oz={0f,1.5f,2.4f,-2.4f,-2.8f,3.2f,4.8f,-1.0f,-1.2f,-1.9f},sc={3.4f,3.2f,1.3f,1.4f,1.3f,1.5f,1.5f,0.7f,0.7f,0.7f},yo={0f,0f,0f,0f,0f,0f,0f,1.2f,1.2f,1.2f};
+            for(int i=0;i<ks.length;i++){ Chunk tc=staticModel(ks[i]); if(tc==null) continue; float px=e.x+ox[i],pz=e.z+oz[i]; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px,g.world.height(px,pz)+yo[i],pz); Matrix.rotateM(model,0,i==1?-30f:i*47f,0,1,0); Matrix.scaleM(model,0,sc[i],sc[i],sc[i]); bind(tc); drawTint(tc,model,0xffffff,i==6?1.2f+0.15f*(float)Math.sin(clock*9):1f,1f); } }
+        bind(cube); }
     private void drawCamps(Game g){ boolean any=false; for(Game.Team t:g.teams) if(t.order==Game.O_CAMP){ any=true; break; } if(!any) return;
         for(Game.Team t:g.teams){ if(t.order!=Game.O_CAMP) continue; float dx=t.x-camX,dz=t.z-camZ; if(dx*dx+dz*dz>160f*160f) continue;
             for(int i=0;i<4;i++){ float a=i*1.57f+0.5f; float px=t.x+(float)Math.cos(a)*7f,pz=t.z+(float)Math.sin(a)*7f; Chunk tc=staticModel(i%2==0?"tent0":"tent1"); if(tc==null) continue; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px,g.world.height(px,pz),pz); Matrix.rotateM(model,0,(float)(-Math.toDegrees(a))-90f,0,1,0); Matrix.scaleM(model,0,3.6f,3.6f,3.6f); bind(tc); drawTint(tc,model,0xffffff,1f,1f); }
