@@ -116,6 +116,7 @@ public final class HudView extends View {
         Defs.Cls cl=Defs.CLASS[a.cls];
         skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124));
         if(a!=null&&!g.command) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
+        if(a!=null&&a.sneak&&!g.command) circleBtn(c,W-u(262),H-u(228),u(22),"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
         if(a!=null&&!g.command) circleBtn(c,W-u(262),H-u(172),u(24),"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak());
         if(a!=null&&!g.command) circleBtn(c,W-u(262),H-u(112),u(26),"Block",a.blockHeld?0x4a7ab0:0x2a4a6a,0,()->g.blockHeldIn=true,()->g.blockHeldIn=false,null);
         circleBtn(c,W-u(196),H-u(100),u(22),"♥"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); });

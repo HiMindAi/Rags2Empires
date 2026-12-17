@@ -1,7 +1,7 @@
 package com.ragsempire;
 /** Augments: unique, permanent runes. One of each exists in the world; each character may bear two. */
 public final class Aug {
-    public static final int N=400, LEGACY=32;
+    public static final int GEN_N=400, N=408, LEGACY=32;
     public static final int EMBER=0,FROST=1,GALE=2,TITAN=3,VAMP=4,STONE=5,WRAITH=6,STORM=7,SOUL=8,BANNER=9,MIDAS=10,PHOENIX=11,BERSERK=12,SAGE=13,VENOM=14,ECHO=15,THORN=16,EXEC=17,GIANT=18,REGROW=19,BULWARK=20,GLASS=21,TREASURE=22,QUICK=23,AMBUSH=24,VERDANT=25,CONDUIT=26,THUNDER=27,HEX=28,LASTSTAND=29,FURY=30,BLAST=31;
     static final String[] LNAME={"Ember Heart","Frostbound","Gale Step","Titan's Sinew","Vampiric Thorn","Stoneskin","Wraith Veil","Stormcaller","Soul Harvest","Warlord's Banner","Midas Touch","Phoenix Ash","Berserker Blood","Sage's Eye","Venomfang","Echo Strike","Thornmail","Executioner","Giantslayer","Regrowth","Bulwark","Glass Cannon","Treasure Sense","Quickhand","Ambusher","Verdant Aura","Arcane Conduit","Thunderfist","Hex Brand","Last Stand","Battle Fury","Death Blast"};
     static final String[] LDESC={
@@ -42,7 +42,7 @@ public final class Aug {
     public static boolean any(Game.Unit u){ return u!=null&&(u.aug[0]>=0||u.aug[1]>=0||u.am!=ZERO); }
     public static int count(Game.Unit u){ return (u.aug[0]>=0?1:0)+(u.aug[1]>=0?1:0); }
     // ---------- generated augments (ids 32..N-1): recipes of stat "atoms" ----------
-    public static final int A_DMG=0,A_BOSS=1,A_LOW=2,A_FULL=3,A_BERSERK=4,A_AURADMG=5,A_TAKEN=6,A_LAST=7,A_DODGE=8,A_BLOCK=9,A_THORNS=10,A_ARMOR=11,A_HP=12,A_SPEED=13,A_ATKSPD=14,A_CDR=15,A_LIFESTEAL=16,A_REGEN=17,A_AURAREGEN=18,A_KILLHEAL=19,A_XP=20,A_GOLD=21,A_LOOT=22,A_MATS=23,A_BURN=24,A_SLOW=25,A_POISON=26,A_STUN=27,A_CHAIN=28,A_BLAST=29,A_STEALTH=30,A_RESF=31,A_RESC=32,A_RESV=33,A_DOUBLE=34,NA=35;
+    public static final int A_DMG=0,A_BOSS=1,A_LOW=2,A_FULL=3,A_BERSERK=4,A_AURADMG=5,A_TAKEN=6,A_LAST=7,A_DODGE=8,A_BLOCK=9,A_THORNS=10,A_ARMOR=11,A_HP=12,A_SPEED=13,A_ATKSPD=14,A_CDR=15,A_LIFESTEAL=16,A_REGEN=17,A_AURAREGEN=18,A_KILLHEAL=19,A_XP=20,A_GOLD=21,A_LOOT=22,A_MATS=23,A_BURN=24,A_SLOW=25,A_POISON=26,A_STUN=27,A_CHAIN=28,A_BLAST=29,A_STEALTH=30,A_RESF=31,A_RESC=32,A_RESV=33,A_DOUBLE=34,A_SNEAKSPD=35,A_SILENT=36,A_AMBUSH=37,A_SUSP=38,A_QUIETKILL=39,A_FILCH=40,GEN_NA=35,NA=41;
     public static final float[] ZERO=new float[NA];
     static final float[] BASE={0.12f,0.25f,0.30f,0.45f,0.35f,0.10f,0.10f,0.20f,0.07f,0.06f,0.12f,0.20f,0.18f,0.12f,0.12f,0.15f,0.06f,0.012f,0.006f,0.06f,0.20f,0.25f,0.20f,0.25f,0.15f,0.20f,0.20f,0.06f,0.10f,0.25f,0.20f,0.20f,0.20f,0.20f,0.08f};
     static final String[] TXT={"+%d%% damage","+%d%% damage to bosses and champions","+%d%% damage to foes below 35%% health","+%d%% damage to foes at full health","up to +%d%% damage as health falls","allies within 20 m deal +%d%% damage","%d%% less damage taken","%d%% less damage taken below 30%% health","%d%% chance to dodge","%d%% chance to block a hit","reflect %d%% of damage taken","+%d%% armor","+%d%% max health","+%d%% movement speed","+%d%% attack speed","skills recharge %d%% faster","heal %d%% of damage dealt","regenerate %.1f%% health/s when unhurt","allies within 20 m regenerate %.1f%% health/s","kills heal %d%% health","+%d%% experience","+%d%% gold from kills","+%d%% loot chance","+%d%% material drops","%d%% chance to ignite on hit","%d%% chance to chill on hit","%d%% chance to poison on hit","%d%% chance to stun on hit","%d%% chance for lightning to arc","kills explode for %d%% of the foe's health","foes notice you from %d%% less far","+%d%% fire resistance","+%d%% cold resistance","+%d%% venom resistance","%d%% chance to strike twice"};
@@ -62,10 +62,10 @@ public final class Aug {
     static {
         for(int k=0;k<LEGACY;k++){ NAME[k]=LNAME[k]; DESC[k]=LDESC[k]; COLOR[k]=LCOLOR[k]; TIER[k]=3; }
         java.util.HashSet<String> used=new java.util.HashSet<>(); for(int k=0;k<LEGACY;k++) used.add(LNAME[k]);
-        for(int k=LEGACY;k<N;k++){
-            java.util.Random r=new java.util.Random(9001L*k+17L); int a=r.nextInt(NA),b=r.nextInt(NA-1); if(b>=a) b++;
+        for(int k=LEGACY;k<GEN_N;k++){
+            java.util.Random r=new java.util.Random(9001L*k+17L); int a=r.nextInt(GEN_NA),b=r.nextInt(GEN_NA-1); if(b>=a) b++;
             float x=r.nextFloat(); int tier=x<0.55f?0:x<0.87f?1:2; float mult=tier==0?1f:tier==1?1.4f:1.9f; TIER[k]=tier;
-            boolean third=tier==2||r.nextFloat()<0.25f; boolean drawback=!third&&r.nextFloat()<0.30f; int c=-1; if(third||drawback){ c=r.nextInt(NA-2); while(c==a||c==b) c=(c+1)%NA; }
+            boolean third=tier==2||r.nextFloat()<0.25f; boolean drawback=!third&&r.nextFloat()<0.30f; int c=-1; if(third||drawback){ c=r.nextInt(GEN_NA-2); while(c==a||c==b) c=(c+1)%NA; }
             int n=2+(c>=0?1:0); ATOMS[k]=new int[n]; VALS[k]=new float[n];
             ATOMS[k][0]=a; VALS[k][0]=BASE[a]*mult*(0.85f+0.3f*r.nextFloat()); ATOMS[k][1]=b; VALS[k][1]=BASE[b]*mult*(0.85f+0.3f*r.nextFloat());
             if(drawback){ int[] dbs={A_TAKEN,A_HP,A_SPEED}; int d=-1; int st=r.nextInt(3); for(int z=0;z<3;z++){ int cand=dbs[(st+z)%3]; if(cand!=a&&cand!=b){ d=cand; break; } } if(d>=0){ ATOMS[k][2]=d; VALS[k][2]=-BASE[d]*0.9f*mult; } else { n=2; ATOMS[k]=java.util.Arrays.copyOf(ATOMS[k],2); VALS[k]=java.util.Arrays.copyOf(VALS[k],2); } }
@@ -73,6 +73,13 @@ public final class Aug {
             String nm=ADJ[b][r.nextInt(3)]+" "+NOUN[a][r.nextInt(3)]; String base=nm; int q=1; while(!used.add(nm)){ q++; nm=base+" "+roman(q); }
             NAME[k]=(tier==2?"Mythic ":"")+nm; StringBuilder d=new StringBuilder(); for(int i=0;i<n;i++){ if(i>0) d.append(" · "); String t=fmtAtom(ATOMS[k][i],VALS[k][i]); d.append(i==0?Character.toUpperCase(t.charAt(0))+t.substring(1):t); } DESC[k]=d.toString(); COLOR[k]=ACOL[a];
         }
+        // ---- stealth family (ids GEN_N..N-1): hand-built recipes ----
+        String[] sn={"Cloak of Hush","Assassin's Mark","Cutpurse's Kiss","Nightshade Veil","Viper's Patience","Smoke Vestige","Ghost Walk","Hollow Fang"};
+        int[] stier={1,2,1,2,1,1,2,1}; int[] scol={0x706090,0xb03050,0xe0c040,0x604080,0x60c060,0xa0a0b0,0xc0c0ff,0xd0d0d0};
+        int[][] sat={{A_SILENT,A_SNEAKSPD},{A_AMBUSH,A_QUIETKILL},{A_FILCH,A_SUSP},{A_SILENT,A_SUSP,A_DODGE},{A_AMBUSH,A_POISON},{A_DODGE,A_SNEAKSPD},{A_SILENT,A_SNEAKSPD,A_QUIETKILL},{A_AMBUSH,A_LOW}};
+        float[][] sv={{0.30f,0.25f},{1.5f,0.5f},{1.0f,0.20f},{0.40f,0.35f,0.10f},{0.8f,0.30f},{0.12f,0.40f},{0.50f,0.50f,0.30f},{1.0f,0.25f}};
+        String[] sd={"While sneaking, foes notice you from 30% less far and you move 25% faster.","Ambush strikes deal +150% damage, and half of all stealth strikes are silent.","Ambushes also pick the foe's pockets (gold). Foes grow suspicious 20% slower.","While sneaking, 40% harder to spot; suspicion builds 35% slower; 10% chance to dodge.","Ambush strikes deal +80% damage. Strikes poison foes (30% chance).","12% chance to dodge. Sneak at nearly full walking speed (+40%).","50% harder to spot while sneaking, +50% sneak speed, 30% of strikes are silent.","Ambush strikes deal +100% damage. +25% damage to foes below 35% health."};
+        for(int i=0;i<8;i++){ int k=GEN_N+i; NAME[k]=sn[i]; DESC[k]=sd[i]; COLOR[k]=scol[i]; TIER[k]=stier[i]; ATOMS[k]=sat[i]; VALS[k]=sv[i]; }
     }
     public static String tierName(int k){ return k<LEGACY?"Legendary":TIER[k]==0?"Rare":TIER[k]==1?"Epic":"Mythic"; }
     public static void apply(Game.Unit u){ float[] am=null; for(int s=0;s<2;s++){ int k=u.aug[s]; if(k>=LEGACY&&k<N){ if(am==null) am=new float[NA]; for(int i=0;i<ATOMS[k].length;i++) am[ATOMS[k][i]]+=VALS[k][i]; } } if(u.kind==0) for(int g=0;g<5;g++){ Item it=u.gear[g]; if(it==null||it.legend<=0) continue; if(am==null) am=new float[NA];

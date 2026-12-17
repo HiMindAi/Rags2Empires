@@ -12,7 +12,7 @@ public final class Game {
         public float x,y,z,face,hp,maxhp,speed=5f; public int terr; public float terrT,vx,vz,envAcc,terrFx; public int qStage,qType,qNeed,qProg,qMask; public String qTarget="";
         public final Item[] gear=new Item[5]; public final int[] aug={-1,-1}; public final int[] tal=new int[8]; public int mount; public boolean riding; public float dismountT; public float[] am=Aug.ZERO; public float burnT,burnDps,burnAcc,slowT,phoenixCd,augFxT,bulwarkCd,markT,auraT;
         public float mv,atkCd,sk1,sk2,stun,guard,warcry,poison,poisonDps,life,flash,anim,attackAnim,regenDelay,lastDmgT;
-        public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert;
+        public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT;
         public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home;
         public int squad; public float reviveT; public boolean down; public int soldierStyle;
         public boolean ally(){ return kind!=2; }
@@ -50,7 +50,7 @@ public final class Game {
     public float inX,inZ; public boolean command; public float camYaw=0.6f;
     public String uncivId="",uncivCities=""; public int uncivGold,uncivTechs,uncivTurns; public boolean crowned,empire; public String kingdom=""; public String playerName="Ragged Orphan";
     public String lastRest="Mudgate"; public float restX=26,restZ=26;
-    public boolean paused; public boolean attackHeld,blockHeldIn,sneakIn; public int ambushes; private float wildlifeT,campRegenT,wildT,incomeT,raidT=140,saveT; public float incomePerMin;
+    public boolean paused; public boolean attackHeld,blockHeldIn,sneakIn; public int ambushes; public float tossCd; private float wildlifeT,campRegenT,wildT,incomeT,raidT=140,saveT; public float incomePerMin;
     public int recruitSeed=1;
     public boolean gameOver;
 
@@ -284,11 +284,18 @@ public final class Game {
         for(int i=delveFoes.size()-1;i>=0;i--) if(delveFoes.get(i).dead) delveFoes.remove(i);
         if(delveFoes.isEmpty()){ delveReward(); if(delveFloor>0){ delveFloor++; delveGap=3f; } } }
     // ---------- stealth ----------
-    float sneakMul(Unit foe,Unit o){ if(!o.sneak) return 1f; float m=o.mv>0f?0.5f:0.3f; float ang=Math.abs(angDiff((float)Math.atan2(o.x-foe.x,o.z-foe.z),foe.face)); if(ang>1.6f) m*=0.4f; return m; }
+    float sneakMul(Unit foe,Unit o){ if(!o.sneak) return 1f; float m=(o.mv>0f?0.5f:0.3f)*(1f-Math.min(0.8f,o.am[Aug.A_SILENT])); float ang=Math.abs(angDiff((float)Math.atan2(o.x-foe.x,o.z-foe.z),foe.face)); if(ang>1.6f) m*=0.4f; return m; }
     /** Returns true when the foe has fully noticed a sneaking hero; otherwise builds suspicion. */
     boolean noticeTick(Unit u,Unit c,float aggro,float dt){ float lim=aggro*Terrain.STEALTH[c.terr]*sneakMul(u,c); float d=(float)Math.sqrt(dist2xz(u.x,u.z,c.x,c.z)); float near=Math.max(0f,1f-d/Math.max(1f,lim));
-        float before=u.alert; u.alert+=dt*(1.0f+2.5f*near); if(u.alert>=1f){ u.alert=1f; floatText(u.x,u.y+3.2f,u.z,"!",0xff4030); for(Unit o:units){ if(o==u||o.dead||o.kind!=2||o.prey()||o.target!=null) continue; if(dist2xz(o.x,o.z,u.x,u.z)<100f) o.alert=Math.min(0.95f,o.alert+0.5f); } return true; }
+        float before=u.alert; u.alert+=dt*(1.0f+2.5f*near)*Math.max(0.2f,1f-c.am[Aug.A_SUSP]); if(u.alert>=1f){ u.alert=1f; floatText(u.x,u.y+3.2f,u.z,"!",0xff4030); for(Unit o:units){ if(o==u||o.dead||o.kind!=2||o.prey()||o.target!=null) continue; if(dist2xz(o.x,o.z,u.x,u.z)<100f) o.alert=Math.min(0.95f,o.alert+0.5f); } return true; }
         if(before<0.35f&&u.alert>=0.35f) floatText(u.x,u.y+3.2f,u.z,"?",0xffe060); return false; }
+    void stealthNoise(Unit src,Unit t,boolean unaware0){ if(src==null||src==t||t.kind!=2||src.kind==2||t.prey()) return;
+        boolean silent=unaware0&&src.sneak&&!t.boss&&t.hp<=0; if(!silent&&unaware0&&src.sneak&&src.am[Aug.A_QUIETKILL]>0&&rng.nextFloat()<src.am[Aug.A_QUIETKILL]) silent=true;
+        if(silent){ if(t.hp<=0) floatText(t.x,t.y+2.8f,t.z,"silent",0xb0a0d0); return; }
+        float r2=src.sneak?100f:225f; for(Unit o:units){ if(o==t||o.dead||o.kind!=2||o.prey()||o.target!=null) continue; if(dist2xz(o.x,o.z,t.x,t.z)<r2){ o.alert=Math.min(0.9f,o.alert+0.3f); o.invX=src.x; o.invZ=src.z; o.invT=5f; } } }
+    public boolean tossStone(){ Unit a=active; if(a==null||!a.sneak||tossCd>0) return false; tossCd=3f; float d=9f,lx=a.x,lz=a.z; for(;d>=1f;d-=2f){ lx=a.x+(float)Math.sin(a.face)*d; lz=a.z+(float)Math.cos(a.face)*d; if(world.walkable(lx,lz)) break; }
+        fx(1,lx,world.height(lx,lz),lz,0,0,1.2f,0.4f,0xd0d0d0); floatText(lx,world.height(lx,lz)+0.8f,lz,"clink",0xd0d0d0); snd(Sfx.COIN,lx,lz);
+        for(Unit o:units){ if(o.kind!=2||o.dead||o.prey()||o.target!=null) continue; if(dist2xz(o.x,o.z,lx,lz)<196f){ o.invX=lx; o.invZ=lz; o.invT=7f; o.alert=Math.min(0.5f,o.alert+0.2f); } } return true; }
     public void toggleSneak(){ if(active==null) return; if(!sneakIn&&(active.riding||active.down)) return; sneakIn=!sneakIn; say(sneakIn?"You creep forward. Ambush foes who haven't noticed you; strike from behind for a kill.":"You stop sneaking."); }
     // ---------- combat 2.0: statuses, poise, combos, rolls, telegraphed heavies ----------
     public static final int ST_BURN=0,ST_CHILL=1,ST_BLEED=2,ST_SHOCK=3,ST_SUNDER=4,ST_POISON=5;
@@ -336,7 +343,7 @@ public final class Game {
         else if(c==Defs.BANDIT||c==Defs.WOLF||c==Defs.BEAR||c==Defs.GOBLIN||c==Defs.FOX||c==Defs.SKELETON||c==Defs.BARCHER) st=ST_BLEED; else if(c==Defs.ORC||c==Defs.TROLL||c==Defs.GOLEM||c==Defs.WARLORD) st=ST_SUNDER;
         if(st>=0) applyStatus(src,t,st,dmg*1.5f); }
     float comboAttack(Unit u,Unit t,float D){ lastFin=false; comboHeavy=1f; if(u.kind!=0) return D;
-        if(u.sneak&&t.kind==2&&t.target==null&&!t.prey()){ boolean rear=!frontal(t,u); float m=t.boss?1.5f:rear?3.5f:2f; D*=m; ambushes++; floatText(t.x,t.y+3.2f,t.z,rear&&!t.boss?"ASSASSINATE":"AMBUSH",0xc0a0ff); fx(1,t.x,t.y+1f,t.z,0,0,1.6f,0.3f,0x9060d0); for(Unit o:units){ if(o==t||o.dead||o.kind!=2||o.prey()||o.target!=null) continue; if(dist2xz(o.x,o.z,t.x,t.z)<144f) o.alert=Math.min(0.9f,o.alert+0.7f); } }
+        if(u.sneak&&t.kind==2&&t.target==null&&!t.prey()){ boolean rear=!frontal(t,u); float m=(t.boss?1.5f:rear?3.5f:2f)+u.am[Aug.A_AMBUSH]; D*=m; ambushes++; floatText(t.x,t.y+3.2f,t.z,rear&&!t.boss?"ASSASSINATE":"AMBUSH",0xc0a0ff); fx(1,t.x,t.y+1f,t.z,0,0,1.6f,0.3f,0x9060d0); int fg=(int)(u.am[Aug.A_FILCH]*(3+t.level*1.5f)); if(fg>0){ gold+=fg; floatText(t.x,t.y+2.6f,t.z,"+"+fg+"g",0xffd040); } }
         if(u.counterT>0){ u.counterT=0; D*=1.5f; comboHeavy=1.6f; floatText(u.x,u.y+3f,u.z,"COUNTER!",0xffe080); }
         u.combo=u.comboT>0?u.combo+1:1; u.comboT=1.9f;
         if(u.combo>=3){ u.combo=0; u.comboT=0; lastFin=true; boolean melee=u.style()==0; D*=melee?1.6f:1.3f; comboHeavy=Math.max(comboHeavy,2f); floatText(t.x,t.y+3f,t.z,"FINISHER",0xffa040); if(melee&&!t.boss&&!bigFoe0(t)){ float dx=t.x-u.x,dz=t.z-u.z,L=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; float nx=t.x+dx/L*2.2f,nz=t.z+dz/L*2.2f; if(world.walkable(nx,nz)){ t.x=nx; t.z=nz; } } }
@@ -345,6 +352,7 @@ public final class Game {
         switch(w.wtype){ case 0: case 3: applyStatus(u,t,ST_BLEED,D); break; case 1: applyStatus(u,t,ST_SUNDER,D); break; case 2: if(fin) applyStatus(u,t,ST_SUNDER,D); break; case 4: applyStatus(u,t,ST_BLEED,D); if(fin) applyStatus(u,t,ST_BLEED,D); break; case 6: { int r=rng.nextInt(3); applyStatus(u,t,r==0?ST_BURN:r==1?ST_CHILL:ST_SHOCK,D); break; } default: break; } }
     void combatTick(Unit u,float dt){
         if(u==active){ boolean want=blockHeldIn&&!command&&u.stun<=0&&!u.down&&!u.riding&&u.windT<=0; if(want&&!u.blockHeld) u.blockT=0f; u.blockHeld=want; } else if(u.kind==0&&u.blockHeld) u.blockHeld=false; if(u.blockHeld) u.blockT+=dt; else u.blockT=0f;
+        if(u==active&&tossCd>0) tossCd-=dt;
         if(u==active){ boolean sn=sneakIn&&!command&&!u.riding&&!u.down&&u.stun<=0; if(!sn&&sneakIn&&(u.riding||u.down)) sneakIn=false; u.sneak=sn; } else if(u.kind!=2&&active!=null&&u.team==active.team) u.sneak=active.sneak;
         if(u.comboT>0){ u.comboT-=dt; if(u.comboT<=0) u.combo=0; }
         if(u.rollCd>0) u.rollCd-=dt; if(u.iframe>0) u.iframe-=dt; if(u.counterT>0) u.counterT-=dt; if(u.staggerImm>0) u.staggerImm-=dt; if(u.brokenT>0) u.brokenT-=dt; if(u.stMsgT>0) u.stMsgT-=dt; if(u.heavyCd>0) u.heavyCd-=dt;
@@ -529,7 +537,7 @@ public final class Game {
         if(u.burnT>0){ u.burnT-=dt; u.burnAcc+=u.burnDps*dt; if(u.burnAcc>=1f){ float d=u.burnAcc; u.burnAcc=0; hurt(null,u,d,0xff6a20,false); } }
         if((u.aug[0]>=0||u.aug[1]>=0)&&(u.kind==0||u.aug[0]>=0)){ u.augFxT-=dt; if(u.augFxT<=0){ u.augFxT=0.8f+rng.nextFloat()*0.5f; int k=u.aug[0]>=0?u.aug[0]:u.aug[1]; fx(1,u.x+rng.nextFloat()*1.4f-0.7f,u.y+0.4f+rng.nextFloat()*1.5f,u.z+rng.nextFloat()*1.4f-0.7f,0,0,0.8f,0.8f,Aug.COLOR[k]); } } }
     float[][] augPosC=new float[Aug.N][];
-    public float[] augPos(int k){ if(augPosC[k]!=null) return augPosC[k]; Random q=new Random(world.seed*7919L+k*104729L); double ang=q.nextDouble()*6.2832; double d=k<Aug.LEGACY?450+k*230+q.nextDouble()*200:450+k*70+q.nextDouble()*150; return augPosC[k]=new float[]{(float)(Math.cos(ang)*d),(float)(Math.sin(ang)*d)}; }
+    public float[] augPos(int k){ if(augPosC[k]!=null) return augPosC[k]; Random q=new Random(world.seed*7919L+k*104729L); double ang=q.nextDouble()*6.2832; double d=k>=Aug.GEN_N?650+(k-Aug.GEN_N)*140+q.nextDouble()*150:k<Aug.LEGACY?450+k*230+q.nextDouble()*200:450+k*70+q.nextDouble()*150; return augPosC[k]=new float[]{(float)(Math.cos(ang)*d),(float)(Math.sin(ang)*d)}; }
     public int augLevel(int k){ float[] p=augPos(k); return Math.max(6,(int)(Math.sqrt(p[0]*p[0]+p[1]*p[1])/130f)+6); }
     boolean carrierAlive(int k){ Unit c=augCarrier[k]; return c!=null&&!c.dead; }
     void augmentsTick(float dt){
@@ -1087,15 +1095,15 @@ public final class Game {
     static final String[] QT={"Old Debts","A Test of Steel","The Legend's Road"};
     static final int[][] QFOES={{Defs.WOLF,Defs.BANDIT,Defs.GOBLIN},{Defs.ORC,Defs.BEAR,Defs.BARCHER,Defs.SKELETON},{Defs.TROLL,Defs.WRAITH,Defs.DMAGE,Defs.WYVERN}};
     public void newQuest(Unit h){ if(h==null||h.kind!=0||h.qStage>=3) return; Random r=new Random(h.name.hashCode()*31L+h.qStage*7919L+13);
-        int[] pool=h.qStage==0?new int[]{0,1,2,5,7}:new int[]{0,1,2,3,4,5,6,7,8,9}; int pi=r.nextInt(pool.length); if(h.qStage>0&&pool[pi]==h.qType) pi=(pi+1)%pool.length; int t=pool[pi];
+        int[] pool=h.qStage==0?new int[]{0,1,2,5,7,10}:new int[]{0,1,2,3,4,5,6,7,8,9,10}; int pi=r.nextInt(pool.length); if(h.qStage>0&&pool[pi]==h.qType) pi=(pi+1)%pool.length; int t=pool[pi];
         h.qType=t; h.qProg=0; h.qMask=questStat(t); h.qTarget="";
         switch(t){ case 0: { int[] fl=QFOES[h.qStage]; h.qTarget=""+fl[r.nextInt(fl.length)]; h.qNeed=10+6*h.qStage+r.nextInt(5); break; }
-            case 1: h.qNeed=1+h.qStage; break; case 2: h.qNeed=3+2*h.qStage; break; case 3: h.qNeed=1; break; case 4: h.qNeed=1+h.qStage; break; case 5: h.qNeed=6+4*h.qStage+r.nextInt(3); break; case 6: h.qNeed=2+2*h.qStage; break; case 7: h.qNeed=5+5*h.qStage; break; case 8: h.qNeed=2+h.qStage; break; default: h.qNeed=2+h.qStage; } }
-    int questStat(int t){ switch(t){ case 5: return hunted; case 7: return fished; case 8: return boughtFromMerchants; case 9: return arenaWins; default: return 0; } }
+            case 1: h.qNeed=1+h.qStage; break; case 2: h.qNeed=3+2*h.qStage; break; case 3: h.qNeed=1; break; case 4: h.qNeed=1+h.qStage; break; case 5: h.qNeed=6+4*h.qStage+r.nextInt(3); break; case 6: h.qNeed=2+2*h.qStage; break; case 7: h.qNeed=5+5*h.qStage; break; case 8: h.qNeed=2+h.qStage; break; case 10: h.qNeed=3+2*h.qStage; break; default: h.qNeed=2+h.qStage; } }
+    int questStat(int t){ switch(t){ case 5: return hunted; case 7: return fished; case 8: return boughtFromMerchants; case 9: return arenaWins; case 10: return ambushes; default: return 0; } }
     void questPoll(){ for(Unit h:roster){ if(!questActive(h)||h.qType<5) continue; if(h.qType==6){ int n=Math.min(h.qNeed,owned.size()); if(n>h.qProg){ h.qProg=n; if(n>=h.qNeed) questComplete(h); } continue; } int p=questStat(h.qType)-h.qMask; if(p>h.qProg) questAdvance(h,p-h.qProg); } }
     public String questLine(Unit h){ if(h==null||h.kind!=0||(!roster.isEmpty()&&h==roster.get(0))) return "";
         if(h.qStage>=3) return "LEGEND - oath fulfilled (+30% HP, +21% damage)";
-        String d; switch(h.qType){ case 0: d="Slay "+h.qNeed+" "+Defs.FOE[Integer.parseInt(h.qTarget)].name+"s"; break; case 1: d="Conquer "+h.qNeed+" settlement"+(h.qNeed>1?"s":"")+" by force"; break; case 2: d="Walk through "+h.qNeed+" different terrains"; break; case 3: d="Clear a monster lair"; break; case 5: d="Hunt "+h.qNeed+" wild beasts"; break; case 6: d="Hold "+h.qNeed+" settlements at once"; break; case 7: d="Fish "+h.qNeed+" catches"; break; case 8: d="Trade with "+h.qNeed+" travelling merchants"; break; case 9: d="Win "+h.qNeed+" arena tournaments"; break; default: d="Slay "+h.qNeed+" boss"+(h.qNeed>1?"es":""); }
+        String d; switch(h.qType){ case 0: d="Slay "+h.qNeed+" "+Defs.FOE[Integer.parseInt(h.qTarget)].name+"s"; break; case 1: d="Conquer "+h.qNeed+" settlement"+(h.qNeed>1?"s":"")+" by force"; break; case 2: d="Walk through "+h.qNeed+" different terrains"; break; case 3: d="Clear a monster lair"; break; case 5: d="Hunt "+h.qNeed+" wild beasts"; break; case 6: d="Hold "+h.qNeed+" settlements at once"; break; case 7: d="Fish "+h.qNeed+" catches"; break; case 8: d="Trade with "+h.qNeed+" travelling merchants"; break; case 9: d="Win "+h.qNeed+" arena tournaments"; break; case 10: d="Ambush "+h.qNeed+" unaware foes from the shadows"; break; default: d="Slay "+h.qNeed+" boss"+(h.qNeed>1?"es":""); }
         return "Quest "+(h.qStage+1)+"/3 \u00b7 "+QT[h.qStage]+": "+d+" ("+h.qProg+"/"+h.qNeed+")"; }
     boolean questActive(Unit h){ return h.kind==0&&h.qStage<3&&!h.dead&&(roster.isEmpty()||h!=roster.get(0)); }
     void questKill(Unit t){ for(Unit h:roster){ if(!questActive(h)||!h.inWorld||dist2xz(h.x,h.z,t.x,t.z)>90*90) continue;
@@ -1121,7 +1129,7 @@ public final class Game {
     void envHurt(Unit t,float dmg,int color){ if(t.dead||t.down) return; t.hp-=dmg; t.flash=0.06f; floatText(t.x,t.y+2.2f,t.z,""+(int)Math.max(1,dmg),color); if(t.hp<=0){ if(!tryPhoenix(t)){ t.hp=0; die(null,t); } } }
     boolean step(Unit u,float dx,float dz,float dt,float speedMul){
         float len=(float)Math.sqrt(dx*dx+dz*dz); if(len<1e-4f) return false; dx/=len; dz/=len;
-        { if(u.riding) speedMul*=MOUNT_SPEED[u.mount]; else if(u.kind!=2){ Unit ld=u.kind==1&&u.owner!=null?u.owner:(u.team!=null?u.team.leader:null); if(ld!=null&&ld!=u&&ld.riding) speedMul*=MOUNT_SPEED[ld.mount]; } if(u.tal[2]>0) speedMul*=1f+0.03f*u.tal[2]; if(u.slowT>0) speedMul*=0.6f; if(u.blockHeld) speedMul*=0.5f; if(u.sneak) speedMul*=0.6f; if(Aug.has(u,Aug.GALE)) speedMul*=1.25f; speedMul*=Math.max(0.3f,1f+u.am[Aug.A_SPEED]); if(Aug.has(u,Aug.LASTSTAND)&&u.hp<u.maxhp*0.25f) speedMul*=1.3f; }
+        { if(u.riding) speedMul*=MOUNT_SPEED[u.mount]; else if(u.kind!=2){ Unit ld=u.kind==1&&u.owner!=null?u.owner:(u.team!=null?u.team.leader:null); if(ld!=null&&ld!=u&&ld.riding) speedMul*=MOUNT_SPEED[ld.mount]; } if(u.tal[2]>0) speedMul*=1f+0.03f*u.tal[2]; if(u.slowT>0) speedMul*=0.6f; if(u.blockHeld) speedMul*=0.5f; if(u.sneak) speedMul*=Math.min(1f,0.6f+u.am[Aug.A_SNEAKSPD]); if(Aug.has(u,Aug.GALE)) speedMul*=1.25f; speedMul*=Math.max(0.3f,1f+u.am[Aug.A_SPEED]); if(Aug.has(u,Aug.LASTSTAND)&&u.hp<u.maxhp*0.25f) speedMul*=1.3f; }
         { float sm=Terrain.SPEED[u.terr]; if(sm<1f&&u.kind==0){ sm=1-(1-sm)*(1-(u.terr==World.B_SWAMP||u.terr==World.B_JUNGLE?resist(u,3):0)); } speedMul*=sm; }
         if(u.terr==World.B_ICE){ float k=Math.min(1f,dt*3.5f*(1+2*resist(u,2))); dx=u.vx+(dx-u.vx)*k; dz=u.vz+(dz-u.vz)*k; float l2=(float)Math.sqrt(dx*dx+dz*dz); if(l2>1e-3f){ dx/=l2; dz/=l2; } }
         u.vx=dx; u.vz=dz;
@@ -1139,7 +1147,7 @@ public final class Game {
         if(u.windT>0){ heavyTick(u,dt); return; }
         if(u.target==null||u.target.dead||u.target.down||rng.nextFloat()<dt*0.5f){ float aggro=u.home!=null?20:15; if(u.boss) aggro=26; Unit cand=nearestHostile(u,aggro); if(u.target==null&&cand!=null&&cand.sneak){ if(!noticeTick(u,cand,aggro,dt)) cand=null; } else if(u.target==null&&u.alert>0) u.alert=Math.max(0f,u.alert-dt*0.5f); u.target=cand; }
         Unit t=u.target;
-        if(t==null){ if(u.home!=null){ float dx=u.homeX-u.x,dz=u.homeZ-u.z; if(dx*dx+dz*dz>64) step(u,dx,dz,dt,u.home.startsWith("march:")?1f:0.6f);} return; }
+        if(t==null){ if(u.invT>0){ u.invT-=dt; float ix=u.invX-u.x,iz=u.invZ-u.z; if(ix*ix+iz*iz>4f) step(u,ix,iz,dt,0.55f); return; } if(u.home!=null){ float dx=u.homeX-u.x,dz=u.homeZ-u.z; if(dx*dx+dz*dz>64) step(u,dx,dz,dt,u.home.startsWith("march:")?1f:0.6f);} return; }
         float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz);
         if(u.home!=null&&!u.home.startsWith("march:")){ float hx=u.homeX-u.x,hz=u.homeZ-u.z; if(hx*hx+hz*hz>45*45){ u.target=null; step(u,hx,hz,dt,1f); return; } }
         float range=u.range()+t.radius();
@@ -1203,13 +1211,13 @@ public final class Game {
         else { Proj p=new Proj(); p.x=u.x;p.y=u.y+1.4f;p.z=u.z; float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; float sp=st==1?24f:18f; p.vx=dx/d*sp;p.vz=dz/d*sp; p.dmg=D; p.friendly=u.ally(); p.life=1.2f; p.color=st==1?0xd8c090:0xc080ff; p.type=st; p.src=u; projs.add(p); }
     }
     public void hurt(Unit src,Unit t,float dmg,int color,boolean crit){
-        if(t.dead||t.down) return; if(t.sneak&&src!=null&&t.kind!=2&&dmg>0){ if(t==active) sneakIn=false; t.sneak=false; } if(t.iframe>0&&src!=null&&src!=t&&dmg>0){ if(t.counterT<=0){ t.counterT=3f; t.rollCd=Math.min(t.rollCd,0.5f); floatText(t.x,t.y+2.6f,t.z,"PERFECT DODGE",0xffe080); } else floatText(t.x,t.y+2.2f,t.z,"dodge",0xc0ffc0); return; }
+        if(t.dead||t.down) return; boolean unaware0=t.kind==2&&t.target==null; if(t.sneak&&src!=null&&t.kind!=2&&dmg>0){ if(t==active) sneakIn=false; t.sneak=false; } if(t.iframe>0&&src!=null&&src!=t&&dmg>0){ if(t.counterT<=0){ t.counterT=3f; t.rollCd=Math.min(t.rollCd,0.5f); floatText(t.x,t.y+2.6f,t.z,"PERFECT DODGE",0xffe080); } else floatText(t.x,t.y+2.2f,t.z,"dodge",0xc0ffc0); return; }
         if(t.blockHeld&&src!=null&&src!=t&&dmg>0&&t.kind!=2&&frontal(t,src)){ if(t.blockT<0.28f){ t.counterT=3f; t.rollCd=0f; floatText(t.x,t.y+2.6f,t.z,"PARRY!",0xffe080); fx(2,t.x,t.y+1f,t.z,0,0,2.5f,0.4f,0xffe080); if(src.kind==2){ src.staggerImm=0f; stagger(src); } return; } dmg*=0.3f; floatText(t.x,t.y+2.2f,t.z,"blocked",0xc0d0ff); if(hitHeavy>=3f){ hitHeavy=1f; stagger(t); floatText(t.x,t.y+3.1f,t.z,"GUARD BROKEN",0xff8060); } }
         int attLv=src!=null?src.level:t.level; if(t.riding&&dmg>0){ t.riding=false; t.dismountT=8f; say(t.name+" is thrown from the saddle!"); } if(src!=null&&src.kind==0&&src.tal[0]>0) dmg*=1f+0.05f*src.tal[0]; if(t.kind==0&&t.tal[4]>0) dmg*=1f-0.04f*t.tal[4]; dmg*=moralDmgMul(src,t); if(t.shockT>0) dmg*=1.15f; if(t.brokenT>0) dmg*=1.3f;
         if(Aug.any(t)||Aug.any(src)||t.markT>0||bannerNear(src)){ dmg=augHurt(src,t,dmg); if(dmg<0) return; }
         float a=armor(t); float red=a/(a+25+5*attLv); if(t.guard>0) red=Math.min(0.9f,red+0.55f); dmg*=(1-Math.min(0.85f,red)); dmg=combatHit(src,t,dmg,crit);
         t.hp-=dmg; t.flash=0.12f; if(t.hitT<=0&&dmg>=t.maxhp*0.04f) t.hitT=0.5f; snd(crit?Sfx.CRIT:Sfx.HIT,t.x,t.z); t.lastDmgT=0; floatText(t.x,t.y+2.2f,t.z,(crit?"!":"")+(int)Math.max(1,dmg),t.ally()?0xff6060:color);
-        if(t.kind==2&&src!=null&&t.target==null) t.target=src; combatProc(src,t,dmg);
+        if(t.kind==2&&src!=null&&t.target==null) t.target=src; combatProc(src,t,dmg); stealthNoise(src,t,unaware0);
         if(t.hp<=0&&tryPhoenix(t)){ if(src!=null&&Aug.any(src)) augOnHit(src,t,dmg); return; }
         if(t.hp<=0){ t.hp=0; die(src,t); }
         if(src!=null&&src!=t&&Aug.any(src)) augOnHit(src,t,dmg);

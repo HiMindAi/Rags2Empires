@@ -90,6 +90,29 @@ public class CombatTest { static int f=0; static void chk(boolean b,String m){ i
   // allies inherit sneak
   Game.Unit al2=g.makeHero("Ally2",1,5); al2.x=h.x+2; al2.z=h.z; al2.maxhp=g.computeMaxHp(al2); al2.hp=al2.maxhp; g.roster.add(al2); g.addToTeam(h.team,al2); g.addUnit(al2); g.sneakIn=true; g.combatTick(h,0.01f); g.combatTick(al2,0.01f); chk(al2.sneak,"ally sneaks with you");
   Game l=Game.load(g.save()); chk(l.ambushes==g.ambushes,"ambushes saved");
+  // stealth augments
+  chk(Aug.N==408&&Aug.NAME[400].equals("Cloak of Hush")&&Aug.ATOMS[407].length==2,"stealth augs defined");
+  for(int k=Aug.GEN_N;k<Aug.N;k++){ chk(Aug.DESC[k]!=null&&Aug.NAME[k]!=null&&Aug.tierName(k)!=null,"aug meta "+k); float[] ap=g.augPos(k); chk(Math.hypot(ap[0],ap[1])<2000,"stealth aug nearby "+k); }
+  chk(Aug.NAME[32]!=null&&!Aug.NAME[32].equals(Aug.NAME[33]),"generated augs intact");
+  for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
+  h.x=500; h.z=500; h.team.x=h.x; h.team.z=h.z; h.hp=h.maxhp; h.down=false; h.dead=false; h.stun=0; h.iframe=0; h.face=0f;
+  Game.Unit sa=g.makeFoe(Defs.ORC,3,h.x+10,h.z); g.units.add(sa); sa.target=null; sa.face=(float)Math.atan2(h.x-sa.x,h.z-sa.z); h.mv=0.15f; g.sneakIn=true; g.combatTick(h,0.01f);
+  float base=g.sneakMul(sa,h); h.aug[0]=Aug.GEN_N; Aug.apply(h); chk(g.sneakMul(sa,h)<base*0.75f,"Cloak of Hush shrinks detection "+g.sneakMul(sa,h)+" vs "+base);
+  h.aug[0]=Aug.GEN_N+6; Aug.apply(h); chk(h.am[Aug.A_SILENT]>=0.5f&&h.am[Aug.A_QUIETKILL]>0,"Ghost Walk atoms");
+  h.aug[0]=-1; Aug.apply(h);
+  // ambush aug bonus + filch
+  h.sneak=true; g.sneakIn=true; float withAug=0,noAug=0; for(int rep=0;rep<40;rep++){ for(int mode=0;mode<2;mode++){ h.aug[0]=mode==0?Aug.GEN_N+1:-1; Aug.apply(h); Game.Unit av=g.makeFoe(Defs.ORC,3,h.x+1.5f,h.z); g.units.add(av); av.maxhp=av.hp=100000; av.target=null; av.stun=1000; av.staggerImm=1000; av.face=(float)Math.atan2(h.x-av.x,h.z-av.z)+3.14159f; h.atkCd=0; h.comboT=0; h.combo=0; h.face=(float)Math.atan2(av.x-h.x,av.z-h.z); g.basicAttack(h,av); if(mode==0) withAug+=100000-av.hp; else noAug+=100000-av.hp; av.dead=true; } }
+  chk(withAug>noAug*1.25f,"Assassin's Mark boosts ambush "+withAug/40+" vs "+noAug/40);
+  h.aug[0]=Aug.GEN_N+2; Aug.apply(h); Game.Unit av3=g.makeFoe(Defs.ORC,3,h.x+1.5f,h.z); g.units.add(av3); av3.maxhp=av3.hp=100000; av3.target=null; av3.stun=1000; av3.staggerImm=1000; av3.face=(float)Math.atan2(h.x-av3.x,h.z-av3.z)+3.14159f; int gd=g.gold; h.atkCd=0; g.basicAttack(h,av3); chk(g.gold>gd,"Cutpurse's Kiss filches gold"); h.aug[0]=-1; Aug.apply(h);
+  // silent kill vs noisy fight
+  for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
+  Game.Unit k1=g.makeFoe(Defs.GOBLIN,1,h.x+2,h.z),k2=g.makeFoe(Defs.GOBLIN,1,h.x+6,h.z); g.units.add(k1); g.units.add(k2); k1.target=null; k2.target=null; k1.hp=1; k1.stun=1000; k1.face=(float)Math.atan2(h.x-k1.x,h.z-k1.z)+3.14159f; h.sneak=true; g.hurt(h,k1,500,0xffffff,false); chk(k2.invT<=0&&k2.alert==0,"silent kill alerts nobody");
+  Game.Unit k3=g.makeFoe(Defs.GOBLIN,1,h.x+2,h.z); g.units.add(k3); k3.target=null; k3.maxhp=k3.hp=100000; g.hurt(h,k3,5,0xffffff,false); chk(k2.invT>0&&k2.alert>0,"noisy fight draws nearby foes");
+  // toss stone lures
+  Game.Unit tf=g.makeFoe(Defs.ORC,3,h.x+9,h.z+9); g.units.add(tf); tf.target=null; tf.invT=0; tf.alert=0; h.face=(float)Math.atan2(1f,0f); h.sneak=true; g.sneakIn=true; g.tossCd=0; chk(g.tossStone(),"toss"); chk(!g.tossStone(),"toss cooldown");
+  float tx=h.x+(float)Math.sin(h.face)*9f,tz=h.z+(float)Math.cos(h.face)*9f; chk(tf.invT>0||Math.hypot(tf.x-tx,tf.z-tz)>14,"foe near landing investigates");
+  float d1=(float)Math.hypot(tf.x-tf.invX,tf.z-tf.invZ); tf.target=null; for(int i=0;i<40;i++){ g.aiEnemy(tf,0.05f); } if(tf.invT>0||d1>2) chk((float)Math.hypot(tf.x-tf.invX,tf.z-tf.invZ)<d1+0.01f,"investigator walks to noise");
+  g.sneakIn=false; g.combatTick(h,0.01f); chk(!g.tossStone(),"cannot toss unless sneaking");
   // long sim with statuses
   for(int i=0;i<600;i++) g.update(0.05f);
   System.out.println("FAILS="+f); } }
