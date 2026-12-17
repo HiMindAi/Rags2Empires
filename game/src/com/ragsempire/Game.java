@@ -924,7 +924,7 @@ public final class Game {
     boolean hostileNear(Unit a,float r){ for(Unit o:units) if(o.kind==2&&!o.prey()&&!o.dead){ float dx=o.x-a.x,dz=o.z-a.z; if(dx*dx+dz*dz<r*r) return true; } return false; }
     void eventsTick(float dt){
         if(blessT>0){ blessT-=dt; for(Unit h:roster) if(!h.dead&&!h.down&&h.hp<h.maxhp) h.hp=Math.min(h.maxhp,h.hp+h.maxhp*0.008f*dt); if(blessT<=0) say("The shrine's blessing fades."); }
-        if(active==null) return; evT-=dt; siegeTick(dt); augmentsTick(dt); gatherTick(dt); lordsTick(dt); armiesTick(dt); routesTick(dt); bountiesTick(dt); mountTick(dt); moralTick(dt); arenaTick(dt); if(((int)(playTime*2))%10==0) rumorTick();
+        if(active==null) return; evT-=dt; siegeTick(dt); augmentsTick(dt); gatherTick(dt); lordsTick(dt); armiesTick(dt); routesTick(dt); bountiesTick(dt); mountTick(dt); moralTick(dt); arenaTick(dt); questPoll(); if(((int)(playTime*2))%10==0) rumorTick();
         for(int i=events.size()-1;i>=0;i--){ Ev e=events.get(i); e.ttl-=dt; float dx=active.x-e.x,dz=active.z-e.z; float d2=dx*dx+dz*dz;
             if(e.type==EV_MERCHANT){ if(d2<5f*5f&&e.armed&&merchant==null&&!hostileNear(active,25f)){ merchant=e; e.armed=false; } else if(d2>11f*11f) e.armed=true; if(e.ttl<=0||d2>300f*300f){ if(merchant==e) merchant=null; events.remove(i); say("The travelling merchant has moved on."); } continue; }
             if(e.type==EV_RAID){ if(e.sieging) continue; if(!owned.containsKey(e.poiId)){ if(e.march!=null) for(Unit mu:e.march) mu.dead=true; events.remove(i); continue; }
@@ -981,13 +981,15 @@ public final class Game {
     static final String[] QT={"Old Debts","A Test of Steel","The Legend's Road"};
     static final int[][] QFOES={{Defs.WOLF,Defs.BANDIT,Defs.GOBLIN},{Defs.ORC,Defs.BEAR,Defs.BARCHER,Defs.SKELETON},{Defs.TROLL,Defs.WRAITH,Defs.DMAGE,Defs.WYVERN}};
     public void newQuest(Unit h){ if(h==null||h.kind!=0||h.qStage>=3) return; Random r=new Random(h.name.hashCode()*31L+h.qStage*7919L+13);
-        int t=r.nextInt(h.qStage==0?3:5); if(h.qStage==0&&t==1) t=0; if(h.qStage>0&&t==h.qType) t=(t+1)%5; if(t==3&&h.qStage==0) t=2;
-        h.qType=t; h.qProg=0; h.qMask=0; h.qTarget="";
+        int[] pool=h.qStage==0?new int[]{0,1,2,5,7}:new int[]{0,1,2,3,4,5,6,7,8,9}; int pi=r.nextInt(pool.length); if(h.qStage>0&&pool[pi]==h.qType) pi=(pi+1)%pool.length; int t=pool[pi];
+        h.qType=t; h.qProg=0; h.qMask=questStat(t); h.qTarget="";
         switch(t){ case 0: { int[] fl=QFOES[h.qStage]; h.qTarget=""+fl[r.nextInt(fl.length)]; h.qNeed=10+6*h.qStage+r.nextInt(5); break; }
-            case 1: h.qNeed=1+h.qStage; break; case 2: h.qNeed=3+2*h.qStage; break; case 3: h.qNeed=1; break; default: h.qNeed=1+h.qStage; } }
+            case 1: h.qNeed=1+h.qStage; break; case 2: h.qNeed=3+2*h.qStage; break; case 3: h.qNeed=1; break; case 4: h.qNeed=1+h.qStage; break; case 5: h.qNeed=6+4*h.qStage+r.nextInt(3); break; case 6: h.qNeed=2+2*h.qStage; break; case 7: h.qNeed=5+5*h.qStage; break; case 8: h.qNeed=2+h.qStage; break; default: h.qNeed=2+h.qStage; } }
+    int questStat(int t){ switch(t){ case 5: return hunted; case 7: return fished; case 8: return boughtFromMerchants; case 9: return arenaWins; default: return 0; } }
+    void questPoll(){ for(Unit h:roster){ if(!questActive(h)||h.qType<5) continue; if(h.qType==6){ int n=Math.min(h.qNeed,owned.size()); if(n>h.qProg){ h.qProg=n; if(n>=h.qNeed) questComplete(h); } continue; } int p=questStat(h.qType)-h.qMask; if(p>h.qProg) questAdvance(h,p-h.qProg); } }
     public String questLine(Unit h){ if(h==null||h.kind!=0||(!roster.isEmpty()&&h==roster.get(0))) return "";
         if(h.qStage>=3) return "LEGEND - oath fulfilled (+30% HP, +21% damage)";
-        String d; switch(h.qType){ case 0: d="Slay "+h.qNeed+" "+Defs.FOE[Integer.parseInt(h.qTarget)].name+"s"; break; case 1: d="Conquer "+h.qNeed+" settlement"+(h.qNeed>1?"s":"")+" by force"; break; case 2: d="Walk through "+h.qNeed+" different terrains"; break; case 3: d="Clear a monster lair"; break; default: d="Slay "+h.qNeed+" boss"+(h.qNeed>1?"es":""); }
+        String d; switch(h.qType){ case 0: d="Slay "+h.qNeed+" "+Defs.FOE[Integer.parseInt(h.qTarget)].name+"s"; break; case 1: d="Conquer "+h.qNeed+" settlement"+(h.qNeed>1?"s":"")+" by force"; break; case 2: d="Walk through "+h.qNeed+" different terrains"; break; case 3: d="Clear a monster lair"; break; case 5: d="Hunt "+h.qNeed+" wild beasts"; break; case 6: d="Hold "+h.qNeed+" settlements at once"; break; case 7: d="Fish "+h.qNeed+" catches"; break; case 8: d="Trade with "+h.qNeed+" travelling merchants"; break; case 9: d="Win "+h.qNeed+" arena tournaments"; break; default: d="Slay "+h.qNeed+" boss"+(h.qNeed>1?"es":""); }
         return "Quest "+(h.qStage+1)+"/3 \u00b7 "+QT[h.qStage]+": "+d+" ("+h.qProg+"/"+h.qNeed+")"; }
     boolean questActive(Unit h){ return h.kind==0&&h.qStage<3&&!h.dead&&(roster.isEmpty()||h!=roster.get(0)); }
     void questKill(Unit t){ for(Unit h:roster){ if(!questActive(h)||!h.inWorld||dist2xz(h.x,h.z,t.x,t.z)>90*90) continue;

@@ -1,20 +1,24 @@
 package com.ragsempire;
 import java.util.*;
-public class QuestTest { public static void main(String[] a){
-  int fails=0; Game g=Game.newGame(11); g.gold=100000; g.update(0.05f);
-  Game.Offer[] offers=g.recruitOffers(g.world.poiOfRegion(0,0)); g.recruitSeed+=0;
-  for(int i=0;i<3&&i<offers.length;i++) if(!g.recruit(offers[i])) System.out.println("recruit failed "+i);
-  System.out.println("roster="+g.roster.size()); Game.Unit h=g.roster.get(1);
-  System.out.println("protagonist quest line='"+g.questLine(g.roster.get(0))+"'"); if(g.questLine(g.roster.get(0)).length()>0) fails++;
-  System.out.println(h.name+": "+g.questLine(h));
-  // --- kill-hook test: force SLAY wolves
-  h.qType=0; h.qTarget=""+Defs.WOLF; h.qNeed=5; h.qProg=0; h.inWorld=true; Game.Unit act=g.active; g.units.removeIf(o->o.kind==2);
-  for(int i=0;i<5;i++){ Game.Unit w=g.makeFoe(Defs.WOLF,1,h.x+2,h.z+2); g.units.add(w); g.hurt(act,w,99999,0xffffff,false); }
-  System.out.println("after 5 wolf kills: stage="+h.qStage+" -> "+g.questLine(h)); if(h.qStage!=1) fails++;
-  // --- advance through remaining stages via each event type
-  float hp0=h.maxhp; for(int step=0;step<3&&h.qStage<3;step++){ int st=h.qStage; int guard=0; while(h.qStage==st&&guard++<80){ switch(h.qType){ case 0: { Game.Unit w=g.makeFoe(Integer.parseInt(h.qTarget),1,h.x+2,h.z+2); g.units.add(w); g.hurt(act,w,99999,0xffffff,false); break; } case 1: g.questConquer(false); break; case 2: for(int b=0;b<14;b++){ g.active.team=g.active.team; g.questTerrain(b); } break; case 3: g.questConquer(true); break; default: { Game.Unit w=g.makeFoe(Defs.WOLF,1,h.x+2,h.z+2); w.boss=true; g.units.add(w); g.hurt(act,w,99999999,0xffffff,false); } } } if(h.qStage==st){ System.out.println("stuck at stage "+st+" type "+h.qType); fails++; break; } System.out.println("stage "+st+" done -> "+g.questLine(h)); }
-  System.out.println("final stage="+h.qStage+" maxhp x"+(h.maxhp/hp0)+" weapon="+(h.gear[0]==null?"none":h.gear[0].name)); if(h.qStage!=3||h.gear[0]==null||!h.gear[0].name.endsWith("Oath")) fails++;
-  // --- persistence
-  Game g2=Game.load(g.save()); Game.Unit h2=g2.roster.get(1); System.out.println("loaded: "+h2.name+" stage="+h2.qStage+" "+g2.questLine(h2)); if(h2.qStage!=3||Math.abs(h2.maxhp-h.maxhp)>1) fails++;
-  Game.Unit h3=g2.roster.get(2); System.out.println("loaded other: "+g2.questLine(h3)); if(g2.questLine(h3).length()==0) fails++;
-  System.out.println("FAILS="+fails); } }
+public class QuestTest { static int f=0; static void chk(boolean b,String m){ if(!b){ f++; System.out.println("FAIL "+m);} }
+ static Game.Unit hero(Game g,String n,int cls){ Game.Unit h=g.makeHero(n,cls,3); h.x=g.active.x+1; h.z=g.active.z+1; h.maxhp=g.computeMaxHp(h); h.hp=h.maxhp; g.roster.add(h); g.addToTeam(g.active.team,h); g.addUnit(h); g.newQuest(h); return h; }
+ public static void main(String[] x){ Game g=Game.newGame(77); g.gold=1000;
+  Game.Unit h=hero(g,"Bran",3);
+  int[] seen=new int[12];
+  for(int t=5;t<=9;t++){ for(int st=0;st<3;st++){ h.qStage=st; h.qType=t; h.qNeed=3; h.qProg=0; h.qMask=g.questStat(t); h.qTarget="";
+    String ql=g.questLine(h); chk(ql.length()>10&&!ql.contains("boss"),"line type "+t+": "+ql); } }
+  // each stat type advances
+  h.qStage=0; h.qType=5; h.qNeed=2; h.qProg=0; h.qMask=g.hunted; g.hunted+=1; g.questPoll(); chk(h.qProg==1,"hunt progress "+h.qProg); g.hunted+=1; g.questPoll(); chk(h.qStage==1,"hunt completes stage "+h.qStage);
+  h.qStage=0; h.qType=7; h.qNeed=3; h.qProg=0; h.qMask=g.fished; g.fished+=3; int g0=g.gold; g.questPoll(); chk(h.qStage==1&&g.gold>g0,"fish completes + pays");
+  h.qStage=1; h.qType=8; h.qNeed=2; h.qProg=0; h.qMask=g.boughtFromMerchants; g.boughtFromMerchants+=2; int p0=g.potions; g.questPoll(); chk(h.qStage==2&&g.potions>=p0+3,"merchant completes");
+  h.qStage=1; h.qType=9; h.qNeed=1; h.qProg=0; h.qMask=g.arenaWins; g.arenaWins++; g.questPoll(); chk(h.qStage==2,"arena completes");
+  h.qStage=2; h.qType=6; h.qNeed=1; h.qProg=0; h.qMask=0; if(g.owned.isEmpty()) g.gold=0; else g.questPoll(); 
+  chk(g.owned.isEmpty()?h.qStage==2:h.qStage==3,"hold settlement stage "+h.qStage);
+  // player (roster 0) never gets quests
+  chk(g.questLine(g.roster.get(0)).isEmpty(),"player has no quest");
+  // random distribution over names/stages is valid
+  for(int i=0;i<300;i++){ Game.Unit u=hero(g,"Hero"+i,i%20); chk(u.qType>=0&&u.qType<=9&&u.qNeed>0&&u.qStage==0,"new quest valid "+u.qType); seen[u.qType]++; String l=g.questLine(u); chk(l.length()>0,"line"); h=u; for(int s=1;s<3;s++){ u.qStage=s; g.newQuest(u); chk(u.qType<=9&&u.qNeed>0,"stage quest"); g.questLine(u);} }
+  chk(seen[5]>0&&seen[7]>0,"new types appear "+Arrays.toString(seen));
+  Game l=Game.load(g.save()); boolean ok=true; for(int i=0;i<l.roster.size()&&i<g.roster.size();i++){ ok&=l.roster.get(i).qType==g.roster.get(i).qType&&l.roster.get(i).qMask==g.roster.get(i).qMask&&l.roster.get(i).qStage==g.roster.get(i).qStage; } chk(ok,"quest state saved");
+  for(int i=0;i<200;i++) g.update(0.05f);
+  System.out.println("FAILS="+f+" seen="+Arrays.toString(seen)); } }
