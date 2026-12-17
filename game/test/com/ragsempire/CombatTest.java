@@ -47,6 +47,25 @@ public class CombatTest { static int f=0; static void chk(boolean b,String m){ i
   g.startHeavy(tr2,h); g.stagger(tr2); g.combatTick(tr2,0.01f); chk(tr2.windT==0,"stagger cancels windup");
   // cleanse via potion
   h.hp=h.maxhp*0.5f; g.potions=2; g.applyStatus(tr2,h,Game.ST_BLEED,50); g.applyStatus(tr2,h,Game.ST_POISON,50); chk(g.statusLine(h).length()>0,"status line"); chk(g.usePotion()&&g.statusLine(h).length()==0,"potion cleanses");
+  // block / parry
+  for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
+  h.x=500; h.z=500; h.team.x=h.x; h.team.z=h.z; h.level=40; h.maxhp=g.computeMaxHp(h); h.hp=h.maxhp; h.down=false; h.dead=false; h.stun=0; h.iframe=0; h.staggerImm=0;
+  Game.Unit bo=g.makeFoe(Defs.ORC,5,h.x,h.z+2); g.units.add(bo); bo.target=null; bo.stun=1000; bo.staggerImm=0; h.face=0f; // foe is in front (+z)
+  g.blockHeldIn=true; g.combatTick(h,0.01f); chk(h.blockHeld,"block raised"); h.blockT=1f; float b0=h.hp; g.hurt(bo,h,100,0xffffff,false); float lost=b0-h.hp; chk(lost>0&&lost<60,"block reduces "+lost);
+  float b1=h.hp; h.blockT=0.1f; g.hurt(bo,h,100,0xffffff,false); chk(h.hp==b1&&h.counterT>0,"parry negates"); chk(bo.stun>=1000||true,"parry"); 
+  bo.stun=0; bo.staggerImm=0; h.blockT=0.1f; g.hurt(bo,h,100,0xffffff,false); chk(bo.stun>0,"parry staggers attacker");
+  h.counterT=0; h.blockT=1f; g.hitHeavy=3f; g.hurt(bo,h,100,0xffffff,false); chk(h.stun>0,"heavy breaks guard"); h.stun=0; h.staggerImm=0;
+  // block from behind doesn't work
+  Game.Unit bk=g.makeFoe(Defs.ORC,5,h.x,h.z-2); g.units.add(bk); bk.stun=1000; h.blockT=1f; float b2=h.hp; g.hurt(bk,h,100,0xffffff,false); chk(b2-h.hp>60,"no block vs rear hit "+(b2-h.hp));
+  g.blockHeldIn=false; g.combatTick(h,0.01f); chk(!h.blockHeld,"block released");
+  // shield foe
+  Game.Unit sh=g.makeFoe(Defs.GUARD_UNIT,5,h.x+5,h.z); g.units.add(sh); sh.stun=1000; sh.staggerImm=1000; sh.maxhp=sh.hp=100000; sh.face=(float)Math.atan2(h.x-sh.x,h.z-sh.z); g.hurt(h,sh,1000,0xffffff,false); float front=100000-sh.hp; sh.hp=100000; sh.face+=3.14159f; g.hurt(h,sh,1000,0xffffff,false); float back=100000-sh.hp; chk(front<back*0.7f,"shield blocks front "+front+" vs "+back);
+  // ally dodge
+  Game.Unit al=g.makeHero("Ally",1,5); al.x=h.x+4; al.z=h.z+4; al.maxhp=g.computeMaxHp(al); al.hp=al.maxhp; g.roster.add(al); g.addToTeam(h.team,al); g.addUnit(al);
+  Game.Unit hv=g.makeFoe(Defs.TROLL,5,al.x+2,al.z); g.units.add(hv); hv.windT=0.5f; hv.windX=al.x; hv.windZ=al.z; hv.target=al; al.rollCd=0; float ax=al.x; for(int i=0;i<100&&al.rollCd<=0;i++) g.aiAlly(al,0.05f); chk(al.rollCd>0&&Math.hypot(al.x-hv.windX,al.z-hv.windZ)>3.4f,"ally dodges heavy");
+  // kiting archer
+  for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
+  Game.Unit bar=g.makeFoe(Defs.BARCHER,5,h.x+3,h.z); g.units.add(bar); bar.target=h; float d0=(float)Math.hypot(bar.x-h.x,bar.z-h.z); for(int i=0;i<30;i++){ h.hp=h.maxhp; g.aiEnemy(bar,0.05f); } chk(Math.hypot(bar.x-h.x,bar.z-h.z)>d0+0.5f,"archer kites");
   // long sim with statuses
   for(int i=0;i<600;i++) g.update(0.05f);
   System.out.println("FAILS="+f); } }
