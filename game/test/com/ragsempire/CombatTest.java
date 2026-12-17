@@ -66,6 +66,30 @@ public class CombatTest { static int f=0; static void chk(boolean b,String m){ i
   // kiting archer
   for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
   Game.Unit bar=g.makeFoe(Defs.BARCHER,5,h.x+3,h.z); g.units.add(bar); bar.target=h; float d0=(float)Math.hypot(bar.x-h.x,bar.z-h.z); for(int i=0;i<30;i++){ h.hp=h.maxhp; g.aiEnemy(bar,0.05f); } chk(Math.hypot(bar.x-h.x,bar.z-h.z)>d0+0.5f,"archer kites");
+  // stealth
+  al.down=true; al.dead=true;
+  for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
+  h.x=500; h.z=500; h.team.x=h.x; h.team.z=h.z; h.hp=h.maxhp; h.down=false; h.stun=0; h.level=40; h.maxhp=g.computeMaxHp(h); h.hp=h.maxhp; h.face=0f;
+  g.sneakIn=true; g.combatTick(h,0.01f); chk(h.sneak,"sneaking on"); g.toggleSneak(); chk(!g.sneakIn,"toggle off"); g.toggleSneak(); g.combatTick(h,0.01f);
+  chk(g.statusLine(h).contains("Sneaking"),"status shows sneaking");
+  // detection radius: sneaking foe at 10m (aggro 15) not detected quickly, but normal hero is
+  Game.Unit sf=g.makeFoe(Defs.ORC,3,h.x+10,h.z); g.units.add(sf); sf.target=null; sf.face=(float)Math.atan2(h.x-sf.x,h.z-sf.z); sf.home=null; h.mv=0.15f;
+  g.sneakIn=false; g.combatTick(h,0.01f); chk(g.nearestHostile(sf,15)==h,"normal hero seen at 10m");
+  g.sneakIn=true; g.combatTick(h,0.01f); chk(g.nearestHostile(sf,15)==null,"sneaking hero unseen at 10m");
+  // from behind: foe facing away
+  sf.x=h.x+6; sf.face=(float)Math.atan2(sf.x-h.x,0f); chk(g.nearestHostile(sf,15)==null,"unseen from behind at 6m");
+  sf.face=(float)Math.atan2(h.x-sf.x,h.z-sf.z); h.mv=0f; chk(g.nearestHostile(sf,15)==null,"still sneaking at 6m unseen");
+  // suspicion builds then detects
+  sf.x=h.x+6; h.mv=0.15f; sf.target=null; sf.alert=0; int detectT=-1; for(int i=0;i<200;i++){ g.aiEnemy(sf,0.05f); if(sf.target!=null){ detectT=i; break; } } chk(detectT>3,"detection takes time, not instant: "+detectT); 
+  // ambush damage
+  Game.Unit v=g.makeFoe(Defs.ORC,3,h.x+1.5f,h.z); g.units.add(v); v.maxhp=v.hp=100000; v.target=null; v.stun=1000; v.staggerImm=1000; v.face=(float)Math.atan2(h.x-v.x,h.z-v.z)+3.14159f; // facing away
+  h.sneak=true; g.sneakIn=true; int a0=g.ambushes; float D0=g.atkDamage(h); g.texts.clear(); h.atkCd=0; h.face=(float)Math.atan2(v.x-h.x,v.z-h.z); g.basicAttack(h,v); chk(g.ambushes==a0+1&&text("ASSASSINATE"),"assassinate from behind"); float dm=100000-v.hp; 
+  Game.Unit v2=g.makeFoe(Defs.ORC,3,h.x+1.5f,h.z); g.units.add(v2); v2.maxhp=v2.hp=100000; v2.target=h; v2.stun=1000; v2.staggerImm=1000; h.atkCd=0; g.basicAttack(h,v2); float dn=100000-v2.hp; chk(dm>dn*2f,"ambush > aware hit "+dm+" vs "+dn);
+  // taking damage breaks sneak
+  g.sneakIn=true; g.combatTick(h,0.01f); g.hurt(v2,h,10,0xffffff,false); chk(!g.sneakIn&&!h.sneak,"hit breaks sneak");
+  // allies inherit sneak
+  Game.Unit al2=g.makeHero("Ally2",1,5); al2.x=h.x+2; al2.z=h.z; al2.maxhp=g.computeMaxHp(al2); al2.hp=al2.maxhp; g.roster.add(al2); g.addToTeam(h.team,al2); g.addUnit(al2); g.sneakIn=true; g.combatTick(h,0.01f); g.combatTick(al2,0.01f); chk(al2.sneak,"ally sneaks with you");
+  Game l=Game.load(g.save()); chk(l.ambushes==g.ambushes,"ambushes saved");
   // long sim with statuses
   for(int i=0;i<600;i++) g.update(0.05f);
   System.out.println("FAILS="+f); } }

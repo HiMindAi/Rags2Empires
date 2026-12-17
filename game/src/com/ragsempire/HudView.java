@@ -116,6 +116,7 @@ public final class HudView extends View {
         Defs.Cls cl=Defs.CLASS[a.cls];
         skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124));
         if(a!=null&&!g.command) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
+        if(a!=null&&!g.command) circleBtn(c,W-u(262),H-u(172),u(24),"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak());
         if(a!=null&&!g.command) circleBtn(c,W-u(262),H-u(112),u(26),"Block",a.blockHeld?0x4a7ab0:0x2a4a6a,0,()->g.blockHeldIn=true,()->g.blockHeldIn=false,null);
         circleBtn(c,W-u(196),H-u(100),u(22),"♥"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); });
         if(a!=null&&a.mount>0&&!g.command) circleBtn(c,W-u(60),H-u(228),u(26),a.riding?"Dismount":a.dismountT>0?(int)Math.ceil(a.dismountT)+"s":"Ride",a.riding?0x2a6a8a:0x6a4a2a,0,null,null,()->g.toggleRide(g.active));
@@ -253,7 +254,7 @@ public final class HudView extends View {
     void drawRes(Canvas c,Game g){
         panel(c,"Resources & Trade",true); float x=u(24),y=u(52);
         txt(c,"Gold "+g.gold+"   ·   Army "+g.armyUpkeepMin()+" soldiers eat "+String.format("%.1f",g.armyUpkeepMin()*Game.EAT)+" food/min"+(g.starving?"   ·   FAMINE!":""),x,y+u(14),12,g.starving?0xffff6060:0xffe080);
-        { StringBuilder rb=new StringBuilder(); for(int k=0;k<6;k++) if(g.rare[k]>0) rb.append(g.rare[k]).append(' ').append(Defs.RARE_NAME[k]).append("  "); txt(c,"Hunted "+g.hunted+" beasts · Fished "+g.fished+(g.fished==1?" catch":" catches")+(rb.length()>0?"  ·  Trophies: "+rb.toString().trim():""),x,y+u(46),10,0xffe0a0); }
+        { StringBuilder rb=new StringBuilder(); for(int k=0;k<6;k++) if(g.rare[k]>0) rb.append(g.rare[k]).append(' ').append(Defs.RARE_NAME[k]).append("  "); txt(c,"Hunted "+g.hunted+" beasts · Fished "+g.fished+(g.fished==1?" catch":" catches")+" · Ambushes "+g.ambushes+(rb.length()>0?"  ·  Trophies: "+rb.toString().trim():""),x,y+u(46),10,0xffe0a0); }
         txt(c,"Settlements produce materials by terrain. Spend them on buildings, troops, and the crown. Storage cap "+g.matCap()+" (Keeps and settlements raise it).",x,y+u(32),10,0xffaaddff);
         listBegin(u(100)); float ly=listRect.top-scroll,rowH=u(74); c.save(); c.clipRect(listRect);
         for(int i=0;i<4;i++){ final int ri=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),rowH-u(6),0x88202a3a,0x55000000|Game.MAT_COLOR[i]);
