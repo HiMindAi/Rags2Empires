@@ -116,7 +116,7 @@ public final class HudView extends View {
         Defs.Cls cl=Defs.CLASS[a.cls];
         skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124));
         if(a!=null&&!g.command) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
-        if(a!=null&&!g.command){ int abn=0; for(int ai=0;ai<Trees.NT;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%3)*u(46),acy=H-u(50)-(abn/3)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
+        if(a!=null&&!g.command){ int abn=0; for(int ai=0;ai<Trees.NT;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
         if(a!=null&&a.sneak&&!g.command) circleBtn(c,W-u(262),H-u(228),u(22),"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
         if(a!=null&&!g.command) circleBtn(c,W-u(262),H-u(172),u(24),"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak());
         if(a!=null&&!g.command) circleBtn(c,W-u(262),H-u(112),u(26),"Block",a.blockHeld?0x4a7ab0:0x2a4a6a,0,()->g.blockHeldIn=true,()->g.blockHeldIn=false,null);
@@ -303,9 +303,9 @@ public final class HudView extends View {
         button(c,x,y,u(36),u(30),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); }); button(c,x+u(42),y,u(36),u(30),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); });
         txt(c,h.name+" — Lv "+h.level+" "+Defs.CLASS[h.cls].name+"   ·   Skill points: "+g.skillPoints(h),x+u(88),y+u(21),13,g.skillPoints(h)>0?0xffffd060:0xffffff);
         final int rc=g.respecSkillCost(h); button(c,W-u(24)-u(150),y,u(150),u(30),"Reset ("+rc+"g)",g.skillSpent(h)>0&&g.gold>=rc?0xcc7a3a2a:0x88444444,()->{ if(!g.respecSkills(h)) showToast("Nothing to reset or not enough gold"); });
-        float tw=(W-u(48)-u(5)*(Trees.NT-1))/Trees.NT; for(int t=0;t<Trees.NT;t++){ final int tt=t; button(c,x+t*(tw+u(5)),y+u(38),tw,u(28),Trees.TREE[t]+" "+g.treeSpent(h,t),(selTree==t?0xff000000:0x99000000)|(Trees.COL[t]&0xfefefe)>>1,()->{ selTree=tt; scroll=0; }); }
-        if(selTree<0||selTree>=Trees.NT) selTree=0; txt(c,Trees.TREE_BLURB[selTree]+"  Tier 2 needs 3 points in this tree, tier 3 needs 7. One skill point per level.",x,y+u(84),10,0xffaaddff);
-        listBegin(u(142)); float ly=listRect.top-scroll,rowH=u(66); c.save(); c.clipRect(listRect);
+        float tw=(W-u(48)-u(5)*5)/6; for(int t=0;t<Trees.NT;t++){ final int tt=t; button(c,x+(t%6)*(tw+u(5)),y+u(38)+(t/6)*u(32),tw,u(28),Trees.TREE[t]+" "+g.treeSpent(h,t),(selTree==t?0xff000000:0x99000000)|(Trees.COL[t]&0xfefefe)>>1,()->{ selTree=tt; scroll=0; }); }
+        if(selTree<0||selTree>=Trees.NT) selTree=0; txt(c,Trees.TREE_BLURB[selTree]+"  Tier 2 needs 3 points in this tree, tier 3 needs 7. One skill point per level.",x,y+u(112),10,0xffaaddff);
+        listBegin(u(170)); float ly=listRect.top-scroll,rowH=u(66); c.save(); c.clipRect(listRect);
         for(int i=0;i<Trees.PER;i++){ final int perk=selTree*Trees.PER+i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ String why=g.perkBlock(h,perk); boolean locked=why!=null&&why.startsWith("Needs"); rrect(c,u(24),ly,W-u(48),rowH-u(4),locked?0x66181a22:0x88202a3a,0x44000000|(Trees.COL[selTree]&0xffffff));
             int tier=Trees.tier(perk); txt(c,"T"+(tier+1)+"  "+Trees.NAME[perk]+(Trees.isActive(perk)?"  [ACTIVE]":"")+(perk==Trees.S_COMPANY||perk==Trees.C_WALL?"  [STANCE]":""),u(34),ly+u(18),13,locked?0x888888:0xff000000|Trees.COL[selTree]);
             wrap(c,Trees.DESC[perk],u(34),ly+u(32),W-u(48)-u(250),10);

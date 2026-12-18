@@ -12,7 +12,7 @@ public final class Game {
         public float x,y,z,face,hp,maxhp,speed=5f; public int terr; public float terrT,vx,vz,envAcc,terrFx; public int qStage,qType,qNeed,qProg,qMask; public String qTarget="";
         public final Item[] gear=new Item[5]; public final int[] aug={-1,-1}; public final int[] tal=new int[8]; public int mount; public boolean riding; public float dismountT; public float[] am=Aug.ZERO; public float burnT,burnDps,burnAcc,slowT,phoenixCd,augFxT,bulwarkCd,markT,auraT;
         public float mv,atkCd,sk1,sk2,stun,guard,warcry,poison,poisonDps,life,flash,anim,attackAnim,regenDelay,lastDmgT;
-        public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public final float[] abCd=new float[Trees.NT];
+        public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public int skBonus; public final float[] abCd=new float[Trees.NT];
         public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home;
         public int squad; public float reviveT; public boolean down; public int soldierStyle;
         public boolean ally(){ return kind!=2; }
@@ -83,7 +83,7 @@ public final class Game {
     float armor0(Unit u){
         if(u.kind==2) return u.level*2f; if(u.kind>=1&&u.kind!=0) return 3+u.level*1.5f;
         float a=0; for(int i=1;i<=3;i++) if(u.gear[i]!=null) a+=u.gear[i].power; return a*(1f+u.am[Aug.A_ARMOR]); }
-    public float computeMaxHp(Unit u){ return computeMaxHp0(u)*(1f+0.05f*u.tal[1])*(Aug.has(u,Aug.TITAN)?1.4f:1f)*Math.max(0.3f,1f+u.am[Aug.A_HP]); }
+    public float computeMaxHp(Unit u){ return computeMaxHp0(u)*(1f+0.05f*u.tal[1])*(Aug.has(u,Aug.TITAN)?1.4f:1f)*Math.max(0.3f,1f+u.am[Aug.A_HP])*(1f+0.04f*u.sk[Trees.P_BLESS]); }
     float computeMaxHp0(Unit u){
         if(u.kind==2) return u.fc().hp*(1+0.25f*(u.level-1))*(u.boss?3.2f:1f);
         if(u.kind==1||u.kind==3){ return 0.6f*u.hc().hp*(1+0.16f*(u.level-1)); }
@@ -159,7 +159,7 @@ public final class Game {
         float f=h.hp/h.maxhp; h.maxhp=computeMaxHp(h); }
     public void unequip(Unit h,int slot){ if(h.gear[slot]!=null&&inv.size()<60){ inv.add(h.gear[slot]); h.gear[slot]=null; } }
     public boolean betterThanEquipped(Unit h,Item it){ Item o=h.gear[it.slot]; return o==null||it.power>o.power*1.02f; }
-    public void sell(Item it){ if(inv.remove(it)) gold+=Math.max(1,it.value/2); }
+    public void sell(Item it){ if(inv.remove(it)) gold+=Math.max(1,(int)(it.value/2*(1f+0.06f*pk(Trees.U_SMUGGLE)))); }
     public int buyPrice(Item it){ return Math.max(5,(int)(it.value*2.4f*renownDisc())); }
     public boolean buy(Item it){ int p=buyPrice(it); if(gold<p||inv.size()>=60) return false; gold-=p; inv.add(it); return true; }
     public Item[] shopStock(World.Poi p){
@@ -181,7 +181,7 @@ public final class Game {
     // ---------- settlements ----------
     public boolean isOwned(World.Poi p){ return owned.containsKey(p.id); }
     public final int[] mercyN=new int[Defs.REALM.length],terrorN=new int[Defs.REALM.length];
-    public int claimCost(World.Poi p){ int r=Math.max(0,Math.min(Defs.REALM.length-1,realmOf(p))); return (int)(180*Math.pow(p.level,1.5)*(p.type==World.T_TOWN?1.8f:1f)*renownDisc()*(1f-0.1f*Math.min(3,mercyN[r]))*(1f-0.08f*Math.min(3,terrorN[r]))); }
+    public int claimCost(World.Poi p){ int r=Math.max(0,Math.min(Defs.REALM.length-1,realmOf(p))); return (int)(180*Math.pow(p.level,1.5)*(p.type==World.T_TOWN?1.8f:1f)*renownDisc()*(1f-0.1f*Math.min(3,mercyN[r]))*(1f-0.08f*Math.min(3,terrorN[r]))*(1f-0.10f*pk(Trees.T_CLAIM))); }
     public boolean claimByGold(World.Poi p){
         if(isOwned(p)||(p.type!=World.T_TOWN&&p.type!=World.T_VILLAGE)||gold<claimCost(p)) return false; gold-=claimCost(p); capture(p,false); return true; }
     public void startConquest(World.Poi p){ if(isOwned(p)||hostile.contains(p.id)) return; hostile.add(p.id); initRelations(); if((p.type==World.T_TOWN||p.type==World.T_VILLAGE)&&stance[realmOf(p)]!=ST_WAR&&stance[realmOf(p)]!=ST_VASSAL) deed(p.type==World.T_TOWN?-3f:-2.5f,"Unprovoked war on "+p.name); say("You declare war on "+p.name+"! Its guards rally."); if(active!=null) snd(Sfx.HORN,active.x,active.z); }
@@ -196,7 +196,7 @@ public final class Game {
         fx(1,p.x,p.y,p.z,0,0,12f,2f,0xffd040); if(active!=null) snd(Sfx.FANFARE,active.x,active.z); }
     static int int2(float f){ return (int)f; }
     public int upgradeCost(World.Poi p,int kind){ Own o=owned.get(p.id); if(o==null) return 0; int lv=bLevel(o,kind);
-        return (int)((120+60*kind)*Math.pow(1.6,lv)*(1+p.level*0.25f)); }
+        return (int)((120+60*kind)*Math.pow(1.6,lv)*(1+p.level*0.25f)*(1f-0.05f*pk(Trees.T_FOREMAN))); }
     static int bLevel(Own o,int kind){ return kind==0?o.walls:kind==1?o.barracks:kind==2?o.market:kind==3?o.keep:o.workshop; }
     public boolean upgrade(World.Poi p,int kind){ Own o=owned.get(p.id); if(o==null) return false; int c=upgradeCost(p,kind); int[] mc=matCost(kind,bLevel(o,kind)); if(gold<c||!canPay(mc)) return false; gold-=c; pay(mc);
         if(kind==0) o.walls++; else if(kind==1) o.barracks++; else if(kind==2) o.market++; else if(kind==3) o.keep++; else o.workshop++; say(p.name+" improved."); return true; }
@@ -238,7 +238,7 @@ public final class Game {
     // ---------- travelling merchant ----------
     public static final class Ware { public String name,desc; public int price,kind,arg; public Item item; public boolean sold; }
     public Ev merchant; float merchT=300f; public int boughtFromMerchants;
-    Ware itemWare(int lv,int rar){ Item it=Item.gen(rng,lv,rng.nextInt(5),rar); Ware w=new Ware(); w.kind=0; w.item=it; w.name=it.name; w.desc=Defs.SLOT[it.slot]+" · "+it.stat(); w.price=Math.max(20,(int)(it.value*2.8f*renownDisc())); return w; }
+    Ware itemWare(int lv,int rar){ Item it=Item.gen(rng,lv,rng.nextInt(5),rar); Ware w=new Ware(); w.kind=0; w.item=it; w.name=it.name; w.desc=Defs.SLOT[it.slot]+" · "+it.stat(); w.price=Math.max(20,(int)(it.value*2.8f*renownDisc()*(1f-0.05f*pk(Trees.U_FENCE)))); return w; }
     void spawnMerchant(){ if(active==null) return; for(Ev e:events) if(e.type==EV_MERCHANT) return; for(int tr=0;tr<20;tr++){ float a=rng.nextFloat()*6.28f,d=55f+rng.nextFloat()*55f,x=active.x+(float)Math.cos(a)*d,z=active.z+(float)Math.sin(a)*d; if(!world.walkable(x,z)) continue;
             int lv=Math.max(1,active.level); Ev e=new Ev(); e.type=EV_MERCHANT; e.x=x; e.z=z; e.y=world.height(x,z); e.ttl=420f; e.wares=new ArrayList<>();
             e.wares.add(itemWare(lv+1,2)); e.wares.add(itemWare(lv+2,3)); e.wares.add(itemWare(lv+2,rng.nextFloat()<0.35f?4:3));
@@ -250,7 +250,7 @@ public final class Game {
         switch(w.kind){ case 0: giveItem(w.item); break; case 1: potions+=w.arg; break; case 2: { float[] a=new float[4]; a[w.arg]=w.arg==0?45f+8f*lv:w.arg==3?18f+3f*lv:32f+5f*lv; giveMat(a); break; }
             default: { float r=rng.nextFloat(); if(r<0.55f){ giveItem(Item.gen(rng,lv+2,rng.nextInt(5),3)); say("The sack holds a fine piece of gear!"); } else if(r<0.80f){ int g2=(int)(w.price*1.6f); gold+=g2; say("The sack clinks: "+g2+" gold!"); } else { gold+=(int)(w.price*0.3f); potions++; say("Mostly junk... and a potion."); } } }
         if(active!=null) snd(Sfx.COIN,active.x,active.z); return null; }
-    public boolean robMerchant(Ev e){ if(e==null||e.wares==null||active==null) return false; int lv=Math.max(1,active.level); int n=0; for(Ware w:e.wares) if(!w.sold&&w.kind==0&&n<2){ w.sold=true; giveItem(w.item); n++; } for(Ware w:e.wares) w.sold=true; gold+=30*lv; deed(-4f,"Robbed a travelling merchant"); e.ttl=Math.min(e.ttl,15f); merchant=null; spawnRaiders(3,lv+1,"The merchant's hired guards attack!"); return true; }
+    public boolean robMerchant(Ev e){ if(e==null||e.wares==null||active==null) return false; int lv=Math.max(1,active.level); int n=0; for(Ware w:e.wares) if(!w.sold&&w.kind==0&&n<2+(pk(Trees.U_KINGPIN)>0?1:0)){ w.sold=true; giveItem(w.item); n++; } for(Ware w:e.wares) w.sold=true; gold+=30*lv; if(pk(Trees.U_KINGPIN)==0) deed(-4f,"Robbed a travelling merchant"); e.ttl=Math.min(e.ttl,15f); merchant=null; spawnRaiders(3,lv+1,"The merchant's hired guards attack!"); return true; }
     // ---------- arena tournament ----------
     public int arenaWave,arenaWins; public float arenaCd; float arenaGap; World.Poi arenaPoi; final ArrayList<Unit> arenaFoes=new ArrayList<>();
     static final int[][] ARENA_WAVES={{Defs.BANDIT,Defs.GOBLIN,Defs.BANDIT,Defs.GOBLIN},{Defs.ORC,Defs.ORC,Defs.BARCHER,Defs.ORC},{Defs.TROLL,Defs.GUARD_UNIT,Defs.GUARD_UNIT,Defs.DMAGE}};
@@ -263,7 +263,7 @@ public final class Game {
         if(arenaGap>0f){ arenaGap-=dt; if(arenaGap<=0f&&arenaFoes.isEmpty()) arenaSpawn(); return; }
         for(int i=arenaFoes.size()-1;i>=0;i--) if(arenaFoes.get(i).dead) arenaFoes.remove(i);
         if(arenaFoes.isEmpty()){ if(arenaWave<3){ arenaWave++; arenaGap=3f; say("Round cleared! Catch your breath..."); }
-            else { int lv=Math.max(1,arenaPoi.level+2); int prize=arenaCost(arenaPoi)*3; gold+=prize; arenaWins++; arenaWave=0; arenaCd=300f; addXp(active,30L*lv); giveItem(Item.gen(rng,lv+2,rng.nextInt(5),3)); deed(1f,"Won the "+arenaPoi.name+" tournament"); say("TOURNAMENT CHAMPION! The crowd chants your name. Prize: "+prize+" gold and a trophy."); snd(Sfx.FANFARE,active.x,active.z); } } }
+            else { int lv=Math.max(1,arenaPoi.level+2); int prize=arenaCost(arenaPoi)*3; gold+=prize; arenaWins++; awardAllSkill("tournament champion"); arenaWave=0; arenaCd=300f; addXp(active,30L*lv); giveItem(Item.gen(rng,lv+2,rng.nextInt(5),3)); deed(1f,"Won the "+arenaPoi.name+" tournament"); say("TOURNAMENT CHAMPION! The crowd chants your name. Prize: "+prize+" gold and a trophy."); snd(Sfx.FANFARE,active.x,active.z); } } }
     // ---------- ruin delve (multi-floor dungeon crawl) ----------
     public int delveFloor,delves; public float delveCd; float delveGap; World.Poi delvePoi; final ArrayList<Unit> delveFoes=new ArrayList<>();
     public static final int DELVE_FLOORS=5;
@@ -279,7 +279,7 @@ public final class Game {
         if(f==3||f==5||f==4){ Item it=Item.gen(rng,lv+f,rng.nextInt(5),f==5?4:f==4?3:2+rng.nextInt(2)); giveItem(it); say("Floor "+f+" cleared: "+gg+" gold and "+it.name+"."); }
         else say("Floor "+f+" cleared: "+gg+" gold.");
         if(f==4){ potions+=2; giveMat(new float[]{0,0,10+4*lv,10+4*lv}); say("The vault holds potions and ore!"); }
-        if(f==5){ Item r=Item.gen(rng,lv+8,rng.nextInt(5),5); r.name="Relic of "+delvePoi.name; r.value*=3; giveItem(r); delves++; delveFloor=0; delveCd=360f; deed(0.5f,"Plundered the depths of "+delvePoi.name); say("THE DEPTHS ARE CONQUERED! You claim "+r.name+"."); snd(Sfx.FANFARE,active.x,active.z); } }
+        if(f==5){ Item r=Item.gen(rng,lv+8,rng.nextInt(5),5); r.name="Relic of "+delvePoi.name; r.value*=3; giveItem(r); delves++; awardAllSkill("conquered the depths"); delveFloor=0; delveCd=360f; deed(0.5f,"Plundered the depths of "+delvePoi.name); say("THE DEPTHS ARE CONQUERED! You claim "+r.name+"."); snd(Sfx.FANFARE,active.x,active.z); } }
     void delveTick(float dt){ if(delveCd>0) delveCd-=dt; if(delveFloor<=0||active==null) return;
         if(active.dead||active.down||Math.hypot(active.x-delvePoi.x,active.z-delvePoi.z)>160f){ delveFloor=0; delveCd=120f; for(Unit u:delveFoes) if(!u.dead) u.dead=true; delveFoes.clear(); say("You flee the ruins. Loot already won is kept."); return; }
         if(delveGap>0f){ delveGap-=dt; if(delveGap<=0f&&delveFoes.isEmpty()){ delveSpawn(); if(delveFoes.isEmpty()){ delveReward(); if(delveFloor>0){ delveFloor++; delveGap=3f; } } } return; }
@@ -293,10 +293,11 @@ public final class Game {
     float sneakSpeedOf(Unit u){ float v=u.am[Aug.A_SNEAKSPD]+0.10f*u.sk[Trees.S_LIGHT]; Unit l=leadHero(u); if(l!=null&&l!=u&&l.sk[Trees.S_COMPANY]>0) v=Math.max(v,(l.am[Aug.A_SNEAKSPD]+0.10f*l.sk[Trees.S_LIGHT])*0.5f*l.sk[Trees.S_COMPANY]); return v; }
     boolean isBeast(Unit t){ int c=t.cls; return t.kind==2&&(c==Defs.WOLF||c==Defs.BEAR||c==Defs.SPIDER||c==Defs.RAT||c==Defs.WASP||c==Defs.BULL||c==Defs.FOX||c==Defs.DEER||c==Defs.STAG||c==Defs.AUROCH||c==Defs.ALPACA); }
     float treeDmg(Unit src,Unit t,float dmg){ if(src==null||src==t) return dmg;
-        if(src.kind==0){ dmg*=1f+0.04f*src.sk[Trees.C_MASTERY]; Unit l=leadHero(src); if(l!=null&&l!=src) dmg*=1f+0.08f*l.sk[Trees.C_FORMATION]; if(src.sk[Trees.W_PRED]>0&&isBeast(t)) dmg*=1.35f; }
-        else if(src.kind==1||src.kind==3){ Unit l=leadHero(src); if(l!=null){ dmg*=1f+0.06f*l.sk[Trees.L_DRILL]+0.08f*l.sk[Trees.C_FORMATION]; if(l.sk[Trees.L_BANNER]>0&&l.hp<l.maxhp*0.3f) dmg*=1.3f; if(l.sk[Trees.W_PRED]>0&&isBeast(t)) dmg*=1.35f; } }
+        if(src.kind==0){ if(src.style()!=0) dmg*=1f+0.05f*src.sk[Trees.K_AIM]; if(t.kind==2&&(t.cls==Defs.SKELETON||t.cls==Defs.WRAITH)) dmg*=1f+0.15f*src.sk[Trees.P_SMITE]; if(src.sk[Trees.U_DIRTY]>0&&(t.stun>0||t.brokenT>0||t.slowT>0||t.bleedT>0)) dmg*=1f+0.15f*src.sk[Trees.U_DIRTY]; if(src.riding&&src.mv>0f) dmg*=1f+0.25f*src.sk[Trees.R_CHARGE]; dmg*=1f+0.04f*src.sk[Trees.C_MASTERY]; Unit l=leadHero(src); if(l!=null&&l!=src) dmg*=1f+0.08f*l.sk[Trees.C_FORMATION]; if(src.sk[Trees.W_PRED]>0&&isBeast(t)) dmg*=1.35f; }
+        else if(src.kind==1||src.kind==3){ Unit l=leadHero(src); if(l!=null){ dmg*=1f+0.06f*l.sk[Trees.L_DRILL]+0.08f*l.sk[Trees.C_FORMATION]; if(l.sk[Trees.L_BANNER]>0&&l.hp<l.maxhp*0.3f) dmg*=1.3f; if(l.riding) dmg*=1f+0.1f*l.sk[Trees.R_CAVALRY]; if(src.kind==3&&src.owner!=null&&src.owner.kind==0) dmg*=1f+0.1f*src.owner.sk[Trees.N_RISEN]; if(l.sk[Trees.W_PRED]>0&&isBeast(t)) dmg*=1.35f; } }
         if(t.kind==1||t.kind==3){ Unit l=leadHero(t); if(l!=null) dmg*=1f-Math.min(0.5f,0.08f*l.sk[Trees.L_VANGUARD]); }
-        if(t.kind==0){ Unit l=leadHero(t); if(l!=null&&l!=t&&false) dmg*=1f; }
+        if(t.kind==0){ if(t.riding||ridHit==t) dmg*=1f-0.06f*t.sk[Trees.R_HARDY]; ridHit=null; dmg*=1f-0.05f*t.sk[Trees.N_BONE]; }
+        if(t.kind!=2){ for(Unit hh:roster){ if(hh.sk[Trees.P_BEACON]>0&&!hh.dead&&!hh.down&&dist2xz(hh.x,hh.z,t.x,t.z)<225f){ dmg*=0.9f; break; } } }
         if(src.kind!=2&&t.kind==2&&t.pacT>0) t.pacT=0f;
         return dmg; }
     void treeAfter(Unit src,Unit t,float dmg){ if(src==null||src.kind!=0||dmg<=0) return; int r=src.sk[Trees.M_LINK]; if(r<=0) return; Unit best=null; float bf=1f; for(Unit o:units){ if(o.kind==2||o.dead||o.down||o==src||o.maxhp<=0||dist2xz(o.x,o.z,src.x,src.z)>400f) continue; float f=o.hp/o.maxhp; if(f<bf){ bf=f; best=o; } } if(best!=null&&bf<0.999f) best.hp=Math.min(best.maxhp,best.hp+dmg*0.04f*r); }
@@ -305,14 +306,20 @@ public final class Game {
     public static final String[] STANCE_NAME={"Follow","Hold","Charge","Ambush","Shield Wall"};
     public int nextStance(int cur){ for(int i=1;i<=5;i++){ int n=(cur+i)%5; if(stanceOk(n)) return n; } return cur; }
     public int skillSpent(Unit h){ int s=0; for(int v:h.sk) s+=v; return s; }
-    public int skillPoints(Unit h){ return Math.max(0,h.level-1-skillSpent(h)); }
+    public int skillPoints(Unit h){ return Math.max(0,h.level-1+h.skBonus-skillSpent(h)); }
+    public void awardSkillPoint(Unit h,String why){ if(h==null||h.kind!=0) return; h.skBonus++; say(h.name+" earns a skill point: "+why+"."); floatText(h.x,h.y+3f,h.z,"+1 skill point",0xffe080); }
+    void awardAllSkill(String why){ for(Unit h:roster) if(!h.dead) awardSkillPoint(h,why); }
     public int treeSpent(Unit h,int tree){ int s=0; for(int i=0;i<Trees.PER;i++) s+=h.sk[tree*Trees.PER+i]; return s; }
     public String perkBlock(Unit h,int perk){ if(h==null||h.kind!=0) return "Heroes only"; if(perk<0||perk>=Trees.NP) return "?"; if(h.sk[perk]>=Trees.MAX[perk]) return "Maxed"; int tr=Trees.tree(perk),req=Trees.TIER_REQ[Trees.tier(perk)]; if(treeSpent(h,tr)<req) return "Needs "+req+" points in "+Trees.TREE[tr]; if(skillPoints(h)<=0) return "No skill points"; return null; }
-    public boolean trainPerk(Unit h,int perk){ if(perkBlock(h,perk)!=null) return false; h.sk[perk]++; say(h.name+" learns "+Trees.NAME[perk]+(Trees.MAX[perk]>1?" (rank "+h.sk[perk]+")":"")+"."); snd(Sfx.LEVEL,h.x,h.z); fx(1,h.x,h.y,h.z,0,0,2.5f,0.8f,Trees.COL[Trees.tree(perk)]); return true; }
+    public boolean trainPerk(Unit h,int perk){ if(perkBlock(h,perk)!=null) return false; h.sk[perk]++; { float hf=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*hf); } say(h.name+" learns "+Trees.NAME[perk]+(Trees.MAX[perk]>1?" (rank "+h.sk[perk]+")":"")+"."); snd(Sfx.LEVEL,h.x,h.z); fx(1,h.x,h.y,h.z,0,0,2.5f,0.8f,Trees.COL[Trees.tree(perk)]); return true; }
     public int respecSkillCost(Unit h){ return 60*h.level; }
-    public boolean respecSkills(Unit h){ if(h==null||skillSpent(h)==0||gold<respecSkillCost(h)) return false; gold-=respecSkillCost(h); Arrays.fill(h.sk,0); if(sneakIn&&h==active){} if(h.team!=null&&h.team.stance>=3&&!stanceOk(h.team.stance)) h.team.stance=0; say(h.name+"'s skill trees are reset."); return true; }
+    public boolean respecSkills(Unit h){ if(h==null||skillSpent(h)==0||gold<respecSkillCost(h)) return false; gold-=respecSkillCost(h); Arrays.fill(h.sk,0); { float hf=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*hf); } if(h.team!=null&&h.team.stance>=3&&!stanceOk(h.team.stance)) h.team.stance=0; say(h.name+"'s skill trees are reset."); return true; }
     public boolean abilityUnlocked(Unit h,int i){ return h!=null&&h.kind==0&&h.sk[Trees.AB_PERK[i]]>0; }
     public int bribeCost(Unit h){ return 40*Math.max(1,h.level); }
+    void treeKill(Unit kr,Unit t){ if(kr==null||kr.kind!=0) return; int so=kr.sk[Trees.N_SOUL]; if(so>0) kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*0.015f*so);
+        int dr=kr.sk[Trees.N_DREAD]; if(dr>0) for(Unit o:units){ if(o==t||o.dead||o.kind!=2||o.boss||o.prey()||dist2xz(o.x,o.z,t.x,t.z)>64f) continue; o.pacT=Math.max(o.pacT,2f*dr); o.target=null; }
+        int hv=kr.sk[Trees.N_HARVEST]; if(hv>0&&rng.nextFloat()<0.12f*hv) spawnRisen(kr,t.x,t.z,20f); }
+    void spawnRisen(Unit owner,float x,float z,float life){ Unit s2=new Unit(); s2.kind=3; s2.cls=owner.cls; s2.level=owner.level; s2.name="Risen Dead"; s2.owner=owner; s2.x=x+rng.nextFloat()*2-1f; s2.z=z+rng.nextFloat()*2-1f; s2.y=world.height(s2.x,s2.z); s2.life=life*(1+owner.sk[Trees.N_LICH]); s2.speed=4.6f; s2.maxhp=computeMaxHp(s2)*1.4f; s2.hp=s2.maxhp; units.add(s2); fx(1,s2.x,s2.y+0.5f,s2.z,0,0,1.6f,0.7f,0x8040c0); }
     public boolean useAbility(Unit u,int i){ if(u==null||!abilityUnlocked(u,i)||u.abCd[i]>0||u.dead||u.down||u.stun>0) return false; boolean ok=false;
         switch(i){
             case 0: { for(Unit o:units){ if(o.dead||o.kind==2||o.team!=u.team) continue; o.smokeT=6f; fx(1,o.x,o.y+0.5f,o.z,0,0,2.2f,0.9f,0xb0b0c0); } for(Unit f:units){ if(f.kind!=2||f.dead||f.prey()||dist2xz(f.x,f.z,u.x,u.z)>22f*22f) continue; f.target=null; f.alert=0f; f.invT=0f; } floatText(u.x,u.y+2.8f,u.z,"VANISH",0xc0c0d0); snd(Sfx.BUFF,u.x,u.z); ok=true; break; }
@@ -320,7 +327,13 @@ public final class Game {
             case 2: { for(Unit o:units){ if(o.kind==2||o.dead||o.down||dist2xz(o.x,o.z,u.x,u.z)>625f) continue; o.hp=Math.min(o.maxhp,o.hp+o.maxhp*0.25f); o.warcry=Math.max(o.warcry,8f); cleanse(o); floatText(o.x,o.y+2.4f,o.z,"+rally",0xffe060); } fx(2,u.x,u.y,u.z,0,0,12f,0.8f,0xffe060); snd(Sfx.HORN,u.x,u.z); ok=true; break; }
             case 3: { for(int k=0;k<3;k++){ Unit w=makeFoe(Defs.WOLF,Math.max(1,u.level),u.x+rng.nextFloat()*4-2f,u.z+rng.nextFloat()*4-2f); w.kind=3; w.owner=u; w.name="Wild Wolf"; w.boss=false; w.target=null; w.life=30f; w.team=null; w.home=null; w.maxhp=w.maxhp*1.3f; w.hp=w.maxhp; units.add(w); } fx(2,u.x,u.y,u.z,0,0,4f,0.8f,0x60c060); ok=true; break; }
             case 4: { int c=bribeCost(u); if(gold<c){ say("Bribing them takes "+c+" gold."); return false; } int n=0; for(Unit f:units){ if(f.kind!=2||f.dead||f.boss||f.prey()||dist2xz(f.x,f.z,u.x,u.z)>256f) continue; f.pacT=20f; f.target=null; n++; } if(n==0){ say("Nobody here to bribe."); return false; } gold-=c; deed(-0.5f,"Bribed hostile foes"); floatText(u.x,u.y+2.8f,u.z,"-"+c+"g",0xffd040); ok=true; break; }
-            default: { u.surgeT=8f; u.sk1=0f; u.sk2=0f; fx(2,u.x,u.y,u.z,0,0,3f,0.8f,0x80c0ff); floatText(u.x,u.y+2.8f,u.z,"ARCANE SURGE",0x90c8ff); ok=true; }
+            case 5: { u.surgeT=8f; u.sk1=0f; u.sk2=0f; fx(2,u.x,u.y,u.z,0,0,3f,0.8f,0x80c0ff); floatText(u.x,u.y+2.8f,u.z,"ARCANE SURGE",0x90c8ff); ok=true; break; }
+            case 6: { Unit tg=nearestHostile(u,24f); if(tg==null){ say("No target in sight."); return false; } float D=atkDamage(u)*1.6f; for(Unit e:new ArrayList<>(units)){ if(e.kind!=2||e.dead||e.prey()||dist2xz(e.x,e.z,tg.x,tg.z)>36f) continue; hurt(u,e,D,0xe0d0a0,false); if(!e.dead) applyStatus(u,e,ST_BLEED,D); } for(int k=0;k<4;k++) fx(1,tg.x+rng.nextFloat()*8-4f,tg.y+0.3f,tg.z+rng.nextFloat()*8-4f,0,0,2f,0.6f,0xe0d0a0); floatText(u.x,u.y+2.8f,u.z,"RAIN OF ARROWS",0xe0d0a0); ok=true; break; }
+            case 7: { mods.put("fortify",180f); floatText(u.x,u.y+2.8f,u.z,"FORTIFY",0xa0b0c0); say("Your settlements brace for war (+50% defence, 3 min)."); ok=true; break; }
+            case 8: { for(int k=0;k<2;k++){ Unit b=makeFoe(Defs.BULL,Math.max(1,u.level),u.x+rng.nextFloat()*4-2f,u.z+rng.nextFloat()*4-2f); b.kind=3; b.owner=u; b.name="Stampeding Bull"; b.boss=false; b.target=null; b.life=25f; b.team=null; b.home=null; b.maxhp*=1.5f; b.hp=b.maxhp; units.add(b); } fx(2,u.x,u.y,u.z,0,0,4f,0.8f,0xc08050); ok=true; break; }
+            case 9: { int n=0; for(Unit h2:roster){ if(h2.down&&!h2.dead){ h2.down=false; h2.reviveT=0f; h2.hp=h2.maxhp*0.4f; n++; floatText(h2.x,h2.y+2.8f,h2.z,"RISEN",0xfff0a0); } } for(Unit o:units){ if(o.kind==2||o.dead||o.down||dist2xz(o.x,o.z,u.x,u.z)>900f) continue; o.hp=Math.min(o.maxhp,o.hp+o.maxhp*0.3f); cleanse(o); } fx(2,u.x,u.y,u.z,0,0,14f,1.0f,0xfff0a0); deed(0.5f,"Called down a miracle"); ok=true; break; }
+            case 10: { for(int k=0;k<5;k++) spawnRisen(u,u.x,u.z,30f); deed(-0.3f,"Raised the dead"); floatText(u.x,u.y+2.8f,u.z,"RISE!",0xb070e0); ok=true; break; }
+            default: { int n=0,tot=0; for(Unit f:new ArrayList<>(units)){ if(f.kind!=2||f.dead||f.boss||f.prey()||dist2xz(f.x,f.z,u.x,u.z)>100f) continue; int gg=10+f.level*4; tot+=gg; n++; f.target=u; f.stun=Math.max(f.stun,0.6f); } if(n==0){ say("Nobody to rob here."); return false; } gold+=tot; deed(-0.4f,"Plundered foes mid-fight"); floatText(u.x,u.y+2.8f,u.z,"+"+tot+"g HEIST",0xffd040); ok=true; }
         }
         if(ok){ u.abCd[i]=Trees.AB_CD[i]*(1f-0.03f*u.sk[Trees.M_FOCUS]); say(u.name+" uses "+Trees.NAME[Trees.AB_PERK[i]]+"."); }
         return ok; }
@@ -345,7 +358,7 @@ public final class Game {
     static final int[] ST_COL={0xff7030,0x80d0ff,0xd02030,0xe8e060,0xc0a060,0x60c040};
     static final float[] POISE_W={1f,1.2f,1.7f,0.9f,0.5f,0.6f,0.7f};
     static final float HEAVY_R=3.4f;
-    float hitHeavy=1f,comboHeavy=1f; boolean lastFin,chainRec;
+    Unit ridHit; float hitHeavy=1f,comboHeavy=1f; boolean lastFin,chainRec;
     boolean immuneTo(Unit t,int st){ if(t.kind!=2) return false; int c=t.cls; if((c==Defs.SKELETON||c==Defs.WRAITH||c==Defs.GOLEM)&&(st==ST_BLEED||st==ST_POISON)) return true; if((c==Defs.GOLEM||c==Defs.WRAITH)&&st==ST_CHILL) return true; if(c==Defs.WYVERN&&st==ST_BURN) return true; return false; }
     public boolean applyStatus(Unit src,Unit t,int st,float pw){
         if(t==null||t.dead||t.down||pw<=0) return false;
@@ -359,7 +372,7 @@ public final class Game {
             case ST_SUNDER: { fresh=t.sunderT<=0; t.sunderT=6f; break; }
             default: { fresh=t.poison<=0; t.poison=Math.max(t.poison,5f); t.poisonDps=Math.max(t.poisonDps,pw*0.2f); break; }
         }
-        if(t.kind==0&&t.sk[Trees.M_WARD]>0){ float wf=1f-0.12f*t.sk[Trees.M_WARD]; switch(st){ case ST_BURN: t.burnT*=wf; break; case ST_CHILL: t.slowT*=wf; break; case ST_BLEED: t.bleedT*=wf; break; case ST_SHOCK: t.shockT*=wf; break; case ST_SUNDER: t.sunderT*=wf; break; default: t.poison*=wf; } }
+        float wr=(t.kind==0?0.12f*t.sk[Trees.M_WARD]:0f)+(t.kind!=2?0.2f*lrk(t,Trees.P_PURIFY):0f); if(wr>0){ float wf=Math.max(0.1f,1f-wr); switch(st){ case ST_BURN: t.burnT*=wf; break; case ST_CHILL: t.slowT*=wf; break; case ST_BLEED: t.bleedT*=wf; break; case ST_SHOCK: t.shockT*=wf; break; case ST_SUNDER: t.sunderT*=wf; break; default: t.poison*=wf; } }
         if(fresh) floatText(t.x,t.y+2.9f,t.z,SE_NAME[st],ST_COL[st]);
         return true; }
     public void cleanse(Unit o){ if(o==null) return; o.burnT=0; o.slowT=0; o.bleedT=0; o.bleedStk=0; o.shockT=0; o.sunderT=0; o.poison=0; }
@@ -424,7 +437,7 @@ public final class Game {
     public String epithet(){ return Morality.EPITHET[moralTier()]; }
     /** Record a moral deed. Positive = honourable, negative = cruel. Gains shrink as you near the extremes. */
     public void deed(float amt,String why){
-        if(amt==0f) return; float old=align; float k=amt>0?1f-Math.max(0f,align)/140f:1f-Math.max(0f,-align)/140f; float app=amt*k; align=Math.max(-100f,Math.min(100f,align+app));
+        if(amt==0f) return; if(amt<0f) amt*=1f-0.25f*pk(Trees.U_SILVER); float old=align; float k=amt>0?1f-Math.max(0f,align)/140f:1f-Math.max(0f,-align)/140f; float app=amt*k; align=Math.max(-100f,Math.min(100f,align+app));
         deeds.add(0,String.format("%+.1f  %s",app,why)); while(deeds.size()>16) deeds.remove(deeds.size()-1);
         if(Math.abs(app)>=1f) say((app>0?"Honour +":"Shame ")+String.format("%.1f",app)+": "+why);
         if(active!=null) floatText(active.x,active.y+3.2f,active.z,String.format("%+.1f",app)+(app>0?" honour":" shame"),app>0?0x80e0ff:0xff6040);
@@ -619,8 +632,9 @@ public final class Game {
     // per-minute yield of a level-0 town by biome: food, timber, stone, iron
     static final float[][] YF={{0,0,0,0},{3,0,3,0},{8,3,1,0},{3,9,1,0.5f},{1,0,4,1.5f},{2,2,3,1},{1,1,8,4},{3,4,1,1.5f},{5,7,1,1},{6,2,2,1},{0,0,5,5},{0,0,4,6},{1,0,3,3},{4,5,3,2}};
     static final float[] TYPE_SCALE={1.0f,0.8f,0.5f,0.3f,0.6f};
-    public float[] yieldOf(World.Poi p,Own o){ float[] y=new float[4]; float k=TYPE_SCALE[Math.min(4,p.type)]*(1+0.3f*o.workshop)*(1+0.03f*p.level)*(1f+routeBonus(p.id)); for(int i=0;i<4;i++) y[i]=YF[p.biome][i]*k*(i==0?1.6f:1f); if(o.special==4) y[0]*=1.7f; else if(o.special==6){ y[3]*=1.5f; y[2]*=1.3f; } if(mods.containsKey("famine")) y[0]*=0.6f; if(mods.containsKey("harvest")) y[0]*=1.4f; return y; }
-    public int matCap(){ int c=300+80*ownedCount(); for(Own o:owned.values()) c+=120*o.keep; return c; }
+    public float[] yieldOf(World.Poi p,Own o){ float[] yy=yieldOf0(p,o); if(pk(Trees.T_CASTELLAN)>0) for(int i=0;i<4;i++) yy[i]*=1.15f; return yy; }
+    public float[] yieldOf0(World.Poi p,Own o){ float[] y=new float[4]; float k=TYPE_SCALE[Math.min(4,p.type)]*(1+0.3f*o.workshop)*(1+0.03f*p.level)*(1f+routeBonus(p.id)); for(int i=0;i<4;i++) y[i]=YF[p.biome][i]*k*(i==0?1.6f:1f); if(o.special==4) y[0]*=1.7f; else if(o.special==6){ y[3]*=1.5f; y[2]*=1.3f; } if(mods.containsKey("famine")) y[0]*=0.6f; if(mods.containsKey("harvest")) y[0]*=1.4f; return y; }
+    public int matCap(){ int c=300+80*ownedCount(); for(Own o:owned.values()) c+=120*o.keep; return (int)(c*(1f+0.15f*pk(Trees.T_GRANARY))); }
     static final int[][] MC={{0,10,25,0},{10,25,0,10},{0,20,10,0},{0,15,40,25},{0,30,20,15}};
     public int[] matCost(int kind,int lv){ int[] c=new int[4]; double m=Math.pow(1.5,lv); for(int i=0;i<4;i++) c[i]=(int)Math.round(MC[kind][i]*m); return c; }
     public boolean canPay(int[] c){ for(int i=0;i<4;i++) if(mat[i]+0.001f<c[i]) return false; return true; }
@@ -655,7 +669,8 @@ public final class Game {
     float incomeOf(World.Poi p,Own o){ float base=p.type==World.T_TOWN?9:p.type==World.T_VILLAGE?5:p.type==World.T_FORT?7:p.type==World.T_CAMP?3:2;
         return base*(1+0.35f*o.market)*(1+0.02f*p.level)*(1+(Terrain.GOLD[p.biome]-1f)*0.8f)*(o.special==3?1.55f:1f)*Morality.TAX_GOLD[taxPolicy]*(0.7f+0.5f*o.loy/100f)*modIncomeMul()*(1f+0.05f*pk(Trees.D_TAX)+0.10f*pk(Trees.D_PRINCE)); }
     public World.Poi findPoi(String id){ String[] s=id.split(","); return world.poiOfRegion(Integer.parseInt(s[0]),Integer.parseInt(s[1])); }
-    public float defenseOf(World.Poi p,Own o){ float d=25+o.walls*35+o.barracks*28+o.keep*45+p.level*5+o.stock()*(3+p.level)+(o.special==1?70:o.special==2?45:o.special==6?15:0);
+    public float defenseOf(World.Poi p,Own o){ float d=defenseOf0(p,o); d*=1f+0.08f*pk(Trees.T_MASON); d+=o.barracks*28f*0.25f*pk(Trees.T_DRILL); if(mods.containsKey("fortify")) d*=1.5f; return d; }
+    public float defenseOf0(World.Poi p,Own o){ float d=25+o.walls*35+o.barracks*28+o.keep*45+p.level*5+o.stock()*(3+p.level)+(o.special==1?70:o.special==2?45:o.special==6?15:0);
         for(Team t:teams) if(t.order==O_GARRISON&&p.id.equals(t.targetPoi)&&dist2xz(t.x,t.z,p.x,p.z)<30*30) for(Unit m:t.members) if(!m.dead&&!m.down) d+=4+m.level*(m.kind==0?5:2.5f); return d; }
 
     // ---------- main update ----------
@@ -778,7 +793,7 @@ public final class Game {
         if(!any){ int lost=gold/5; gold-=lost; say("Your heroes fell. You wake at "+lastRest+" ("+lost+"g lost)."); Team home=roster.get(0).team;
             for(Unit h:roster){ h.down=false;h.dead=false;h.hp=h.maxhp*0.6f; h.x=restX+rng.nextFloat()*2;h.z=restZ+rng.nextFloat()*2;h.y=world.height(h.x,h.z); if(h.team!=home) moveHero(h,home); }
             home.x=restX; home.z=restZ; home.order=O_HOLD; home.real=false; for(Unit m:home.members) removeUnit(m); materialize(home); setActive(roster.get(0)); for(Unit u:units) if(u.kind==2&&u.home==null) u.dead=true; for(Unit u:units) if(u.kind==2) u.target=null; }
-        for(Unit h:roster){ if(h.down){ h.reviveT-=dt; if(h.reviveT<=0){ h.down=false; h.hp=h.maxhp*0.4f; say(h.name+" gets back up."); } } }
+        for(Unit h:roster){ if(h.down){ h.reviveT-=dt*(1f+0.25f*lrk(h,Trees.P_SANCT)); if(h.reviveT<=0){ h.down=false; h.hp=h.maxhp*0.4f; say(h.name+" gets back up."); } } }
     }
     public void switchHero(int dir){
         if(roster.isEmpty()) return; int i=Math.max(0,roster.indexOf(active)); for(int k=1;k<=roster.size();k++){ Unit h=roster.get(((i+dir*k)%roster.size()+roster.size())%roster.size()); if(!h.dead&&!h.down){ setActive(h); return; } } }
@@ -962,7 +977,7 @@ public final class Game {
         float meat=MEAT[pi]*(0.85f+0.3f*rng.nextFloat())*(1f+0.05f*t.level)*(1f+(kr!=null?kr.am[Aug.A_MATS]:0f)+(kr!=null?0.04f*kr.tal[3]+0.15f*kr.sk[Trees.W_FORAGE]:0f)); float hide=meat*0.18f; float[] v={meat,hide,0,0}; giveMat(v);
         snd(Sfx.FOE_DIE,t.x,t.z); floatText(t.x,t.y+2.6f,t.z,"+"+(int)meat+" Food",0xe0c060); if(hide>=1f) floatText(t.x,t.y+3.3f,t.z,"+"+(int)hide+" Timber (hide)",0x70b050);
         int g=1+t.level; gold+=g; lootPop(t.x,t.y+1.2f,t.z,14,0); lootPop(t.x,t.y+1.2f,t.z,0,0); if(kr!=null) gainXp(kr,Math.max(2,(long)(Defs.FOE[t.cls].xp*(0.6f+0.1f*t.level)))); if(rng.nextFloat()<0.05f) say("A fine kill: the "+t.name+" feeds the camp."); }
-    void legendDrop(Unit killer,Unit t){
+    void legendDrop(Unit killer,Unit t){ awardSkillPoint(killer!=null&&killer.kind==0?killer:active,"felled a legend");
         int li=t.cls-Defs.LEG0; if(li<0||li>=6) return; int n=1+(rng.nextFloat()<0.4f?1:0)+(rng.nextFloat()<0.15f?1:0); rare[li]+=n;
         say("LEGENDARY TROPHY: "+n+" x "+Defs.RARE_NAME[li]+"! Use it to raise a special building or forge legendary gear.");
         floatText(t.x,t.y+3.4f,t.z,"+"+n+" "+Defs.RARE_NAME[li],Defs.RARE_COLOR[li]); for(int i=0;i<n+1;i++) lootPop(t.x,t.y+1.5f,t.z,13,li); float[] v={90,40,10,10}; giveMat(v); giveItem(Item.gen(rng,t.level+3,rng.nextInt(5),4)); if(active!=null) snd(Sfx.FANFARE,active.x,active.z); }
@@ -1159,7 +1174,7 @@ public final class Game {
         else if(st==1){ potions+=3; giveItem(Item.gen(rng,h.level+4,1+rng.nextInt(4),3)); say(h.name+" completes '"+QT[1]+"'! +3 potions, rare gear, and +10% HP / +7% damage."); }
         else { Item w=null; for(int i=0;i<80;i++){ w=Item.gen(rng,h.level+8,0,5); if(w.wtype==c.pref) break; } w.name=h.name+"'s Oath"; w.rarity=5; w.power*=1.25f; w.value*=3; Item old=h.gear[0]; h.gear[0]=w; if(old!=null) giveItem(old);
             say(h.name+" becomes a LEGEND! Wields "+w.name+" (+30% HP, +21% damage total)."); if(active!=null) snd(Sfx.FANFARE,active.x,active.z); }
-        h.qStage++; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*ratio); fx(1,h.x,h.y,h.z,0,0,5f,1.4f,0xffd040); snd(Sfx.LEVEL,h.x,h.z); if(h.qStage<3) newQuest(h); }
+        awardSkillPoint(h,"oath "+(st+1)+" fulfilled"); h.qStage++; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*ratio); fx(1,h.x,h.y,h.z,0,0,5f,1.4f,0xffd040); snd(Sfx.LEVEL,h.x,h.z); if(h.qStage<3) newQuest(h); }
     float terrMsgT;
     void enterTerrain(int nb){ if(time-terrMsgT<10f||nb==World.B_WATER||nb==World.B_SAND) return; terrMsgT=time; say(Terrain.name(nb)+": "+Terrain.TIP[nb]); }
     void terrainEffects(Unit u,float dt){
@@ -1172,7 +1187,7 @@ public final class Game {
     void envHurt(Unit t,float dmg,int color){ if(t.dead||t.down) return; t.hp-=dmg; t.flash=0.06f; floatText(t.x,t.y+2.2f,t.z,""+(int)Math.max(1,dmg),color); if(t.hp<=0){ if(!tryPhoenix(t)){ t.hp=0; die(null,t); } } }
     boolean step(Unit u,float dx,float dz,float dt,float speedMul){
         float len=(float)Math.sqrt(dx*dx+dz*dz); if(len<1e-4f) return false; dx/=len; dz/=len;
-        { if(u.riding) speedMul*=MOUNT_SPEED[u.mount]; else if(u.kind!=2){ Unit ld=u.kind==1&&u.owner!=null?u.owner:(u.team!=null?u.team.leader:null); if(ld!=null&&ld!=u&&ld.riding) speedMul*=MOUNT_SPEED[ld.mount]; } if(u.tal[2]>0) speedMul*=1f+0.03f*u.tal[2]; if(u.slowT>0) speedMul*=0.6f; if(u.blockHeld) speedMul*=0.5f; if(u.kind!=2){ int tr=lrk(u,Trees.W_TRAIL); if(tr>0) speedMul*=1f+0.03f*tr; } if(u.sneak) speedMul*=Math.min(1f,0.6f+sneakSpeedOf(u)); if(Aug.has(u,Aug.GALE)) speedMul*=1.25f; speedMul*=Math.max(0.3f,1f+u.am[Aug.A_SPEED]); if(Aug.has(u,Aug.LASTSTAND)&&u.hp<u.maxhp*0.25f) speedMul*=1.3f; }
+        { if(u.riding) speedMul*=MOUNT_SPEED[u.mount]*(1f+0.05f*u.sk[Trees.R_SADDLE]+(u.sk[Trees.R_SPUR]>0?0.25f:0f)); else if(u.kind!=2){ Unit ld=u.kind==1&&u.owner!=null?u.owner:(u.team!=null?u.team.leader:null); if(ld!=null&&ld!=u&&ld.riding) speedMul*=MOUNT_SPEED[ld.mount]; } if(u.tal[2]>0) speedMul*=1f+0.03f*u.tal[2]; if(u.slowT>0) speedMul*=0.6f; if(u.blockHeld) speedMul*=0.5f; if(u.kind!=2){ int tr=lrk(u,Trees.W_TRAIL); if(tr>0) speedMul*=1f+0.03f*tr; } if(u.sneak) speedMul*=Math.min(1f,0.6f+sneakSpeedOf(u)); if(Aug.has(u,Aug.GALE)) speedMul*=1.25f; speedMul*=Math.max(0.3f,1f+u.am[Aug.A_SPEED]); if(Aug.has(u,Aug.LASTSTAND)&&u.hp<u.maxhp*0.25f) speedMul*=1.3f; }
         { float sm=Terrain.SPEED[u.terr]; if(sm<1f&&u.kind==0){ sm=1-(1-sm)*(1-(u.terr==World.B_SWAMP||u.terr==World.B_JUNGLE?resist(u,3):0)); } { int pr=u.kind!=2?lrk(u,Trees.W_PATH):0; if(sm<1f&&pr>0) sm=1-(1-sm)*(1-0.25f*pr); } speedMul*=sm; }
         if(u.terr==World.B_ICE){ float k=Math.min(1f,dt*3.5f*(1+2*resist(u,2))); dx=u.vx+(dx-u.vx)*k; dz=u.vz+(dz-u.vz)*k; float l2=(float)Math.sqrt(dx*dx+dz*dz); if(l2>1e-3f){ dx/=l2; dz/=l2; } }
         u.vx=dx; u.vz=dz;
@@ -1182,7 +1197,7 @@ public final class Game {
 
     Unit nearestHostile(Unit u,float maxD){
         Unit best=null; float bd=maxD*maxD; boolean enemy=u.kind==2;
-        for(Unit o:units){ if(o.dead||o.down||o==u) continue; if(enemy==(o.kind==2)) continue; if(enemy&&o.smokeT>0) continue; if(o.prey()&&!huntsPrey(u)) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=dx*dx+dz*dz; float lim=enemy?maxD*Terrain.STEALTH[o.terr]*(Aug.has(o,Aug.WRAITH)?0.55f:1f)*Math.max(0.3f,1f-o.am[Aug.A_STEALTH])*sneakMul(u,o):maxD; if(d<lim*lim&&d<bd){bd=d;best=o;} }
+        for(Unit o:units){ if(o.dead||o.down||o==u) continue; if(enemy==(o.kind==2)) continue; if(enemy&&o.smokeT>0) continue; if(o.prey()&&!huntsPrey(u)) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=dx*dx+dz*dz; float lim=enemy?maxD*Terrain.STEALTH[o.terr]*(Aug.has(o,Aug.WRAITH)?0.55f:1f)*Math.max(0.3f,1f-o.am[Aug.A_STEALTH])*sneakMul(u,o)*((enemy&&isBeast(u))?Math.max(0.3f,1f-0.3f*lrk(o,Trees.R_FRIEND)):1f):maxD; if(d<lim*lim&&d<bd){bd=d;best=o;} }
         return best; }
 
     void aiEnemy(Unit u,float dt){
@@ -1242,14 +1257,14 @@ public final class Game {
         return nearestHostile(u,9)!=null; }
 
     // ---------- combat ----------
-    public void playerAttack(Unit u){ if(u.atkCd>0||u.stun>0||u.blockHeld) return; Unit t=pickTarget(u,u.range()+1.5f+(u.style()==0?0.5f:6f)); if(t!=null){ u.face=(float)Math.atan2(t.x-u.x,t.z-u.z); basicAttack(u,t);} else { u.atkCd=0.35f; u.attackAnim=0.25f; } }
+    public void playerAttack(Unit u){ if(u.atkCd>0||u.stun>0||u.blockHeld) return; Unit t=pickTarget(u,u.range()+1.5f+(u.style()==0?0.5f:6f+2f*u.sk[Trees.K_REACH])); if(t!=null){ u.face=(float)Math.atan2(t.x-u.x,t.z-u.z); basicAttack(u,t);} else { u.atkCd=0.35f; u.attackAnim=0.25f; } }
     Unit pickTarget(Unit u,float maxD){
         Unit best=null; float bs=1e9f; for(Unit o:units){ if(o.dead||o.kind!=2) continue; if(o.prey()&&!huntsPrey(u)) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=(float)Math.sqrt(dx*dx+dz*dz); if(d>maxD+o.radius()) continue;
             float ang=Math.abs(angDiff((float)Math.atan2(dx,dz),u.face)); float score=d+ang*3f; if(ang>1.6f&&d>2.5f) continue; if(score<bs){bs=score;best=o;} } return best; }
     static float angDiff(float a,float b){ float d=a-b; while(d>3.14159f) d-=6.28318f; while(d<-3.14159f) d+=6.28318f; return d; }
     void basicAttack(Unit u,Unit t){
-        float cd=u.kind==2?(u.boss?1.1f:1.3f): u.hc().cd; if(Aug.has(u,Aug.QUICK)) cd*=0.77f; cd/=Math.max(0.5f,1f+u.am[Aug.A_ATKSPD]); if(u.kind==0&&u.gear[0]!=null) cd*=Defs.WSPEED[u.gear[0].wtype]; if(u.kind==0&&u.gear[0]==null) cd=0.8f;
-        u.atkCd=cd*(u.kind==2?1f:1f); u.attackAnim=0.28f; float D=atkDamage(u)*(0.9f+0.2f*rng.nextFloat()); boolean crit=rng.nextFloat()<0.1f; if(crit) D*=1.7f; D=comboAttack(u,t,D);
+        float cd=u.kind==2?(u.boss?1.1f:1.3f): u.hc().cd; if(Aug.has(u,Aug.QUICK)) cd*=0.77f; if(u.kind!=2&&u.style()!=0) cd*=u.kind==0?1f-0.10f*u.sk[Trees.K_VOLLEY]:1f-0.15f*lrk(u,Trees.K_VOLLEY); cd/=Math.max(0.5f,1f+u.am[Aug.A_ATKSPD]); if(u.kind==0&&u.gear[0]!=null) cd*=Defs.WSPEED[u.gear[0].wtype]; if(u.kind==0&&u.gear[0]==null) cd=0.8f;
+        u.atkCd=cd*(u.kind==2?1f:1f); u.attackAnim=0.28f; float D=atkDamage(u)*(0.9f+0.2f*rng.nextFloat()); boolean crit=rng.nextFloat()<0.1f+0.04f*u.sk[Trees.K_CRIT]; if(crit) D*=1.7f+(u.style()!=0&&u.sk[Trees.K_HEAD]>0?0.5f:0f); D=comboAttack(u,t,D);
         int st=u.style(); if(u.kind==1) st=u.soldierStyle==1&&u.hc().style==0?(u.hc().style):u.hc().style;
         if(st==0){ hitHeavy=comboHeavy; hurt(u,t,D,crit?0xffc040:0xffffff,crit); hitHeavy=1f; weaponProc(u,t,D,lastFin); }
         else { Proj p=new Proj(); p.x=u.x;p.y=u.y+1.4f;p.z=u.z; float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; float sp=st==1?24f:18f; p.vx=dx/d*sp;p.vz=dz/d*sp; p.dmg=D; p.friendly=u.ally(); p.life=1.2f; p.color=st==1?0xd8c090:0xc080ff; p.type=st; p.src=u; projs.add(p); }
@@ -1257,7 +1272,7 @@ public final class Game {
     public void hurt(Unit src,Unit t,float dmg,int color,boolean crit){
         if(t.dead||t.down) return; boolean unaware0=t.kind==2&&t.target==null; if(t.sneak&&src!=null&&t.kind!=2&&dmg>0){ if(t==active) sneakIn=false; t.sneak=false; } if(t.iframe>0&&src!=null&&src!=t&&dmg>0){ if(t.counterT<=0){ t.counterT=3f; t.rollCd=Math.min(t.rollCd,0.5f); floatText(t.x,t.y+2.6f,t.z,"PERFECT DODGE",0xffe080); } else floatText(t.x,t.y+2.2f,t.z,"dodge",0xc0ffc0); return; }
         if(t.blockHeld&&src!=null&&src!=t&&dmg>0&&t.kind!=2&&frontal(t,src)){ if(t.blockT<0.28f+0.08f*t.sk[Trees.C_PARRY]){ t.counterT=3f; t.rollCd=0f; floatText(t.x,t.y+2.6f,t.z,"PARRY!",0xffe080); fx(2,t.x,t.y+1f,t.z,0,0,2.5f,0.4f,0xffe080); if(src.kind==2){ src.staggerImm=0f; stagger(src); } return; } dmg*=0.3f; floatText(t.x,t.y+2.2f,t.z,"blocked",0xc0d0ff); if(hitHeavy>=3f){ hitHeavy=1f; stagger(t); floatText(t.x,t.y+3.1f,t.z,"GUARD BROKEN",0xff8060); } }
-        int attLv=src!=null?src.level:t.level; if(t.riding&&dmg>0){ t.riding=false; t.dismountT=8f; say(t.name+" is thrown from the saddle!"); } if(src!=null&&src.kind==0&&src.tal[0]>0) dmg*=1f+0.05f*src.tal[0]; if(t.kind==0&&t.tal[4]>0) dmg*=1f-0.04f*t.tal[4]; dmg*=moralDmgMul(src,t); dmg=treeDmg(src,t,dmg); if(t.shockT>0) dmg*=1.15f; if(t.brokenT>0) dmg*=1.3f;
+        int attLv=src!=null?src.level:t.level; if(t.riding&&dmg>0){ ridHit=t; if(t.sk[Trees.R_HARDY]>0&&rng.nextFloat()<0.25f*t.sk[Trees.R_HARDY]){ floatText(t.x,t.y+2.6f,t.z,"holds the saddle",0xc0a060); } else { t.riding=false; t.dismountT=8f; say(t.name+" is thrown from the saddle!"); } } if(src!=null&&src.kind==0&&src.tal[0]>0) dmg*=1f+0.05f*src.tal[0]; if(t.kind==0&&t.tal[4]>0) dmg*=1f-0.04f*t.tal[4]; dmg*=moralDmgMul(src,t); dmg=treeDmg(src,t,dmg); if(t.shockT>0) dmg*=1.15f; if(t.brokenT>0) dmg*=1.3f;
         if(Aug.any(t)||Aug.any(src)||t.markT>0||bannerNear(src)){ dmg=augHurt(src,t,dmg); if(dmg<0) return; }
         float a=armor(t); float red=a/(a+25+5*attLv); if(t.guard>0) red=Math.min(0.9f,red+0.55f); dmg*=(1-Math.min(0.85f,red)); dmg=combatHit(src,t,dmg,crit);
         t.hp-=dmg; t.flash=0.12f; if(t.hitT<=0&&dmg>=t.maxhp*0.04f) t.hitT=0.5f; snd(crit?Sfx.CRIT:Sfx.HIT,t.x,t.z); t.lastDmgT=0; floatText(t.x,t.y+2.2f,t.z,(crit?"!":"")+(int)Math.max(1,dmg),t.ally()?0xff6060:color);
@@ -1269,7 +1284,7 @@ public final class Game {
     void die(Unit killer,Unit t){
         if(t.prey()){ huntKill(killer,t); return; }
         if(t.kind==2){ t.dead=true; kills++; popX=t.x; popY=t.y+1.2f; popZ=t.z; popOn=true; { int b=Math.max(0,Math.min(13,t.terr)); float m=(t.boss?6f:0.35f)*(0.6f+0.1f*t.level); if(t.home==null||t.boss) { float[] d=new float[4]; for(int i=0;i<4;i++) d[i]=YF[b][i]*m*(i==0?0.8f:0.5f)*(rng.nextFloat()<0.5f?1f:0f); { Unit km=killer!=null&&killer.kind==0?killer:active; float mm=(Aug.has(km,Aug.TREASURE)?1.3f:1f)*(1f+km.am[Aug.A_MATS]); if(mm!=1f) for(int i=0;i<4;i++) d[i]*=mm; } giveMat(d); } } snd(Sfx.FOE_DIE,t.x,t.z); snd(Sfx.COIN,t.x,t.z); Defs.Foe f=t.fc(); questKill(t); long xp=(long)(f.xp*(0.8f+0.2f*t.level)*(t.boss?4:1)*Terrain.XP[t.terr]); gainXp(killer!=null&&killer.kind==0?killer:active,xp);
-            int g=(int)((2+t.level*1.5f)*f.xp/10f*(0.6f+0.8f*rng.nextFloat())*(t.boss?3:1)*Terrain.GOLD[t.terr]); { Unit kr=killer!=null&&killer.kind==0?killer:active; if(Aug.has(kr,Aug.MIDAS)) g=(int)(g*1.5f); g=(int)(g*(1f+kr.am[Aug.A_GOLD])); g=(int)(g*(1f+0.06f*kr.tal[3]+0.06f*kr.sk[Trees.D_FORTUNE])); if(kr.am[Aug.A_KILLHEAL]>0) kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*kr.am[Aug.A_KILLHEAL]); if(Aug.has(kr,Aug.SOUL)){ kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*0.15f); kr.sk1=kr.sk2=0; } } gold+=g; floatText(t.x,t.y+2.8f,t.z,"+"+g+"g",0xffd040); bountyKill(t); if(t.aug[0]>=0) grantRune(t.aug[0],t); if(t.aug[1]>=0) grantRune(t.aug[1],t); if(t.home!=null&&t.home.equals("march:rival")){ gainXp(active,(long)(t.level*60)); say("The rival wielder falls!"); }
+            int g=(int)((2+t.level*1.5f)*f.xp/10f*(0.6f+0.8f*rng.nextFloat())*(t.boss?3:1)*Terrain.GOLD[t.terr]); { Unit kr=killer!=null&&killer.kind==0?killer:active; if(Aug.has(kr,Aug.MIDAS)) g=(int)(g*1.5f); g=(int)(g*(1f+kr.am[Aug.A_GOLD])); g=(int)(g*(1f+0.06f*kr.tal[3]+0.06f*kr.sk[Trees.D_FORTUNE])); if(killer!=null&&killer.kind!=0&&killer.kind!=2) g=(int)(g*(1f+0.15f*lrk(killer,Trees.U_CREW))); if(kr.am[Aug.A_KILLHEAL]>0) kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*kr.am[Aug.A_KILLHEAL]); treeKill(kr,t); if(Aug.has(kr,Aug.SOUL)){ kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*0.15f); kr.sk1=kr.sk2=0; } } gold+=g; floatText(t.x,t.y+2.8f,t.z,"+"+g+"g",0xffd040); bountyKill(t); if(t.aug[0]>=0) grantRune(t.aug[0],t); if(t.aug[1]>=0) grantRune(t.aug[1],t); if(t.home!=null&&t.home.equals("march:rival")){ gainXp(active,(long)(t.level*60)); say("The rival wielder falls!"); }
             Unit kl=killer!=null&&killer.kind==0?killer:active; float dc=t.boss?1f:(0.14f+Terrain.LOOT[t.terr])*(Aug.has(kl,Aug.TREASURE)?1.3f:1f)*(1f+kl.am[Aug.A_LOOT]); float bf=(Aug.has(kl,Aug.BLAST)?0.4f:0f)+kl.am[Aug.A_BLAST]; if(bf>0&&!augRec){ augRec=true; try{ float bd=t.maxhp*bf; fx(1,t.x,t.y,t.z,0,0,6f,0.8f,0xff5000); for(Unit o:new ArrayList<>(units)){ if(o==t||o.dead||o.down||o.kind!=2||dist2xz(o.x,o.z,t.x,t.z)>36f) continue; hurt(kl,o,bd,0xff5000,false); } } finally { augRec=false; } }  if(rng.nextFloat()<dc){ int rar=t.boss?Math.max(1,rng.nextInt(5)):-1; giveItem(Item.gen(rng,t.level+(t.boss?2:0),rng.nextInt(5),rar)); }
             if(rng.nextFloat()<0.05f) { potions++; lootPop(t.x,t.y+1.2f,t.z,16,0); say("Found a healing potion."); }
             if(t.boss) say("The "+t.name+" is slain!"); if(Defs.isLegend(t.cls)) legendDrop(killer,t); popOn=false; { int nc=t.boss?5:2; for(int i=0;i<nc;i++) lootPop(t.x,t.y+1.2f,t.z,0,0); if(t.boss) lootPop(t.x,t.y+1.5f,t.z,1,0); } }
@@ -1285,7 +1300,7 @@ public final class Game {
             for(Unit u:units){ if(u.dead||u.down||u.ally()==p.friendly) continue; float dx=u.x-p.x,dz=u.z-p.z; float r=u.radius()+0.5f; if(dx*dx+dz*dz<r*r){ hit=true; break; } }
             if(hit||p.life<=0){
                 if(p.aoe>0){ for(Unit u:new ArrayList<>(units)){ if(u.dead||u.down||u.ally()==p.friendly) continue; float dx=u.x-p.x,dz=u.z-p.z; if(dx*dx+dz*dz<p.aoe*p.aoe){ hurt(p.src,u,p.dmg,0xff8030,false); if(p.type==3&&!u.dead&&!u.down) applyStatus(p.src,u,ST_BURN,p.dmg); } } fx(2,p.x,world.height(p.x,p.z),p.z,0,0,p.aoe,0.5f,0xff6020); }
-                else if(hit){ for(Unit u:units){ if(u.dead||u.down||u.ally()==p.friendly) continue; float dx=u.x-p.x,dz=u.z-p.z; float r=u.radius()+0.5f; if(dx*dx+dz*dz<r*r){ hurt(p.src,u,p.dmg,0xffffff,false); break; } } }
+                else if(hit){ for(Unit u:units){ if(u.dead||u.down||u.ally()==p.friendly) continue; float dx=u.x-p.x,dz=u.z-p.z; float r=u.radius()+0.5f; if(dx*dx+dz*dz<r*r){ hurt(p.src,u,p.dmg,0xffffff,false); if(p.src!=null&&p.src.kind==0&&p.type==1&&p.src.sk[Trees.K_PIERCE]>0&&!u.dead&&rng.nextFloat()<0.15f*p.src.sk[Trees.K_PIERCE]) applyStatus(p.src,u,ST_BLEED,p.dmg); break; } } }
                 projs.remove(i); } }
     }
     void separate(){
@@ -1307,12 +1322,12 @@ public final class Game {
             float old=u.speed; for(int i=0;i<14;i++) step(u,dx,dz,0.02f,old*3.2f/old*4f); u.face=(float)Math.atan2(dx,dz);
             for(Unit e:enemiesWithin(u,2.8f,20)){ hurt(u,e,D*1.5f,0xffa040,false); e.stun=Math.max(e.stun,0.9f); } fx(3,u.x,u.y,u.z,0,0,2.8f,0.3f,0xffa040); ok=true; break; }
         case Defs.GUARD: { u.guard=6f; for(Unit o:units) if(o.ally()&&!o.dead&&o!=u&&dist2(u,o)<36) o.guard=Math.max(o.guard,3f); fx(2,u.x,u.y,u.z,0,0,2.5f,0.8f,0x80c0ff); ok=true; break; }
-        case Defs.HEAL: { boolean any=false; float amt=30+u.level*8+0.2f*u.maxhp; for(Unit o:units){ if(!o.ally()||o.dead||o.down||dist2(u,o)>100) continue; cleanse(o); if(o.hp<o.maxhp){ any=true; o.hp=Math.min(o.maxhp,o.hp+amt); floatText(o.x,o.y+2.4f,o.z,"+"+(int)amt,0x60ff60); } } if(!any) return false; fx(2,u.x,u.y,u.z,0,0,9f,0.6f,0x60ff90); ok=true; break; }
+        case Defs.HEAL: { boolean any=false; float amt=(30+u.level*8+0.2f*u.maxhp)*(1f+0.12f*u.sk[Trees.P_MEND]); for(Unit o:units){ if(!o.ally()||o.dead||o.down||dist2(u,o)>100) continue; cleanse(o); if(o.hp<o.maxhp){ any=true; o.hp=Math.min(o.maxhp,o.hp+amt); floatText(o.x,o.y+2.4f,o.z,"+"+(int)amt,0x60ff60); } } if(!any) return false; fx(2,u.x,u.y,u.z,0,0,9f,0.6f,0x60ff90); ok=true; break; }
         case Defs.VOLLEY: { float base=nt!=null?(float)Math.atan2(nt.x-u.x,nt.z-u.z):u.face; for(int i=-3;i<=3;i++){ Proj p=new Proj(); float a=base+i*0.13f; p.x=u.x;p.y=u.y+1.4f;p.z=u.z; p.vx=(float)Math.sin(a)*24f;p.vz=(float)Math.cos(a)*24f; p.dmg=D*0.75f; p.friendly=true; p.life=0.8f; p.color=0xd8c090; p.type=1; p.src=u; projs.add(p);} u.face=base; ok=true; break; }
         case Defs.FIREBALL: { if(nt==null) return false; Proj p=new Proj(); float dx=nt.x-u.x,dz=nt.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; p.x=u.x;p.y=u.y+1.4f;p.z=u.z; p.vx=dx/d*16f;p.vz=dz/d*16f; p.dmg=D*2.2f; p.aoe=4f; p.friendly=true; p.life=1.4f; p.color=0xff6020; p.type=3; p.src=u; projs.add(p); u.face=(float)Math.atan2(dx,dz); ok=true; break; }
         case Defs.BACKSTAB: { Unit t=nearestHostile(u,10); if(t==null) return false; float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; u.x=t.x+dx/d*1.4f; u.z=t.z+dz/d*1.4f; u.face=(float)Math.atan2(-dx,-dz); hurt(u,t,D*3f,0xff4040,true); applyStatus(u,t,ST_BLEED,D); applyStatus(u,t,ST_BLEED,D); fx(2,u.x,u.y,u.z,0,0,1.5f,0.3f,0x303040); ok=true; break; }
-        case Defs.SUMMON: { for(int i=0;i<2;i++){ Unit s2=new Unit(); s2.kind=3;s2.cls=u.cls;s2.level=u.level;s2.name="Risen Dead";s2.owner=u; s2.x=u.x+rng.nextFloat()*3-1.5f;s2.z=u.z+rng.nextFloat()*3-1.5f;s2.y=world.height(s2.x,s2.z); s2.life=40f; s2.speed=4.6f; s2.maxhp=computeMaxHp(s2)*1.4f; s2.hp=s2.maxhp; units.add(s2);} fx(2,u.x,u.y,u.z,0,0,3f,0.8f,0x8040c0); ok=true; break; }
-        case Defs.DRAIN: { List<Unit> l=enemiesWithin(u,8f,3); if(l.isEmpty()) return false; float tot=0; for(Unit e:l){ float b=e.hp; hurt(u,e,D*1.1f,0xb040ff,false); applyStatus(u,e,ST_CHILL,D); tot+=Math.max(0,b-Math.max(0,e.hp)); fx(4,u.x,u.y+1.2f,u.z,e.x,e.z,0.2f,0.3f,0xb040ff);} u.hp=Math.min(u.maxhp,u.hp+tot*0.5f); ok=true; break; }
+        case Defs.SUMMON: { for(int i=0;i<2;i++){ Unit s2=new Unit(); s2.kind=3;s2.cls=u.cls;s2.level=u.level;s2.name="Risen Dead";s2.owner=u; s2.x=u.x+rng.nextFloat()*3-1.5f;s2.z=u.z+rng.nextFloat()*3-1.5f;s2.y=world.height(s2.x,s2.z); s2.life=40f*(1+u.sk[Trees.N_LICH]); s2.speed=4.6f; s2.maxhp=computeMaxHp(s2)*1.4f; s2.hp=s2.maxhp; units.add(s2);} fx(2,u.x,u.y,u.z,0,0,3f,0.8f,0x8040c0); ok=true; break; }
+        case Defs.DRAIN: { List<Unit> l=enemiesWithin(u,8f,3); if(l.isEmpty()) return false; float tot=0; for(Unit e:l){ float b=e.hp; hurt(u,e,D*1.1f,0xb040ff,false); applyStatus(u,e,ST_CHILL,D); tot+=Math.max(0,b-Math.max(0,e.hp)); fx(4,u.x,u.y+1.2f,u.z,e.x,e.z,0.2f,0.3f,0xb040ff);} u.hp=Math.min(u.maxhp,u.hp+tot*0.5f*(1+u.sk[Trees.N_LICH])); ok=true; break; }
         case Defs.WARCRY: { for(Unit o:units) if(o.ally()&&!o.dead&&dist2(u,o)<144) o.warcry=8f; fx(2,u.x,u.y,u.z,0,0,12f,0.7f,0xff8040); ok=true; break; }
         case Defs.POISON: { List<Unit> l=enemiesWithin(u,6f,30); if(l.isEmpty()) return false; for(Unit e:l){ e.poison=6f; e.poisonDps=D*0.4f; } fx(2,u.x,u.y,u.z,0,0,6f,1.0f,0x60c040); ok=true; break; }
         case Defs.STORM: { List<Unit> l=enemiesWithin(u,14f,5); if(l.isEmpty()) return false; for(Unit e:l){ hurt(u,e,D*1.4f,0x80c0ff,false); applyStatus(u,e,ST_SHOCK,D); fx(4,e.x,e.y+6,e.z,e.x,e.z,0.3f,0.3f,0xa0d0ff);} ok=true; break; }
@@ -1474,7 +1489,7 @@ public final class Game {
         try{ JSONObject o=new JSONObject(); o.put("seed",world.seed); o.put("gold",gold); o.put("rare",new JSONArray(rare)); o.put("hunted",hunted); o.put("fished",fished); o.put("al",align); o.put("tx",taxPolicy); o.put("cd",conduct); { JSONArray da=new JSONArray(); for(String ds:deeds) da.put(ds); o.put("dd",da); } o.put("dlm",dilemma); o.put("dlT",dilemmaT); o.put("dr",dRealm); o.put("aw",arenaWins); o.put("dv",delves); o.put("amb",ambushes); o.put("mb",boughtFromMerchants); { JSONArray ma=new JSONArray(),ta2=new JSONArray(); for(int q=0;q<mercyN.length;q++){ ma.put(mercyN[q]); ta2.put(terrorN[q]); } o.put("mn",ma); o.put("tn",ta2); } o.put("ld",lastDilemma); o.put("fm",flagMin); { JSONArray fa=new JSONArray(); for(String fl:flags) fa.put(fl); o.put("fl",fa); JSONObject mo=new JSONObject(); for(Map.Entry<String,Float> e:mods.entrySet()) mo.put(e.getKey(),(double)e.getValue()); o.put("md",mo); JSONArray fo=new JSONArray(); for(float[] f:follows){ JSONArray q=new JSONArray(); q.put((int)f[0]); q.put((double)f[1]); q.put((int)f[2]); fo.put(q); } o.put("fo",fo); } o.put("pot",potions); o.put("kills",kills); o.put("time",time); o.put("play",playTime);
             { JSONArray ra=new JSONArray(),sa=new JSONArray(),ta=new JSONArray(); for(int r=0;r<rel.length;r++){ ra.put(rel[r]); sa.put(stance[r]); ta.put(taken[r]); } o.put("rel",ra); o.put("stn",sa); o.put("tkn",ta); o.put("relinit",relInit); }
             { { JSONArray ru=new JSONArray(); for(Rumor r:rumors) ru.put(r.kind+"|"+r.x+"|"+r.z+"|"+r.text); o.put("rum",ru); } try{ o.put("bty",new JSONArray(bountyJson())); }catch(JSONException e){} JSONArray bk=new JSONArray(); for(String s:bountyKeys) bk.put(s); o.put("bky",bk); o.put("ren",renown); } { JSONArray ma=new JSONArray(); for(int i=0;i<4;i++) ma.put((double)mat[i]); o.put("mat",ma); } { JSONArray ra=new JSONArray(),ca=new JSONArray(); for(int k:runes) ra.put(k); for(int k=0;k<Aug.N;k++) if(augClaimed[k]) ca.put(k); o.put("runes",ra); o.put("augc",ca); } { JSONArray sp=new JSONArray(); for(Map.Entry<Long,Float> e:spent.entrySet()) sp.put(e.getKey()+":"+(int)(float)e.getValue()); o.put("spent",sp); } { JSONArray pa=new JSONArray(),ha=new JSONArray(); for(int r=0;r<lordPower.length;r++) pa.put((double)lordPower[r]); for(Map.Entry<String,Integer> e:lordHeld.entrySet()) ha.put(e.getKey()+"|"+e.getValue()); o.put("lpw",pa); o.put("lhd",ha); o.put("lpi",powInit); JSONArray ua=new JSONArray(); for(Map.Entry<String,Float> e:lordUnrest.entrySet()) ua.put(e.getKey()+"|"+(int)(float)e.getValue()); o.put("lur",ua); } { JSONArray ra=new JSONArray(); for(Route r:routes) ra.put(r.a+"|"+r.b+"|"+(int)r.susp); o.put("rts",ra); } o.put("uid",uncivId);o.put("ucit",uncivCities);o.put("ugold",uncivGold);o.put("utech",uncivTechs);o.put("uturn",uncivTurns);o.put("crowned",crowned);o.put("empire",empire);o.put("kingdom",kingdom);o.put("rest",lastRest);o.put("rx",restX);o.put("rz",restZ);o.put("rs",recruitSeed);o.put("tseq",teamSeq);o.put("aseq",armySeq);
-            JSONArray hs=new JSONArray(); for(Unit h:roster){ JSONObject j=new JSONObject(); j.put("au",new JSONArray(new int[]{h.aug[0],h.aug[1]})); j.put("tl",new JSONArray(h.tal)); j.put("sk",new JSONArray(h.sk)); j.put("mt",h.mount); j.put("qs",h.qStage);j.put("qt",h.qType);j.put("qn",h.qNeed);j.put("qp",h.qProg);j.put("qm",h.qMask);j.put("qg",h.qTarget);j.put("n",h.name);j.put("c",h.cls);j.put("l",h.level);j.put("x",h.xp);j.put("hp",h.hp);j.put("down",h.down);
+            JSONArray hs=new JSONArray(); for(Unit h:roster){ JSONObject j=new JSONObject(); j.put("au",new JSONArray(new int[]{h.aug[0],h.aug[1]})); j.put("tl",new JSONArray(h.tal)); j.put("sk",new JSONArray(h.sk)); j.put("skb",h.skBonus); j.put("mt",h.mount); j.put("qs",h.qStage);j.put("qt",h.qType);j.put("qn",h.qNeed);j.put("qp",h.qProg);j.put("qm",h.qMask);j.put("qg",h.qTarget);j.put("n",h.name);j.put("c",h.cls);j.put("l",h.level);j.put("x",h.xp);j.put("hp",h.hp);j.put("down",h.down);
                 JSONArray g=new JSONArray(); for(int i=0;i<5;i++) g.put(h.gear[i]==null?JSONObject.NULL:h.gear[i].toJson()); j.put("g",g); hs.put(j); } o.put("heroes",hs);
             Unit act=active; if(act==null||act.kind!=0) act=act!=null&&act.team!=null&&act.team.leader!=null?act.team.leader:roster.get(0); o.put("act",roster.indexOf(act));
             JSONArray ts=new JSONArray(); for(Team t:teams){ JSONObject j=new JSONObject(); j.put("id",t.id);j.put("name",t.name);j.put("lead",t.leader!=null?roster.indexOf(t.leader):-1);j.put("order",t.order);j.put("stance",t.stance);j.put("tx",t.tx);j.put("tz",t.tz);j.put("x",t.x);j.put("z",t.z);j.put("tp",t.targetPoi==null?"":t.targetPoi);j.put("tt",t.targetTeam);
@@ -1494,7 +1509,7 @@ public final class Game {
             { JSONArray ra=o.optJSONArray("rts"); if(ra!=null) for(int i=0;i<ra.length();i++){ String[] kv=ra.getString(i).split("\\|"); if(kv.length==3){ Route r=new Route(); r.a=kv[0]; r.b=kv[1]; r.susp=Float.parseFloat(kv[2]); r.ambT=90f+g.rng.nextFloat()*90f; World.Poi pa=g.findPoi(r.a),pb=g.findPoi(r.b); r.dist=(pa!=null&&pb!=null)?g.routeDist(pa,pb):0f; g.routes.add(r); } } }
             g.uncivId=o.optString("uid","");g.uncivCities=o.optString("ucit","");g.uncivGold=o.optInt("ugold");g.uncivTechs=o.optInt("utech");g.uncivTurns=o.optInt("uturn");g.crowned=o.optBoolean("crowned");g.empire=o.optBoolean("empire");g.kingdom=o.optString("kingdom","Kingdom");g.lastRest=o.optString("rest","Mudgate");g.restX=(float)o.optDouble("rx",26);g.restZ=(float)o.optDouble("rz",26);g.recruitSeed=o.optInt("rs",1);g.teamSeq=o.optInt("tseq",1);g.armySeq=o.optInt("aseq",1);
             JSONArray hs=o.getJSONArray("heroes"); for(int i=0;i<hs.length();i++){ JSONObject j=hs.getJSONObject(i); Unit h=g.makeHero(j.getString("n"),j.getInt("c"),j.getInt("l")); h.xp=j.getLong("x");
-                h.mount=j.optInt("mt",0); { JSONArray tl=j.optJSONArray("tl"); if(tl!=null) for(int q=0;q<8&&q<tl.length();q++) h.tal[q]=tl.getInt(q); Aug.apply(h); } { JSONArray ska=j.optJSONArray("sk"); if(ska!=null) for(int q=0;q<Trees.NP&&q<ska.length();q++) h.sk[q]=ska.getInt(q); } { JSONArray au=j.optJSONArray("au"); if(au!=null&&au.length()>=2){ h.aug[0]=au.getInt(0); h.aug[1]=au.getInt(1); Aug.apply(h); } }
+                h.mount=j.optInt("mt",0); { JSONArray tl=j.optJSONArray("tl"); if(tl!=null) for(int q=0;q<8&&q<tl.length();q++) h.tal[q]=tl.getInt(q); Aug.apply(h); } { h.skBonus=j.optInt("skb",0); JSONArray ska=j.optJSONArray("sk"); if(ska!=null) for(int q=0;q<Trees.NP&&q<ska.length();q++) h.sk[q]=ska.getInt(q); } { JSONArray au=j.optJSONArray("au"); if(au!=null&&au.length()>=2){ h.aug[0]=au.getInt(0); h.aug[1]=au.getInt(1); Aug.apply(h); } }
                 JSONArray ga=j.getJSONArray("g"); for(int k=0;k<5;k++) if(!ga.isNull(k)) h.gear[k]=Item.fromJson(ga.getJSONObject(k)); h.maxhp=g.computeMaxHp(h); h.hp=Math.min(h.maxhp,(float)j.getDouble("hp")); h.down=j.optBoolean("down"); h.reviveT=10f; h.qStage=j.optInt("qs",0);h.qType=j.optInt("qt");h.qNeed=j.optInt("qn");h.qProg=j.optInt("qp");h.qMask=j.optInt("qm");h.qTarget=j.optString("qg",""); h.maxhp=g.computeMaxHp(h); h.hp=Math.min(h.maxhp,(float)j.getDouble("hp")); if(i>0&&h.qStage==0&&h.qNeed==0) g.newQuest(h); g.roster.add(h); }
             JSONArray ts=o.optJSONArray("teams");
             if(ts==null||ts.length()==0){ Team t=g.newTeam("Company"); for(Unit h:g.roster) g.addToTeam(t,h); t.leader=g.roster.get(0); t.x=g.restX; t.z=g.restZ; }
