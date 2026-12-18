@@ -17,7 +17,7 @@ public final class Game {
         public int squad; public float reviveT; public boolean down; public int soldierStyle;
         public boolean ally(){ return kind!=2; }
         public boolean prey(){ return kind==2&&Defs.isPrey(cls); }
-        public float amT,grazeT,fleeT,hitT; public boolean routed; public float wx,wz;
+        public float amT,grazeT,fleeT,hitT; public boolean routed; public float artCd,artAnim; public float wx,wz;
         public boolean isHero(){ return kind==0; }
         public Defs.Cls hc(){ return Defs.CLASS[cls]; }
         public Defs.Foe fc(){ return Defs.FOE[cls]; }
@@ -417,6 +417,30 @@ public final class Game {
         if(u.bleedT>0){ u.bleedT-=dt; u.bleedAcc+=u.bleedPw*0.10f*u.bleedStk*dt; if(u.bleedAcc>=1f){ float d=u.bleedAcc; u.bleedAcc=0; hurt(null,u,d,0xd02030,false); if(u.dead) return; } if(u.bleedT<=0){ u.bleedStk=0; u.bleedPw=0; } }
         u.stFxT-=dt; if(u.stFxT<=0){ u.stFxT=0.5f; if(active!=null&&dist2xz(u.x,u.z,active.x,active.z)<1600f){ int col=-1; if(u.burnT>0) col=ST_COL[0]; else if(u.slowT>0) col=ST_COL[1]; else if(u.bleedT>0) col=ST_COL[2]; else if(u.shockT>0) col=ST_COL[3]; else if(u.sunderT>0) col=ST_COL[4]; if(col>=0) fx(1,u.x+rng.nextFloat()-0.5f,u.y+0.5f+rng.nextFloat()*1.6f,u.z+rng.nextFloat()-0.5f,0,0,0.7f,0.6f,col); } } }
     void startHeavy(Unit u,Unit t){ u.windT=u.boss?0.95f:0.8f; u.windX=t.x; u.windZ=t.z; u.heavyCd=6f+rng.nextFloat()*5f; u.atkCd=0.5f; u.stFx2=0f; floatText(u.x,u.y+3.3f,u.z,"!!",0xff4030); }
+    public static final String[] ART_NAME={"Dash Strike","Cleave","Ground Slam","Impale","Flurry","Power Shot","Arcane Nova"};
+    public static final float[] ART_CD={7f,8f,10f,7f,6f,8f,12f};
+    public static final String[] ART_BLURB={"Lunge 4 m and cut the first foe for x1.8. Bleeds.","Sweep everything in front of you, x1.3, and sunder armour.","Smash the ground: 4.5 m, x1.4, heavy stagger and knockback.","Run a foe through along a 7 m line, x1.6 each. Bleeds.","Three fast stabs; x2.2 total, double from behind or on unaware foes.","A piercing shot: x2.6 to one foe, bleeds and punches through.","Blast everything within 6 m with a random element."};
+    public float artCdOf(Unit u){ return u.gear[0]==null?0f:ART_CD[Math.max(0,Math.min(6,u.gear[0].wtype))]*Math.max(0.4f,1f-0.08f*u.sk[Trees.C_MASTERY]-(u.sk[Trees.M_FOCUS]>0?0.04f*u.sk[Trees.M_FOCUS]:0f)); }
+    public boolean weaponArt(Unit u){
+        if(u==null||u.dead||u.down||u.stun>0||u.artCd>0||u.windT>0||u.riding||u.blockHeld||u.gear[0]==null||u.kind!=0) return false;
+        int wt=Math.max(0,Math.min(6,u.gear[0].wtype)); float D=atkDamage(u); float fx0=(float)Math.sin(u.face),fz0=(float)Math.cos(u.face); int hit=0; u.sneak=false; if(u==active) sneakIn=false;
+        ArrayList<Unit> tg=new ArrayList<>(); float reach=wt==3?7f:wt==5?24f:wt==6?6f:wt==2?4.5f:wt==1?3.6f:wt==4?2.6f:4.5f;
+        for(Unit o:units){ if(o.dead||o.kind!=2||(o.prey()&&!huntsPrey(u))) continue; float dx=o.x-u.x,dz=o.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz); float al=dx*fx0+dz*fz0, lat=Math.abs(dx*fz0-dz*fx0);
+            boolean in; switch(wt){ case 1: in=d<=reach+o.radius()&&al>-0.5f&&Math.abs(angDiff((float)Math.atan2(dx,dz),u.face))<1.1f; break; case 2: case 6: in=d<=reach+o.radius(); break; case 3: in=al>0&&al<=reach&&lat<1.3f+o.radius(); break; case 5: in=al>0&&al<=reach&&lat<1.4f+o.radius(); break; default: in=d<=reach+o.radius()&&al>-0.3f&&lat<2.2f+o.radius(); }
+            if(in) tg.add(o); }
+        if(tg.isEmpty()) return false;
+        Unit first=tg.get(0); for(Unit o:tg) if(dist2xz(o.x,o.z,u.x,u.z)<dist2xz(first.x,first.z,u.x,u.z)) first=o;
+        u.artCd=artCdOf(u); u.atkCd=Math.max(u.atkCd,0.6f); u.attackAnim=0.4f; u.artAnim=0.45f; floatText(u.x,u.y+3.2f,u.z,ART_NAME[wt],0xffe080);
+        switch(wt){
+            case 0: { float dx=first.x-u.x,dz=first.z-u.z,L=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; float mv=Math.max(0f,Math.min(4f,L-1.2f)); float nx=u.x+dx/L*mv,nz=u.z+dz/L*mv; if(world.walkable(nx,nz)){ u.x=nx; u.z=nz; u.y=world.height(nx,nz); if(u.team!=null&&u==active){ u.team.x=nx; u.team.z=nz; } } u.iframe=Math.max(u.iframe,0.25f); fx(1,u.x,u.y+1f,u.z,0,0,2f,0.25f,0xe0e8ff); hitHeavy=1.6f; hurt(u,first,D*1.8f,0xffffff,false); hit++; if(!first.dead) applyStatus(u,first,ST_BLEED,D*1.8f); break; }
+            case 1: for(Unit o:tg){ hitHeavy=1.4f; hurt(u,o,D*1.3f,0xffd0a0,false); hit++; if(!o.dead) applyStatus(u,o,ST_SUNDER,D); } fx(3,u.x+fx0*1.5f,u.y+1f,u.z+fz0*1.5f,0,0,3.6f,0.3f,0xffd0a0); break;
+            case 2: for(Unit o:tg){ hitHeavy=3f; hurt(u,o,D*1.4f,0xff9040,false); hit++; if(!o.dead) knock(u,o,1.8f); } fx(3,u.x,u.y+0.3f,u.z,0,0,4.5f,0.4f,0xff9040); break;
+            case 3: for(Unit o:tg){ hitHeavy=1.2f; hurt(u,o,D*1.6f,0xd0e0ff,false); hit++; if(!o.dead) applyStatus(u,o,ST_BLEED,D*1.6f); } break;
+            case 4: { boolean rear=!frontal(first,u)||(first.target==null); float each=D*(rear?4.4f:2.2f)/3f; for(int i=0;i<3;i++){ if(first.dead) break; hitHeavy=0.8f; hurt(u,first,each,0xe0e0e0,false); hit++; } if(!first.dead) applyStatus(u,first,ST_BLEED,D*2f); break; }
+            case 5: { hitHeavy=1.5f; hurt(u,first,D*2.6f,0xd8c090,true); hit++; if(!first.dead) applyStatus(u,first,ST_BLEED,D*2.6f); for(Unit o:tg) if(o!=first&&!o.dead&&hit<3){ hurt(u,o,D*1.3f,0xd8c090,false); hit++; } break; }
+            default: { int r=rng.nextInt(3); for(Unit o:tg){ hurt(u,o,D*1.5f,0xc080ff,false); hit++; if(!o.dead) applyStatus(u,o,r==0?ST_BURN:r==1?ST_CHILL:ST_SHOCK,D*1.5f); } fx(3,u.x,u.y+1f,u.z,0,0,6f,0.45f,0xc080ff); }
+        }
+        hitHeavy=1f; snd(Sfx.CRIT,u.x,u.z); return true; }
     void knock(Unit from,Unit t,float f){ if(t==null||t.dead||t.boss||t.riding) return; float dx=t.x-from.x,dz=t.z-from.z,d=(float)Math.sqrt(dx*dx+dz*dz); if(d<0.01f){ dx=1; dz=0; d=1; } float nx=t.x+dx/d*f,nz=t.z+dz/d*f; if(world.walkable(nx,nz)){ t.x=nx; t.z=nz; t.y=world.height(nx,nz); } }
     void moraleCheck(Unit t,Unit src){ if(t.kind!=2||t.boss||t.routed||t.prey()||t.cls>=23||t.cls==Defs.SKELETON||t.cls==Defs.WRAITH||t.cls==Defs.GOLEM||t.cls==Defs.GUARD_UNIT) return; if(t.hp>=t.maxhp*0.18f||rng.nextFloat()>0.6f) return; t.routed=true; t.fleeT=4f+rng.nextFloat()*2f; t.windT=0; floatText(t.x,t.y+3f,t.z,"flees!",0xc0c0ff); }
     void rout(Unit t){ if(t.kind!=2||!(t.boss||t.cls==Defs.WARLORD)) return; int n=0; for(Unit o:units){ if(o==t||o.dead||o.kind!=2||o.prey()||o.boss||o.routed||o.cls>=23||o.cls==Defs.SKELETON||o.cls==Defs.WRAITH||o.cls==Defs.GOLEM||dist2xz(o.x,o.z,t.x,t.z)>400f) continue; o.routed=true; o.fleeT=5f; o.windT=0; n++; } if(n>0) floatText(t.x,t.y+3.4f,t.z,"ROUT!",0xffd040); }
@@ -813,7 +837,7 @@ public final class Game {
 
     // ---------- unit update ----------
     void updateUnit(Unit u,float dt){
-        u.atkCd-=dt; u.sk1-=dt; u.sk2-=dt; u.stun-=dt; u.guard-=dt; u.warcry-=dt; u.flash-=dt; u.hitT-=dt; u.attackAnim-=dt; u.lastDmgT+=dt; u.mv-=dt;
+        u.atkCd-=dt; u.artCd-=dt; u.artAnim-=dt; u.sk1-=dt; u.sk2-=dt; u.stun-=dt; u.guard-=dt; u.warcry-=dt; u.flash-=dt; u.hitT-=dt; u.attackAnim-=dt; u.lastDmgT+=dt; u.mv-=dt;
         if(u.life>0){ u.life-=dt; if(u.life<=0){ u.dead=true; return; } }
         u.terrT-=dt; if(u.terrT<=0){ u.terrT=0.25f+0.1f*rng.nextFloat(); int nb=world.biome(u.x,u.z); if(u==active&&nb!=u.terr){ enterTerrain(nb); questTerrain(nb); } u.terr=nb; }
         if(u.kind!=2&&!u.down) terrainEffects(u,dt);
@@ -1233,7 +1257,7 @@ public final class Game {
         boolean huntLock=u.target!=null&&!u.target.dead&&u.target.prey()&&t!=null&&t.order==O_CAMP; if(u.target==null||u.target.dead||(!huntLock&&rng.nextFloat()<dt*0.7f)){ Unit tg=nearestHostile(u,scan); if(tg!=null&&stance!=2&&!attacking){ float rx=tg.x-refX,rz=tg.z-refZ; if(rx*rx+rz*rz>(scan+8)*(scan+8)) tg=null; } if(u.sneak&&tg!=null&&tg.target==null&&!tg.prey()) tg=null; u.target=tg; }
         Unit tg=u.target;
         if(tg!=null){ float dx=tg.x-u.x,dz=tg.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz); float range=u.range()+tg.radius();
-            if(d>range){ if(stance!=1||d<range+3) step(u,dx,dz,dt,1f); } else { u.face=(float)Math.atan2(dx,dz); if(u.atkCd<=0) basicAttack(u,tg); if(u.kind==0) autoSkills(u); }
+            if(d>range){ if(stance!=1||d<range+3) step(u,dx,dz,dt,1f); } else { u.face=(float)Math.atan2(dx,dz); if(u.kind==0&&u.atkCd<=0&&u.artCd<=0&&u.gear[0]!=null&&rng.nextFloat()<0.35f&&weaponArt(u)){ } else if(u.atkCd<=0) basicAttack(u,tg); if(u.kind==0) autoSkills(u); }
             return; }
         boolean marching=t!=null&&t.order!=O_HOLD;
         if(marching&&(isLead||lead==null||lead==u)){

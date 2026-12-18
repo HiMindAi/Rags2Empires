@@ -115,6 +115,7 @@ public final class HudView extends View {
         float ar=u(46); circleBtn(c,W-u(72),H-u(72),ar,"ATK",0xb03030,0,()->g.attackHeld=true,()->g.attackHeld=false,null);
         Defs.Cls cl=Defs.CLASS[a.cls];
         skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124));
+        if(a!=null&&!g.command&&a.gear[0]!=null) circleBtn(c,W-u(140),H-u(214),u(24),"Art",0x7a4a20,Math.max(0f,a.artCd)/Math.max(1f,g.artCdOf(a)),null,null,()->{ if(!g.weaponArt(g.active)) showToast(g.active.artCd>0?"Art recharging":"No foe in reach for "+Game.ART_NAME[Math.max(0,Math.min(6,g.active.gear[0].wtype))]); });
         if(a!=null&&!g.command) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
         if(a!=null&&!g.command){ int abn=0; for(int ai=0;ai<Trees.NT;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
         if(a!=null&&a.sneak&&!g.command) circleBtn(c,W-u(262),H-u(228),u(22),"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
