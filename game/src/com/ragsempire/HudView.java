@@ -91,6 +91,7 @@ public final class HudView extends View {
             txt(c,h.name.split(" ")[0]+" L"+h.level+(h.down?" ✝":"")+(h.team!=a.team?" ⚑":""),x+u(5),ry+u(12.5f),10,h.down?0xff6060:0xffffff); bar(c,x+u(92),ry+u(6),u(54),u(6),h.hp/h.maxhp,0x40d060);
             Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.active=h; h.hasGoal=false; } }); ry+=u(18.5f); }
         if(screen==S_NONE&&g.delveFloor>0) txt(c,"DELVE · Floor "+g.delveFloor+"/"+Game.DELVE_FLOORS+" · "+g.delveFoes.size()+" foes left",W/2f,u(84),13,0xff80c0ff,Paint.Align.CENTER,true);
+        if(screen==S_NONE&&g.arenaWave>0&&!g.command) circleBtn(c,W/2f+u(190),u(78),u(18),"Yield",0x7a3a2a,0,null,null,()->g.yieldArena("You yield the ring."));
         if(screen==S_NONE&&g.arenaWave>0) txt(c,"ARENA · Round "+g.arenaWave+"/3 · "+g.arenaFoes.size()+" foes left",W/2f,u(84),13,0xffff9060,Paint.Align.CENTER,true);
         if(screen==S_NONE){ int mt=g.moralTier(); rrect(c,x,ry,u(150),u(17),0x88101018,0x44000000|Morality.COLOR[mt]); txt(c,"\u2696 "+Morality.TIER[mt]+" "+String.format("%+d",Math.round(g.align)),x+u(5),ry+u(12.5f),10,0xff000000|Morality.COLOR[mt]); reg(x,ry,u(150),u(17),()->open(S_MORAL)); }
         // top centre

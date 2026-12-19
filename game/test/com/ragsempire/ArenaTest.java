@@ -11,5 +11,13 @@ public class ArenaTest { static int f=0; static void chk(boolean b,String m){ if
   // failure path: hero walks away
   Game h=Game.newGame(56); h.gold=100000; h.arenaCd=0; World.Poi tt=null; for(int rx=-8;rx<=8&&tt==null;rx++)for(int rz=-8;rz<=8&&tt==null;rz++){ World.Poi p=h.world.poiOfRegion(rx,rz); if(p!=null&&p.name!=null&&p.type==World.T_TOWN) tt=p; }
   h.active.x=tt.x+5; h.active.z=tt.z; for(Game.Unit u:new ArrayList<>(h.units)) if(u.kind==2) u.dead=true; h.startArena(tt); for(int i=0;i<80;i++){ keepAlive(h); h.update(0.05f); } chk(h.arenaWave>=1,"round running"); h.active.x=tt.x+400; for(int i=0;i<10;i++){ keepAlive(h); h.update(0.05f); } chk(h.arenaWave==0&&h.arenaFoes.isEmpty(),"fleeing ends it"); chk(h.arenaBlock(tt)!=null,"cooldown after flee");
+  // v84 ring: center fixed, foes spawn inside, clamp holds, yield forfeits
+  Game r=Game.newGame(57); r.gold=100000; r.arenaCd=0; World.Poi rp=null; for(int rx=-8;rx<=8&&rp==null;rx++)for(int rz=-8;rz<=8&&rp==null;rz++){ World.Poi p=r.world.poiOfRegion(rx,rz); if(p!=null&&p.name!=null&&p.type==World.T_TOWN) rp=p; }
+  r.active.x=rp.x+5; r.active.z=rp.z; for(Game.Unit u:new ArrayList<>(r.units)) if(u.kind==2) u.dead=true; float cx0=r.active.x,cz0=r.active.z; r.startArena(rp);
+  chk(Math.abs(r.arenaCx-cx0)<0.01f&&Math.abs(r.arenaCz-cz0)<0.01f,"arena center at start");
+  for(int i=0;i<120&&r.arenaFoes.isEmpty();i++){ keepAlive(r); r.update(0.05f); } chk(!r.arenaFoes.isEmpty(),"ring foes present");
+  for(Game.Unit u:r.arenaFoes){ float d=(float)Math.hypot(u.x-r.arenaCx,u.z-r.arenaCz); chk(d<=Game.ARENA_R,"foe inside ring d="+d); }
+  if(!r.arenaFoes.isEmpty()){ Game.Unit fu=r.arenaFoes.get(0); fu.x=r.arenaCx+40; r.arenaClamp(); chk(Math.hypot(fu.x-r.arenaCx,fu.z-r.arenaCz)<=Game.ARENA_R,"clamp pulls foe in"); }
+  r.yieldArena("test"); chk(r.arenaWave==0&&r.arenaFoes.isEmpty()&&r.arenaCd>0,"yield forfeits");
   Game l=Game.load(g.save()); chk(l.arenaWins==1,"wins saved");
   System.out.println("FAILS="+f); } }
