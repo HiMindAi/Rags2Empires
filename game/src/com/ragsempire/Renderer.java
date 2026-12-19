@@ -453,7 +453,15 @@ public final class Renderer implements GLSurfaceView.Renderer {
 
     // ---------------- ships, colonies ----------------
     private final HashMap<String,Chunk> shipMeshes=new HashMap<>(), campMeshes=new HashMap<>();
-    private Chunk shipMesh(Sea.Ship s){ String key=s.type+"|"+(s.team==0?0:1)+"|"+(s.ghost?1:0); Chunk c=shipMeshes.get(key); if(c!=null) return c; MB m=new MB(); buildShip(m,s.type,s.team,s.ghost); c=upload(m); shipMeshes.put(key,c); return c; }
+    private Chunk shipMesh(Sea.Ship s){ String key=s.type+"|"+(s.team==0?0:1)+"|"+(s.ghost?1:0)+"|"+s.legend; Chunk c=shipMeshes.get(key); if(c!=null) return c; MB m=new MB(); if(s.legend==2) buildLeviathan(m); else buildShip(m,s.type,s.team,s.ghost); c=upload(m); shipMeshes.put(key,c); return c; }
+    private void buildLeviathan(MB m){
+        int skin=0x2c5a4a,skin2=0x3a7060,belly=0x8ab09a;
+        m.cone(0,-1.2f,0,6.4f,7.5f,10,0,skin); m.cone(0,5.2f,-0.8f,3.4f,4.5f,8,0,skin2); m.box(0,0.4f,2.6f,5.4f,2.6f,3.6f,0,skin);
+        m.box(-1.9f,1.4f,4.2f,0.9f,0.9f,0.5f,0,0xffe060); m.box(1.9f,1.4f,4.2f,0.9f,0.9f,0.5f,0,0xffe060); m.box(-1.9f,1.4f,4.45f,0.3f,0.6f,0.2f,0,0x101010); m.box(1.9f,1.4f,4.45f,0.3f,0.6f,0.2f,0,0x101010);
+        for(int i=0;i<4;i++){ float a=-0.9f+i*0.6f; m.cone((float)Math.sin(a)*5f,0.2f,-3.5f+(float)Math.cos(a)*0.5f,0.7f,3.0f,4,0,skin2); }
+        for(int k=0;k<8;k++){ float a=k*0.7854f+0.2f; float ca=(float)Math.cos(a),sa=(float)Math.sin(a);
+            for(int j=0;j<8;j++){ float r=5.0f+j*1.25f; float h=(float)(Math.sin(j*0.5f+k)*1.2f)+0.3f+(j>4?(j-4)*0.9f:0f); float th=2.0f-j*0.22f; m.box(ca*r,h,sa*r,th,th,th*1.5f,-a,j%2==0?skin:belly); } }
+    }
     private void buildShip(MB m,int type,int team,boolean ghost){
         float L=Sea.LEN[type]; boolean fl=type==Sea.FLAG; float Wd=L*(type==Sea.COG||type==Sea.HULK?0.37f:type==Sea.LONGSHIP?0.25f:0.3f);
         int hull=ghost?0x5a7a80:fl?0x23232b:team==0?0x7a5230:0x3a2a22; int hull2=ghost?0x6a8a90:fl?0x33333c:team==0?0x8a6038:0x4a3228; int deck=ghost?0x7a9a9a:0xa88a58; int sail=ghost?0xb0d0d0:fl?0x1c1c22:team==0?0xf0e8d0:0x2c2c2c; int trim=fl?0xffd040:team==0?0xc03030:0xb02020;
