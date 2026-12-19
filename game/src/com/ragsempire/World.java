@@ -52,7 +52,11 @@ public final class World {
     public float temp(float x,float z){ return fbm(x/600f+50,z/600f-30,41,2); }
     public float forest(float x,float z){ return fbm(x/70f,z/70f,57,3); }
 
-    public float height(float x,float z){
+    /** moving ship decks (boarding): {cx,cz,halfLen,halfWid,cos,sin,y}. Walkable and flat while present. */
+    public volatile float[][] decks=new float[0][];
+    public float deckAt(float x,float z){ float[][] ds=decks; for(float[] d:ds){ float dx=x-d[0],dz=z-d[1]; float lf=dx*d[4]+dz*d[5], lt=-dx*d[5]+dz*d[4]; if(Math.abs(lf)<=d[2]&&Math.abs(lt)<=d[3]) return d[6]; } return Float.NaN; }
+    public float height(float x,float z){ if(decks.length>0){ float y=deckAt(x,z); if(y==y) return y; } return terrainHeight(x,z); }
+    public float terrainHeight(float x,float z){
         float h=baseH(x,z);
         Poi p=poiNear(x,z);
         if(p!=null){ float d=p.dist(x,z); float R0=22,R1=36;
@@ -114,7 +118,7 @@ public final class World {
     }
     boolean lavaNear(float x,float z){ return lava(x+4,z)||lava(x-4,z)||lava(x,z+4)||lava(x,z-4); }
     static int clamp(float v){ return v<0?0:v>255?255:(int)v; }
-    public boolean walkable(float x,float z){ return height(x,z)>-0.6f&&!lava(x,z); }
+    public boolean walkable(float x,float z){ if(decks.length>0&&deckAt(x,z)==deckAt(x,z)) return true; return terrainHeight(x,z)>-0.6f&&!lava(x,z); }
 
     // ---- regions & points of interest ------------------------------------
     public static int floorDiv(float v,int d){ return (int)Math.floor(v/d); }

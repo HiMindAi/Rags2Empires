@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -112,17 +112,18 @@ public final class HudView extends View {
         circleBtn(c,rx,u(180),u(21),new String[]{"Fol","Hold","Chg","Amb","Wall"}[Math.max(0,Math.min(4,stn))],0x504020,0,null,null,()->{ if(ptm!=null){ ptm.stance=g.nextStance(ptm.stance); showToast("Team: "+Game.STANCE_NAME[ptm.stance]); } });
         circleBtn(c,W-u(200),u(32),u(22),"Atlas",0x6a4a1a,0,null,null,()->{ open(S_ATLAS); });
         // action buttons
-        float ar=u(46); circleBtn(c,W-u(72),H-u(72),ar,"ATK",0xb03030,0,()->g.attackHeld=true,()->g.attackHeld=false,null);
+        final boolean helm=g.sea.sailing&&g.sea.boarding==null; float ar=u(46); circleBtn(c,W-u(72),H-u(72),ar,helm?"FIRE":"ATK",0xb03030,helm?Math.max(0f,Math.min(g.sea.flagship!=null?g.sea.flagship.cdL:0,g.sea.flagship!=null?g.sea.flagship.cdR:0))/3f:0,()->g.attackHeld=true,()->g.attackHeld=false,null);
         Defs.Cls cl=Defs.CLASS[a.cls];
-        skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124));
-        if(a!=null&&!g.command&&a.gear[0]!=null) circleBtn(c,W-u(140),H-u(214),u(24),"Art",0x7a4a20,Math.max(0f,a.artCd)/Math.max(1f,g.artCdOf(a)),null,null,()->{ if(!g.weaponArt(g.active)) showToast(g.active.artCd>0?"Art recharging":"No foe in reach for "+Game.ART_NAME[Math.max(0,Math.min(6,g.active.gear[0].wtype))]); });
-        if(a!=null&&!g.command) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
-        if(a!=null&&!g.command){ int abn=0; for(int ai=0;ai<Trees.NT;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
+        if(!helm){ skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124)); }
+        if(a!=null&&!g.command&&!helm&&a.gear[0]!=null) circleBtn(c,W-u(140),H-u(214),u(24),"Art",0x7a4a20,Math.max(0f,a.artCd)/Math.max(1f,g.artCdOf(a)),null,null,()->{ if(!g.weaponArt(g.active)) showToast(g.active.artCd>0?"Art recharging":"No foe in reach for "+Game.ART_NAME[Math.max(0,Math.min(6,g.active.gear[0].wtype))]); });
+        if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
+        if(a!=null&&!g.command&&!helm){ int abn=0; for(int ai=0;ai<Trees.NT;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
         if(a!=null&&a.sneak&&!g.command) circleBtn(c,W-u(262),H-u(228),u(22),"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
-        if(a!=null&&!g.command) circleBtn(c,W-u(262),H-u(172),u(24),"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak());
-        if(a!=null&&!g.command) circleBtn(c,W-u(262),H-u(112),u(26),"Block",a.blockHeld?0x4a7ab0:0x2a4a6a,0,()->g.blockHeldIn=true,()->g.blockHeldIn=false,null);
-        circleBtn(c,W-u(196),H-u(100),u(22),"♥"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); });
+        if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(262),H-u(172),u(24),"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak());
+        if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(262),H-u(112),u(26),"Block",a.blockHeld?0x4a7ab0:0x2a4a6a,0,()->g.blockHeldIn=true,()->g.blockHeldIn=false,null);
+        if(!helm) circleBtn(c,W-u(196),H-u(100),u(22),"♥"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); });
         if(a!=null&&a.mount>0&&!g.command) circleBtn(c,W-u(60),H-u(228),u(26),a.riding?"Dismount":a.dismountT>0?(int)Math.ceil(a.dismountT)+"s":"Ride",a.riding?0x2a6a8a:0x6a4a2a,0,null,null,()->g.toggleRide(g.active));
+        if(a!=null&&!g.command) seaButtons(c,g,a,helm);
         if((g.gatherTarget!=null||g.gathering)&&!g.command) circleBtn(c,W-u(60),H-u(160),u(26),g.gathering?"...":g.gatherLabel(),0x7a6a2a,g.gathering?1f-g.gatherProg:0,null,null,()->g.startGather());
         World.Poi hub=g.hub(); if(hub!=null&&!g.command) circleBtn(c,W-u(210),H-u(48),u(28),"Enter",0x2a7a3a,0,null,null,()->{ hubPoi=hub; open(S_HUB); });
         // joystick
@@ -179,6 +180,8 @@ public final class HudView extends View {
         case S_DILEMMA: drawDilemma(c,g); break;
         case S_MERCHANT: drawMerchant(c,g); break;
         case S_TREE: drawTree(c,g); break;
+        case S_PORT: drawPort(c,g); break;
+        case S_CAMP: drawCamp(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -316,6 +319,61 @@ public final class HudView extends View {
             ly+=rowH; }
         c.restore(); listEnd(Trees.PER*rowH);
     }
+
+    // ---------------- naval & colonies ----------------
+    World.Poi portPoi; Bases.Camp campSel;
+    void seaButtons(Canvas c,final Game g,final Game.Unit a,boolean helm){
+        final Sea sea=g.sea; Sea.Ship fl=sea.flagship;
+        if(helm){ Sea.Ship tg=sea.boardable();
+            if(tg!=null) { final boolean ok=sea.canBoard(tg); circleBtn(c,W-u(150),H-u(160),u(28),"Board",ok?0xa02020:0x553030,0,null,null,()->{ if(!g.sea.startBoarding()) showToast(g.sea.canBoard(g.sea.boardable())?"Cannot board":"Batter her below 60% hull first"); }); }
+            circleBtn(c,W-u(262),H-u(112),u(26),"Land",0x2a6a4a,0,null,null,()->{ g.sea.disembark(); });
+            drawSeaPanel(c,g); return; }
+        if(sea.boarding!=null){ circleBtn(c,W-u(262),H-u(112),u(26),"Cut",0x8a3a2a,0,null,null,()->g.sea.cutLoose()); drawSeaPanel(c,g); return; }
+        if(g.command) return;
+        if(sea.nearHelm()) circleBtn(c,W-u(60),H-u(292),u(26),"Helm",0x2a5a8a,0,null,null,()->{ if(!g.sea.takeHelm()) showToast("Cannot take the helm"); });
+        else if(sea.hasFlagship) circleBtn(c,W-u(60),H-u(292),u(26),"Ship",0x2a5a8a,Math.max(0f,sea.flagCd)/45f,null,null,()->{ g.sea.summon(); });
+        final Sea.Ship bs=g.bases.deployShip(); if(bs!=null&&g.bases.deployBlock(bs)==null) circleBtn(c,W-u(120),H-u(292),u(26),"Found",0x7a5a1a,0,null,null,()->{ Bases.Camp cc=g.bases.deploy(bs); if(cc!=null){ campSel=cc; } });
+        final Bases.Camp nc=g.bases.nearCamp(a.x,a.z,14f); if(nc!=null) circleBtn(c,W-u(180),H-u(292),u(26),"Camp",0x6a4a2a,0,null,null,()->{ campSel=nc; open(S_CAMP); }); }
+    void drawSeaPanel(Canvas c,Game g){ Sea sea=g.sea; Sea.Ship f=sea.flagship; if(f==null) return; float pw=u(250),ph=u(54),px=W/2-pw/2,py=u(8); rrect(c,px,py,pw,ph,0x99101820,0x55a0c0e0);
+        txt(c,f.name+"  ·  "+(int)f.hp+"/"+(int)f.maxhp,px+u(10),py+u(16),12,0xffffff); p.setStyle(Paint.Style.FILL); p.setColor(0xff301818); c.drawRect(px+u(10),py+u(22),px+pw-u(10),py+u(30),p); p.setColor(f.hp/f.maxhp>0.35f?0xff40b060:0xffd04040); c.drawRect(px+u(10),py+u(22),px+u(10)+(pw-u(20))*Math.max(0f,f.hp/f.maxhp),py+u(30),p);
+        txt(c,"Port "+(f.cdL<=0?"ready":String.format("%.1f",f.cdL))+"   Starboard "+(f.cdR<=0?"ready":String.format("%.1f",f.cdR))+"   Fleet "+sea.fleet.size(),px+u(10),py+u(46),10,0xffaaddff);
+        float wa=sea.wind*6.2832f; float cx=px+pw-u(22),cy=py+u(40); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2)); p.setColor(0xff80d0ff); c.drawLine(cx-(float)Math.sin(wa)*u(9),cy-(float)Math.cos(wa)*u(9),cx+(float)Math.sin(wa)*u(9),cy+(float)Math.cos(wa)*u(9),p); p.setStyle(Paint.Style.FILL); c.drawCircle(cx+(float)Math.sin(wa)*u(9),cy+(float)Math.cos(wa)*u(9),u(3),p); }
+    float pt(Canvas c,String s,float y,int col){ txt(c,s,u(34),y+u(14),11,col); return y+u(18); }
+    float pw(Canvas c,String s,float y,int col){ return wrap(c,s,u(34),y+u(12),W-u(68),11)+u(6); }
+    float pb(Canvas c,float y,String label,boolean ok,Runnable r){ button(c,u(30),y,W-u(60),u(30),label,ok?0xcc2a6a4a:0x88444444,r); return y+u(34); }
+    void drawPort(Canvas c,final Game g){
+        final Sea sea=g.sea; final World.Poi q=portPoi; panel(c,"Port"+(q!=null?" - "+q.name:""),true);
+        if(q==null||!g.isOwned(q)){ txt(c,"Open a port from one of your coastal cities in the Atlas.",u(34),u(80),13,0xffffff); return; }
+        listBegin(u(46)); float top=listRect.top-scroll,y=top; c.save(); c.clipRect(listRect); int yl=sea.yardLevel(q);
+        y=pt(c,"Shipyard level "+yl+" of 5 - fleet "+sea.fleet.size()+"/"+sea.fleetCap()+" ships (plus the flagship). Gold "+g.gold,y,0xffe080);
+        if(yl>0&&yl<5){ int[] um=sea.yardUpMat(q); y=pb(c,y,"Upgrade shipyard to level "+(yl+1)+" ("+sea.NAME[sea.unlockedAt(yl+1)]+") - "+sea.yardUpGold(q)+"g, "+Game.costText(um),sea.canUpgradeYard(q),()->{ if(!sea.upgradeYard(q)) showToast("Not enough gold or materials"); }); }
+        y+=u(4); txt(c,"A SHIP OF YOUR OWN",u(34),y+u(14),12,0xff80d0ff); y+=u(20);
+        if(sea.qStage==0) y=pw(c,"Take or build a city with a shipyard to begin.",y,0xffffffff);
+        else if(sea.qStage==1){ y=pw(c,"The shipwright needs materials for a flagship. Ironwood comes from slain bosses and the lairs of beasts; sailcloth from bounty boards and arena prizes; cannon castings from ruin delves and captured forts.",y,0xffcccccc); for(int k=0;k<3;k++) y=pt(c,Sea.Q_NAME[k]+": "+sea.qHave[k]+" / "+Sea.Q_NEED[k],y,sea.qHave[k]>=Sea.Q_NEED[k]?0xff80ff80:0xffffffff); }
+        else if(sea.qStage==2){ y=pw(c,"Materials gathered. The keel awaits.",y,0xffa0ffa0); y=pb(c,y,"Lay the keel - "+sea.keelGold()+"g, "+Game.costText(sea.keelMat()),sea.canLayKeel(),()->{ if(!sea.layKeel(q)) showToast("Not enough gold or materials"); }); }
+        else { Sea.Ship f=sea.flagship; y=pt(c,sea.flagName+" - "+(f!=null&&f.alive()?"afloat "+(int)f.hp+"/"+(int)f.maxhp:sea.flagDown?"lost at sea, can be raised again"+(sea.flagCd>0?" in "+(int)sea.flagCd+"s":""):"waiting in dock"),y,0xff80ff80); y=pw(c,"Stand beside open water and press the Ship button to summon her. If she sinks you can always summon her again.",y,0xffcccccc);
+            for(int k=0;k<5;k++){ final int kk=k; int[] um=sea.upMat(k); y=pb(c,y,Sea.UP_NAME[k]+" "+sea.up[k]+"/5 - "+Sea.UP_DESC[k]+(sea.up[k]<5?"  ["+sea.upGold(k)+"g, "+Game.costText(um)+"]":""),sea.canUpgradeFlag(k),()->{ if(!sea.upgradeFlag(kk)) showToast(sea.up[kk]>=5?"Maxed":"Needs gold, materials and a shipyard of level "+Math.max(1,sea.up[kk])); }); } }
+        y+=u(4); txt(c,"FLEET",u(34),y+u(14),12,0xff80d0ff); y+=u(20);
+        if(sea.fleet.isEmpty()) y=pt(c,"No ships yet. Build some below, or capture them.",y,0xffaaaaaa);
+        for(final Sea.Ship s:new ArrayList<>(sea.fleet)){ y=pt(c,s.name+" ("+Sea.NAME[s.type]+") hull "+(int)s.hp+"/"+(int)s.maxhp+" crew "+s.crew+(Sea.BASE[s.type]>=0?" - becomes a "+Bases.CAMP_NAME[Sea.BASE[s.type]]:""),y,0xffffffff); y=pb(c,y,"Scrap for "+(int)(Sea.GOLD[s.type]*0.4f)+"g",true,()->sea.scrap(s)); }
+        y=pb(c,y,"Repair the fleet - "+sea.repairCost()+"g",sea.repairCost()>0&&g.gold>=sea.repairCost(),()->{ if(!sea.repairAll()) showToast("Nothing to repair or not enough gold"); });
+        y=pb(c,y,"Muster the fleet at this port",!sea.fleet.isEmpty(),()->sea.muster(q));
+        y+=u(4); txt(c,"WARSHIPS",u(34),y+u(14),12,0xff80d0ff); y+=u(20);
+        int[] war={0,1,2,3,4}; for(final int t:war){ boolean un=yl>=Sea.YARD[t]; y=pb(c,y,Sea.NAME[t]+" - "+(un?Sea.GOLD[t]+"g, "+Sea.TIM[t]+" timber, "+Sea.IRON[t]+" iron  ("+Sea.BLURB[t]+")":"needs shipyard level "+Sea.YARD[t]),sea.canBuyShip(t,q),()->{ if(!sea.buyShip(t,q)) showToast(fleetMsg(g,q,t)); }); }
+        y+=u(4); txt(c,"BASE SHIPS - sail to a far shore, then unload one to found a colony",u(34),y+u(14),12,0xff80d0ff); y+=u(20);
+        int[] bases={6,7,8,9,10}; for(final int t:bases){ boolean un=yl>=Sea.YARD[t]; y=pb(c,y,Sea.NAME[t]+" - "+(un?Sea.GOLD[t]+"g, "+Sea.TIM[t]+" timber, "+Sea.IRON[t]+" iron  ("+Sea.BLURB[t]+")":"needs shipyard level "+Sea.YARD[t]),sea.canBuyShip(t,q),()->{ if(!sea.buyShip(t,q)) showToast(fleetMsg(g,q,t)); }); if(un) y=pw(c,Bases.CAMP_DESC[Sea.BASE[t]],y-u(2),0xffaaaaaa); }
+        y+=u(4); txt(c,"COLONIES ("+g.bases.camps.size()+"/"+Bases.MAX_CAMPS+")",u(34),y+u(14),12,0xff80d0ff); y+=u(20);
+        if(g.bases.camps.isEmpty()) y=pt(c,"None yet.",y,0xffaaaaaa);
+        for(final Bases.Camp cc:g.bases.camps){ y=pt(c,cc.name+" Lv"+cc.lv+" - "+(int)Math.hypot(cc.x-g.active.x,cc.z-g.active.z)+" m away - garrison "+g.bases.garrison(cc),y,0xffffffff); }
+        c.restore(); listEnd(y-top+u(20)); }
+    String fleetMsg(Game g,World.Poi q,int t){ if(g.sea.yardLevel(q)<Sea.YARD[t]) return "Shipyard too small"; if(g.sea.fleet.size()>=g.sea.fleetCap()) return "Fleet is full"; if(g.sea.portWater(q)==null) return "No open water near this port"; return "Not enough gold or materials"; }
+    void drawCamp(Canvas c,final Game g){ final Bases.Camp cc=campSel; panel(c,cc!=null?cc.name:"Colony",true); if(cc==null||!g.bases.camps.contains(cc)){ txt(c,"This colony is gone.",u(34),u(80),13,0xffffff); return; }
+        float y=u(54); y=pt(c,Bases.CAMP_NAME[cc.type]+" - level "+cc.lv+"/3",y,0xffffe080); y=pw(c,Bases.CAMP_DESC[cc.type],y,0xffcccccc); y=pt(c,"Income per minute: "+g.bases.incomeText(cc)+(cc.pillagedT>0?"  (pillaged: "+(int)cc.pillagedT+"s)":""),y,0xffa0ffa0); y=pt(c,"Garrison "+g.bases.garrison(cc)+"/"+g.bases.cap(cc)+" - defense "+(int)g.bases.defenseOf(cc),y,0xffffffff); y+=u(6);
+        y=pb(c,y,cc.lv<3?"Upgrade to level "+(cc.lv+1)+" - "+g.bases.upGold(cc)+"g, "+Game.costText(g.bases.upMat(cc)):"Fully upgraded",g.bases.canUpgrade(cc),()->{ if(!g.bases.upgrade(cc)) showToast("Not enough gold or materials"); });
+        y=pb(c,y,"Hire a guard - "+g.bases.guardCost(cc)+"g",g.gold>=g.bases.guardCost(cc)&&g.bases.garrison(cc)<g.bases.cap(cc),()->{ if(!g.bases.hireGuard(cc)) showToast("Garrison full or not enough gold"); });
+        y=pb(c,y,"Rest here (restore heroes)",true,()->g.bases.restAtCamp(cc));
+        if(cc.type==4) y=pt(c,"If your party falls, you wake at this mission.",y,0xfffff0b0);
+        y=pb(c,y,"Abandon colony",true,()->{ g.bases.abandon(cc); open(S_NONE); }); }
     void drawTal(Canvas c,Game g){
         panel(c,"Talents",true); if(selHero>=g.roster.size()||selHero<0) selHero=0; final Game.Unit h=g.roster.get(selHero); float x=u(24),y=u(52);
         button(c,x,y,u(36),u(30),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); }); button(c,x+u(42),y,u(36),u(30),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); });
@@ -607,6 +665,8 @@ public final class HudView extends View {
             if(sel!=null){ button(c,bx,y,bw,u(32),"Garrison "+sel.name+" here",0xcc3a5a9a,()->g.orderGarrison(sel,q)); y+=u(36);
                 button(c,bx,y,bw,u(32),"Reinforce "+sel.name+" from reserve",o.stock()>0?0xcc5a4a8a:0x88444444,()->{ Game.Team a=g.formArmy(q); if(a!=null){ a.order=Game.O_JOINTEAM; a.targetTeam=sel.id; showToast("Reinforcements dispatched"); } }); y+=u(36); }
             String[] nm={"Walls","Barracks","Market","Keep"}; int[] lv={o.walls,o.barracks,o.market,o.keep}; for(int k=0;k<4;k++){ final int kk=k; int cost=g.upgradeCost(q,k); button(c,bx+(k%2)*(bw2+u(6)),y+(k/2)*u(34),bw2,u(30),nm[k]+" "+lv[k]+" · "+cost+"g",g.gold>=cost?0xcc2a6a4a:0x88444444,()->{ if(!g.upgrade(q,kk)) showToast("Not enough gold"); }); } y+=u(72);
+            if(g.bases.hasChapel(q)){ if(g.bases.hasChurch(q)){ txt(c,"Church: you wake here if your party falls.",bx,y+u(12),10,0xfffff0b0); y+=u(18); } else { button(c,bx,y,bw,u(30),"Build a church - "+g.bases.churchGold(q)+"g, "+Game.costText(g.bases.churchMat())+" (respawn point)",g.bases.canBuildChurch(q)?0xcc7a6a2a:0x88444444,()->{ if(!g.bases.buildChurch(q)) showToast("Not enough gold or materials"); }); y+=u(34); } }
+            if(g.sea.coastal(q)){ final int yl=g.sea.yardLevel(q); if(yl>0) { button(c,bx,y,bw,u(30),"Shipyard level "+yl+" - open the port",0xcc2a5a8a,()->{ portPoi=q; open(S_PORT); }); y+=u(34); } else { button(c,bx,y,bw,u(30),"Build a shipyard - "+g.sea.yardBuildGold(q)+"g, 120 timber, 60 stone, 60 iron",g.sea.canBuildYard(q)?0xcc2a5a8a:0x88444444,()->{ if(!g.sea.buildYard(q)) showToast("Not enough gold or materials"); }); y+=u(34); } }
             int tot=0; for(int v:g.rare) tot+=v; StringBuilder tb=new StringBuilder(); for(int k=0;k<6;k++) if(g.rare[k]>0) tb.append(g.rare[k]).append(' ').append(Defs.RARE_NAME[k]).append("  ");
             if(tot>0||o.special>0){ txt(c,"TROPHIES: "+(tot>0?tb.toString().trim():"none"),bx,y+u(12),10,0xffe0a0); y+=u(18);
                 if(o.special>0){ txt(c,"Special: "+Defs.SPECIAL_NAME[o.special-1]+" - "+Defs.SPECIAL_DESC[o.special-1],bx,y+u(12),10,0x80ffb0); y+=u(20); }

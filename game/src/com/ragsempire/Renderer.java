@@ -53,7 +53,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
     // ---------------- chunks ----------------
     private Chunk buildChunk(World world,int cx,int cz){
         MB m=new MB(); int N=16; float cell=World.CH/(float)N; float[][] H=new float[N+1][N+1];
-        for(int i=0;i<=N;i++)for(int j=0;j<=N;j++) H[i][j]=world.height(cx*World.CH+i*cell,cz*World.CH+j*cell);
+        for(int i=0;i<=N;i++)for(int j=0;j<=N;j++) H[i][j]=world.terrainHeight(cx*World.CH+i*cell,cz*World.CH+j*cell);
         for(int i=0;i<N;i++)for(int j=0;j<N;j++){
             float x0=cx*World.CH+i*cell,z0=cz*World.CH+j*cell,x1=x0+cell,z1=z0+cell; float h00=H[i][j],h10=H[i+1][j],h01=H[i][j+1],h11=H[i+1][j+1];
             int c1=world.terrainColor(x0+cell*0.33f,z0+cell*0.33f),c2=world.terrainColor(x0+cell*0.66f,z0+cell*0.66f);
@@ -333,7 +333,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             bind(cube);
             for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age; drawUnit(cp.u,g); deadAge=-1f; }
             // beacons & banners
-            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawMerchants(g); drawLoot(g); drawBobber(g);
+            drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawSea(g); drawMerchants(g); drawLoot(g); drawBobber(g);
             // projectiles
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
@@ -433,6 +433,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
     private void drawPois(Game g){
         World world=g.world; int rx=World.floorDiv(camX,World.REG),rz=World.floorDiv(camZ,World.REG);
         for(int i=rx-2;i<=rx+2;i++)for(int j=rz-2;j<=rz+2;j++){ World.Poi p=world.poiOfRegion(i,j); if(p==null||p.name==null) continue; boolean own=g.isOwned(p);
+            if(g.bases.hasChapel(p)){ Chunk chp=staticModel("hx_church"); if(chp!=null){ boolean built=g.bases.hasChurch(p); float cx=p.x+12f,cz=p.z-10f,sc=built?8f:5.2f; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,cx,g.world.height(cx,cz),cz); Matrix.scaleM(model,0,sc,sc,sc); bind(chp); drawTint(chp,model,0xffffff,built||g.bases.attuned.contains(p.id)?1.08f:0.92f,1f); } }
             bind(cube); // banner pole + flag
             int fc=own?0xffd040:(p.type==World.T_TOWN||p.type==World.T_VILLAGE)?(g.hostile.contains(p.id)?0xd02020:0x4080e0):g.cleared.contains(p.id)?0x808080:0xd02020;
             Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x+2.5f,p.y,p.z+2.5f); Matrix.scaleM(model,0,0.18f,7f,0.18f); drawTint(cube,model,0x6a4a2a,1f,1f);
@@ -449,12 +450,54 @@ public final class Renderer implements GLSurfaceView.Renderer {
             Matrix.setIdentityM(model,0); Matrix.translateM(model,0,e.x,e.y+1.2f,e.z); Matrix.rotateM(model,0,(System.nanoTime()/6000000L)%360,0,1,0); Matrix.scaleM(model,0,0.9f*pulse,0.9f*pulse,0.9f*pulse); drawTint(cube,model,c,1.6f,0.85f); }
         GLES20.glDepthMask(true); }
     private final float[] pv=new float[4];
+
+    // ---------------- ships, colonies ----------------
+    private final HashMap<String,Chunk> shipMeshes=new HashMap<>(), campMeshes=new HashMap<>();
+    private Chunk shipMesh(Sea.Ship s){ String key=s.type+"|"+(s.team==0?0:1)+"|"+(s.ghost?1:0); Chunk c=shipMeshes.get(key); if(c!=null) return c; MB m=new MB(); buildShip(m,s.type,s.team,s.ghost); c=upload(m); shipMeshes.put(key,c); return c; }
+    private void buildShip(MB m,int type,int team,boolean ghost){
+        float L=Sea.LEN[type]; boolean fl=type==Sea.FLAG; float Wd=L*(type==Sea.COG||type==Sea.HULK?0.37f:type==Sea.LONGSHIP?0.25f:0.3f);
+        int hull=ghost?0x5a7a80:fl?0x23232b:team==0?0x7a5230:0x3a2a22; int hull2=ghost?0x6a8a90:fl?0x33333c:team==0?0x8a6038:0x4a3228; int deck=ghost?0x7a9a9a:0xa88a58; int sail=ghost?0xb0d0d0:fl?0x1c1c22:team==0?0xf0e8d0:0x2c2c2c; int trim=fl?0xffd040:team==0?0xc03030:0xb02020;
+        if(type==Sea.COG) sail=0xd8c8a0; if(type==Sea.HULK){ sail=0xb89050; hull=0x6a4a2a; } if(type==Sea.LONGSHIP){ sail=0xc03030; hull=0x5a3a22; } if(type==Sea.CARRACK) sail=0xe8e0d0; if(type==Sea.ARK){ sail=0xfafafa; hull=0xe8e0d0; hull2=0xd8d0c0; }
+        m.box(0,-0.6f,0,Wd,2.0f,L*0.62f,0,hull); m.box(0,-0.5f,L*0.40f,Wd*0.78f,1.9f,L*0.14f,0,hull); m.box(0,-0.4f,L*0.47f,Wd*0.52f,1.8f,L*0.10f,0,hull); m.box(0,-0.2f,L*0.53f,Wd*0.26f,1.6f,L*0.07f,0,hull2); m.box(0,-0.5f,-L*0.36f,Wd*0.88f,1.9f,L*0.12f,0,hull);
+        m.box(0,1.36f,0,Wd*0.86f,0.06f,L*0.72f,0,deck); m.box(Wd*0.46f,1.4f,0,0.14f,0.55f,L*0.62f,0,hull2); m.box(-Wd*0.46f,1.4f,0,0.14f,0.55f,L*0.62f,0,hull2); m.box(0,1.4f,-L*0.35f,Wd*0.82f,1.3f,L*0.2f,0,hull2); m.box(0,2.6f,-L*0.35f,Wd*0.88f,0.1f,L*0.22f,0,hull); m.box(0,0.9f,0,Wd*1.02f,0.16f,L*0.5f,0,trim);
+        int guns=type<=Sea.MOWAR||fl?Sea.CAN[type]+(fl?2:0):Sea.CAN[type]; for(int i=0;i<guns;i++){ float z=guns==1?0f:(-0.30f+0.60f*i/(guns-1))*L; m.box(Wd*0.5f+0.02f,0.45f,z,0.08f,0.5f,0.6f,0,0x101010); m.box(-Wd*0.5f-0.02f,0.45f,z,0.08f,0.5f,0.6f,0,0x101010); }
+        m.box(0,1.45f,L*0.58f,0.22f,0.22f,L*0.2f,0,hull2);
+        int masts=type==Sea.SLOOP||type==Sea.COG||type==Sea.LONGSHIP||type==Sea.ARK?1:type==Sea.MOWAR||type==Sea.GALLEON||fl||type==Sea.CARRACK?3:2; float MH=L*(type==Sea.LONGSHIP?0.55f:0.72f);
+        for(int k=0;k<masts;k++){ float z=masts==1?L*0.05f:(-0.22f+0.44f*k/(masts-1))*L; float h=MH*(k==masts-1&&masts>1?0.85f:1f); m.box(0,1.4f,z,0.36f,h,0.36f,0,0x4a3220); m.box(0,1.4f+h*0.36f,z+0.04f,Wd*(masts>1?1.5f:1.7f),h*0.52f,0.14f,0,sail); m.box(0,1.4f+h*0.9f,z,Wd*1.8f,0.16f,0.16f,0,0x4a3220); m.box(0,1.4f+h*0.88f,z+0.1f,Wd*1.2f,h*0.14f,0.1f,0,trim); m.box(0.55f,1.4f+h,z,1.1f,0.55f,0.06f,0,fl?0x101018:trim); if(fl) m.box(0.55f,1.4f+h+0.2f,z+0.02f,0.5f,0.18f,0.08f,0,0xffd040); }
+        if(type==Sea.COG||type==Sea.HULK){ for(int i=0;i<4;i++) m.box((i%2==0?-1:1)*Wd*0.2f,1.4f,-L*0.12f+(i/2)*L*0.2f,Wd*0.3f,0.9f,Wd*0.3f,0.3f*i,i%2==0?0x8a6a3a:0x6a4a2a); if(type==Sea.COG) m.cone(0,1.4f,L*0.22f,Wd*0.32f,1.6f,5,0,0xc8b890); }
+        if(type==Sea.LONGSHIP){ for(int i=0;i<6;i++){ float z=(-0.3f+0.6f*i/5)*L; m.box(Wd*0.54f,1.0f,z,0.12f,0.7f,0.9f,0,i%2==0?0xc03030:0xe8e0d0); m.box(-Wd*0.54f,1.0f,z,0.12f,0.7f,0.9f,0,i%2==0?0xc03030:0xe8e0d0); } m.box(0,1.6f,L*0.5f,0.3f,1.8f,0.4f,0,0x3a2a1a); }
+        if(type==Sea.CARRACK){ m.box(0,2.7f,L*0.26f,Wd*0.8f,1.5f,L*0.14f,0,hull2); m.box(0,4.2f,-L*0.35f,Wd*0.7f,0.9f,L*0.14f,0,hull2); }
+        if(type==Sea.ARK){ m.box(0,1.4f,-L*0.18f,Wd*0.5f,2.2f,L*0.2f,0,0xf0e8d8); m.cone(0,3.6f,-L*0.18f,Wd*0.4f,1.4f,4,0.785f,0xb03030); m.box(0,5.0f,-L*0.18f,0.14f,1.2f,0.14f,0,0xffe080); m.box(0,5.5f,-L*0.18f,0.7f,0.14f,0.14f,0,0xffe080); }
+    }
+    private void drawSea(Game g){
+        Sea sea=g.sea; double tt=System.nanoTime()/1e9;
+        for(Sea.Ship s:new ArrayList<>(sea.ships)){ float dx=s.x-camX,dz=s.z-camZ; if(dx*dx+dz*dz>300f*300f) continue; Chunk c=shipMesh(s); float sk=s.sink>0?Math.min(1f,s.sink/3f):0f; float bob=(float)Math.sin(tt*1.6+s.id)*0.14f; float pitch=(float)Math.sin(tt*1.1+s.id*2)*2.2f;
+            Matrix.setIdentityM(model,0); Matrix.translateM(model,0,s.x,-0.05f+bob-sk*4f,s.z); Matrix.rotateM(model,0,(float)Math.toDegrees(s.hd),0,1,0); Matrix.rotateM(model,0,pitch+sk*35f,1,0,0); Matrix.rotateM(model,0,sk*22f,0,0,1); bind(c); drawTint(c,model,0xffffff,1f,1f);
+            for(int k=0;k<2;k++){ } }
+        if(sea.boarding!=null&&sea.flagship!=null){ Sea.Ship f=sea.flagship,o=sea.boarding.foe; float fx=(float)Math.sin(f.hd),fz=(float)Math.cos(f.hd); bind(cube); for(int i=0;i<3;i++){ float off=(i-1)*f.len()*0.22f; float px=(f.x+o.x)/2+fx*off,pz=(f.z+o.z)/2+fz*off; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px,1.35f,pz); Matrix.rotateM(model,0,(float)Math.toDegrees(f.hd),0,1,0); Matrix.scaleM(model,0,3.2f,0.12f,0.9f); drawTint(cube,model,0x8a6a3a,1f,1f); } }
+        bind(cube); for(Sea.Ball b:sea.balls){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,b.x,b.y,b.z); Matrix.scaleM(model,0,0.42f,0.42f,0.42f); drawTint(cube,model,0x1c1c1c,1f,1f); }
+        for(Bases.Camp cp:g.bases.camps){ float dx=cp.x-camX,dz=cp.z-camZ; if(dx*dx+dz*dz>220f*220f) continue; String key=cp.type+"|"+cp.lv; Chunk c=campMeshes.get(key); if(c==null){ MB m=new MB(); buildCamp(m,cp.type,cp.lv); c=upload(m); campMeshes.put(key,c); } Matrix.setIdentityM(model,0); Matrix.translateM(model,0,cp.x,g.world.height(cp.x,cp.z),cp.z); bind(c); drawTint(c,model,0xffffff,1f,1f); }
+        bind(cube); }
+    private void buildCamp(MB m,int type,int lv){
+        int wood=0x7a5a32,wood2=0x5a4024; float R=7f+1.5f*lv; int posts=14+4*lv;
+        for(int i=0;i<posts;i++){ float a=i*6.2832f/posts; if(i==0) continue; float px=(float)Math.cos(a)*R,pz=(float)Math.sin(a)*R; float h=type==3?2.6f:type==2?2.4f:1.7f; m.box(px,0,pz,0.4f,h,0.4f,a,wood); if(type==2) m.cone(px,h,pz,0.3f,0.7f,4,0,0x8a6a3a); }
+        m.box(0,0,0,0.9f,0.25f,0.9f,0,0x555555); m.cone(0,0.25f,0,0.45f,0.9f,5,0,0xff8030);
+        int[] cloth={0xb03030,0x3050a0,0xc0a030,0x308050};
+        int tents=2+lv; for(int i=0;i<tents;i++){ float a=0.7f+i*6.2832f/tents; float tx=(float)Math.cos(a)*(R*0.55f),tz=(float)Math.sin(a)*(R*0.55f); m.cone(tx,0,tz,1.9f,2.5f,5,a,cloth[(i+type)%4]); }
+        m.box(R*0.2f,0,R*0.2f,0.18f,5.5f,0.18f,0,0x4a3220); m.box(R*0.2f+0.55f,4.4f,R*0.2f,1.1f,0.8f,0.06f,0,type==4?0xfafafa:type==1?0xffd040:type==2?0x802020:0x3060c0);
+        if(type==3){ for(int k=0;k<4;k++){ float a=0.785f+k*1.5708f; float tx=(float)Math.cos(a)*R,tz=(float)Math.sin(a)*R; m.box(tx,0,tz,2.6f,5.5f,2.6f,a,0x7a7a80); m.box(tx,5.5f,tz,3.2f,0.5f,3.2f,a,0x5a5a60); m.cone(tx,6f,tz,1.9f,1.6f,4,a,0x8a3030); } }
+        if(type==1){ for(int k=0;k<3;k++){ float a=2.2f+k*0.9f; float tx=(float)Math.cos(a)*R*0.62f,tz=(float)Math.sin(a)*R*0.62f; m.box(tx,0,tz,2.2f,1.1f,1.2f,a,wood2); m.box(tx,1.9f,tz,2.6f,0.12f,1.6f,a,cloth[k%4]); m.box(tx,1.1f,tz,0.15f,0.8f,0.15f,a,wood); } }
+        if(type==4){ m.box(-R*0.35f,0,-R*0.3f,3.6f,2.8f,4.4f,0.3f,0xf0e8d8); m.cone(-R*0.35f,2.8f,-R*0.3f,2.9f,2.2f,4,0.78f,0xb03030); m.box(-R*0.35f,5.0f,-R*0.3f,0.14f,1.3f,0.14f,0,0xffe080); m.box(-R*0.35f,5.6f,-R*0.3f,0.8f,0.14f,0.14f,0,0xffe080); }
+        if(type==0&&lv>=2) m.box(-R*0.3f,0,-R*0.35f,3.2f,2.0f,3.0f,0.2f,wood2);
+        if(type==2){ for(int k=0;k<4;k++){ float a=k*1.57f+0.3f; m.box((float)Math.cos(a)*(R+1.1f),0,(float)Math.sin(a)*(R+1.1f),0.2f,3.2f,0.2f,0,0x3a2a1a); m.blob((float)Math.cos(a)*(R+1.1f),3.4f,(float)Math.sin(a)*(R+1.1f),0.35f,0.35f,0.35f,6,k,0xe8e0d0); } }
+    }
     private boolean project(float x,float y,float z,float[] out){ pv[0]=x;pv[1]=y;pv[2]=z;pv[3]=1; float[] r=new float[4]; Matrix.multiplyMV(r,0,vp,0,pv,0); if(r[3]<=0.1f) return false; out[0]=(r[0]/r[3]*0.5f+0.5f)*w; out[1]=(1-(r[1]/r[3]*0.5f+0.5f))*h; return out[0]>-50&&out[0]<w+50&&out[1]>-50&&out[1]<h+50; }
     private void buildHud(Game g,World world,float dt){
         HudData d=new HudData(); float[] s=new float[2];
         for(Game.Unit u:g.units){ if(u.dead||u.kind!=2) continue; float dx=u.x-g.active.x,dz=u.z-g.active.z; if(dx*dx+dz*dz>35*35) continue; if(u.hp>=u.maxhp&&!u.boss&&dx*dx+dz*dz>18*18) continue;
             if(project(u.x,u.y+2.3f*(u.kind==2?u.fc().scale:1f),u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=false;b.boss=u.boss;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
         for(Game.Unit u:g.units){ if(u.dead||u.kind==2||u==g.active) continue; if(u.kind==1||u.kind==3) continue; if(project(u.x,u.y+2.3f,u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=true;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
+        for(Sea.Ship sh:g.sea.ships){ if(sh.sink>0||sh.hp<=0) continue; float dx=sh.x-camX,dz=sh.z-camZ; if(dx*dx+dz*dz>160f*160f) continue; if(sh.team==0&&sh==g.sea.flagship&&g.sea.sailing) continue; if(project(sh.x,7f+sh.len()*0.25f,sh.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=sh.hp/Math.max(1f,sh.maxhp);b.name=sh.name;b.ally=sh.team==0;b.boss=sh.ghost;b.level=sh.lvl; d.bars.add(b); } }
         for(Game.FText t:g.texts){ if(project(t.x,t.y,t.z,s)){ TextP p=new TextP(); p.x=s[0];p.y=s[1];p.s=t.s;p.color=t.color; d.texts.add(p); } }
         miniT-=dt; d.miniCx=g.active.x; d.miniCz=g.active.z; d.mScale=6f; d.mw=40; d.mh=40;
         if(miniT<=0||miniBuf==null){ miniT=0.6f; for(int j=0;j<40;j++)for(int i=0;i<40;i++){ float wx=g.active.x+(i-20)*6f,wz=g.active.z+(j-20)*6f; int c=world.terrainColor(wx,wz); miniBuf[j*40+i]=0xff000000|c; } miniSnapshot=miniBuf.clone(); }
