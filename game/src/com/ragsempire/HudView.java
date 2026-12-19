@@ -346,6 +346,7 @@ public final class HudView extends View {
         if(q==null||!g.isOwned(q)){ txt(c,"Open a port from one of your coastal cities in the Atlas.",u(34),u(80),13,0xffffff); return; }
         listBegin(u(46)); float top=listRect.top-scroll,y=top; c.save(); c.clipRect(listRect); int yl=sea.yardLevel(q);
         y=pt(c,"Shipyard level "+yl+" of 5 - fleet "+sea.fleet.size()+"/"+sea.fleetCap()+" ships (plus the flagship). Gold "+g.gold,y,0xffe080);
+        if(!sea.treasures.isEmpty()) y=pt(c,"Treasure maps held: "+sea.treasures.size()+" (marked with a red X on the Atlas)",y,0xffff9090);
         if(yl>0&&yl<5){ int[] um=sea.yardUpMat(q); y=pb(c,y,"Upgrade shipyard to level "+(yl+1)+" ("+sea.NAME[sea.unlockedAt(yl+1)]+") - "+sea.yardUpGold(q)+"g, "+Game.costText(um),sea.canUpgradeYard(q),()->{ if(!sea.upgradeYard(q)) showToast("Not enough gold or materials"); }); }
         y+=u(4); txt(c,"A SHIP OF YOUR OWN",u(34),y+u(14),12,0xff80d0ff); y+=u(20);
         if(sea.qStage==0) y=pw(c,"Take or build a city with a shipyard to begin.",y,0xffffffff);
@@ -570,6 +571,10 @@ public final class HudView extends View {
             else { c.drawRect(x-r,y-r,x+r,y+r,p); if(q.type==World.T_FORT){ p.setColor(0xff000000); c.drawRect(x-r*0.3f,y-r,x+r*0.3f,y-r*0.3f,p); } }
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.2f)); p.setColor(q.id.equals(selPoi)?0xffffffff:0xff000000); c.drawCircle(x,y,r+u(3),p); p.setStyle(Paint.Style.FILL);
             if(mpp<6.5f) txt(c,q.name+(own?" ★":"")+" L"+q.level,x,y+r+u(12),10,own?0xffe080:0xdddddd,Paint.Align.CENTER,true); }
+        // naval markers: treasure, colonies, ships
+        for(float[] tr:g.sea.treasures){ float x=sx(tr[0]),y=sy(tr[1]),r=u(8); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(3)); p.setColor(0xffe03030); c.drawLine(x-r,y-r,x+r,y+r,p); c.drawLine(x-r,y+r,x+r,y-r,p); p.setStyle(Paint.Style.FILL); if(mpp<6.5f) txt(c,"Treasure",x,y+r+u(12),10,0xffff8080,Paint.Align.CENTER,true); }
+        for(Bases.Camp cc:g.bases.camps){ float x=sx(cc.x),y=sy(cc.z),r=u(8); p.setColor(0xff40d0b0); path.reset(); path.moveTo(x,y-r); path.lineTo(x+r,y); path.lineTo(x,y+r); path.lineTo(x-r,y); path.close(); c.drawPath(path,p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.2f)); p.setColor(0xff000000); c.drawPath(path,p); p.setStyle(Paint.Style.FILL); if(mpp<6.5f) txt(c,cc.name,x,y+r+u(12),10,0xff80ffe0,Paint.Align.CENTER,true); }
+        for(Sea.Ship sh:g.sea.ships){ if(sh.team!=0||!sh.alive()) continue; float x=sx(sh.x),y=sy(sh.z),r=u(sh.flag?8:6); p.setColor(sh.flag?0xffffd040:0xff60b0ff); path.reset(); path.moveTo(x+(float)Math.sin(sh.hd)*r*1.3f,y+(float)Math.cos(sh.hd)*r*1.3f); path.lineTo(x+(float)Math.sin(sh.hd+2.5f)*r,y+(float)Math.cos(sh.hd+2.5f)*r); path.lineTo(x+(float)Math.sin(sh.hd-2.5f)*r,y+(float)Math.cos(sh.hd-2.5f)*r); path.close(); c.drawPath(path,p); }
         // team routes and markers
         for(Game.Team t:g.teams){ if(t.order!=Game.O_HOLD){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2)); p.setColor(t.order==Game.O_ATTACK?0xccff5040:0xcc60d0ff); p.setPathEffect(new DashPathEffect(new float[]{u(8),u(6)},0));
                 path.reset(); path.moveTo(sx(t.x),sy(t.z)); if(t.path!=null&&t.pi<t.path.size()){ for(int k=t.pi;k<t.path.size();k++) path.lineTo(sx(t.path.get(k)[0]),sy(t.path.get(k)[1])); } else { float[] tp=g.baseTarget(t); path.lineTo(sx(tp[0]),sy(tp[1])); }

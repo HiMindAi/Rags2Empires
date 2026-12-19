@@ -6,7 +6,7 @@ import java.util.Random;
 
 /** Fully procedural audio: effects are synthesized at start-up, music is generated live (modal lute + drone). No asset files. */
 public class Sfx {
-    public static final int HIT=0,CRIT=1,SWING=2,FOE_DIE=3,LEVEL=4,COIN=5,LOOT=6,CLICK=7,BUFF=8,ZAP=9,FALL=10,FANFARE=11,HORN=12,POTION=13,STEP_SOFT=14,STEP_HARD=15,STEP_WET=16,N=17;
+    public static final int HIT=0,CRIT=1,SWING=2,FOE_DIE=3,LEVEL=4,COIN=5,LOOT=6,CLICK=7,BUFF=8,ZAP=9,FALL=10,FANFARE=11,HORN=12,POTION=13,STEP_SOFT=14,STEP_HARD=15,STEP_WET=16,CANNON=17,SPLASH=18,N=19;
     static final int RATE=22050;
     static short[][] bank; static AudioTrack[] tracks; static long[] lastPlay=new long[N]; static volatile boolean started,enabled=true;
     static float stepX,stepZ,stepAcc;
@@ -35,6 +35,8 @@ public class Sfx {
         bank[FALL]=gen(0.8f,(t,p,r)->env(p,0.02f,1.5f)*(sine(200-130*p,t)*0.5f+sine(100-60*p,t)*0.4f+noise(r)*0.1f));
         bank[FANFARE]=gen(1.6f,(t,p,r)->{ float[] n={392f,392f,523.25f,659.25f,783.99f}; float[] d={0.12f,0.12f,0.2f,0.2f,0.36f}; float tt=p*1.6f,acc=0; int k=4; for(int i=0;i<5;i++){ if(tt<acc+d[i]*1.6f/1.0f*0.0f+d[i]*1.6f/1.0f){ k=i; break; } acc+=d[i]*1.6f; } float lt=tt-acc; float e=Math.min(1,lt*40)*(float)Math.exp(-lt*2.2f); float f=n[k]; return e*(sine(f,t)*0.4f+sine(f*2,t)*0.2f+sine(f*3,t)*0.1f); });
         bank[HORN]=gen(1.1f,(t,p,r)->env(p,0.15f,1.2f)*(sine(110,t)*0.4f+sine(220,t)*0.3f+sine(330,t)*0.15f)*(0.8f+0.2f*sine(6,t)));
+        bank[CANNON]=gen(0.75f,(t,p,r)->env(p,0.004f,2.6f)*(noise(r)*0.7f*(1-p)+sine(85-55*p,t)*0.9f+sine(45,t)*0.4f*(1-p))*0.95f);
+        bank[SPLASH]=gen(0.38f,(t,p,r)->env(p,0.06f,2.2f)*(noise(r)*0.42f*(1-0.6f*p)+sine(260-120*p,t)*0.08f));
         bank[STEP_SOFT]=gen(0.09f,(t,p,r)->env(p,0.08f,3)*(noise(r)*0.5f*(1f-0.5f*p)+sine(70,t)*0.25f)*0.32f);
         bank[STEP_HARD]=gen(0.07f,(t,p,r)->env(p,0.03f,4)*(noise(r)*0.5f+sine(210-80*p,t)*0.25f)*0.4f);
         bank[STEP_WET]=gen(0.16f,(t,p,r)->env(p,0.12f,2.2f)*(noise(r)*0.45f*(0.5f+0.5f*(float)Math.sin(p*14))+sine(120+60*p,t)*0.12f)*0.34f);
