@@ -14,7 +14,7 @@ public class ArenaTest { static int f=0; static void chk(boolean b,String m){ if
   // v84 ring: center fixed, foes spawn inside, clamp holds, yield forfeits
   Game r=Game.newGame(57); r.gold=100000; r.arenaCd=0; World.Poi rp=null; for(int rx=-8;rx<=8&&rp==null;rx++)for(int rz=-8;rz<=8&&rp==null;rz++){ World.Poi p=r.world.poiOfRegion(rx,rz); if(p!=null&&p.name!=null&&p.type==World.T_TOWN) rp=p; }
   r.active.x=rp.x+5; r.active.z=rp.z; for(Game.Unit u:new ArrayList<>(r.units)) if(u.kind==2) u.dead=true; float cx0=r.active.x,cz0=r.active.z; r.startArena(rp);
-  chk(Math.abs(r.arenaCx-cx0)<0.01f&&Math.abs(r.arenaCz-cz0)<0.01f,"arena center at start");
+  chk(Math.hypot(r.arenaCx-rp.x,r.arenaCz-rp.z)<260f&&Math.hypot(r.active.x-r.arenaCx,r.active.z-r.arenaCz)<Game.ARENA_R,"party carried into the colosseum grounds");
   for(int i=0;i<120&&r.arenaFoes.isEmpty();i++){ keepAlive(r); r.update(0.05f); } chk(!r.arenaFoes.isEmpty(),"ring foes present");
   for(Game.Unit u:r.arenaFoes){ float d=(float)Math.hypot(u.x-r.arenaCx,u.z-r.arenaCz); chk(d<=Game.ARENA_R,"foe inside ring d="+d); }
   if(!r.arenaFoes.isEmpty()){ Game.Unit fu=r.arenaFoes.get(0); fu.x=r.arenaCx+40; r.arenaClamp(); chk(Math.hypot(fu.x-r.arenaCx,fu.z-r.arenaCz)<=Game.ARENA_R,"clamp pulls foe in"); }

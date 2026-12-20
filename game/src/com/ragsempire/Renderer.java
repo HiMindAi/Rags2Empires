@@ -61,7 +61,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             if(h00<-0.2f&&h10<-0.2f&&h01<-0.2f) c1=0x1f4a6a; if(h11<-0.2f&&h10<-0.2f&&h01<-0.2f) c2=0x1f4a6a; // sea bed
             m.tri(x0,h00,z0,x0,h01,z1,x1,h10,z0,c1,x0,h00-20,z0); m.tri(x1,h10,z0,x0,h01,z1,x1,h11,z1,c2,x1,h10-20,z0);
         }
-        for(World.Feature f:world.features(cx,cz)) addFeature(m,f);
+        for(World.Feature f:world.features(cx,cz)){ if(world.inBasin(f.x,f.z,8f)) continue; addFeature(m,f); }
         World.Poi p=world.poiNear(cx*World.CH+16,cz*World.CH+16);
         if(p!=null){ int pcx=World.floorDiv(p.x,World.CH),pcz=World.floorDiv(p.z,World.CH); if(pcx==cx&&pcz==cz) for(World.Feature f:p.feats) addFeature(m,f); }
         Chunk k=upload(m); k.cx=cx;k.cz=cz; return k;
@@ -503,19 +503,18 @@ public final class Renderer implements GLSurfaceView.Renderer {
     // ---------------- arena ring and crowd ----------------
     private Chunk arenaRing; private final Chunk[] arenaCrowd=new Chunk[3];
     private void buildArena(){ MB m=new MB(); MB[] g3={new MB(),new MB(),new MB()}; buildArenaMesh(m,g3); arenaRing=upload(m); for(int k=0;k<3;k++) arenaCrowd[k]=upload(g3[k]); }
-    void buildArenaMesh(MB m,MB[] g3){ float R=Game.ARENA_R; int segs=32;
-        for(int i=0;i<segs;i++){ float a=i*6.2832f/segs; float cx=(float)Math.cos(a)*R,cz=(float)Math.sin(a)*R; float rot=-a+1.5708f; boolean gate=(i%8==0);
-            m.box(cx,-3f,cz,R*0.2f,gate?5.6f:6.4f,1.2f,rot,i%2==0?0x8a8478:0x7a7468); m.box(cx,3.4f,cz,R*0.205f,0.35f,1.5f,rot,0x5a5448);
+    void buildArenaMesh(MB m,MB[] g3){ float R=Game.ARENA_R; int segs=64;
+        for(int i=0;i<segs;i++){ float a=i*6.2832f/segs; float cx=(float)Math.cos(a)*R,cz=(float)Math.sin(a)*R; float rot=-a+1.5708f; boolean gate=(i%16==0);
+            m.box(cx,-3f,cz,R*0.105f,gate?5.6f:6.4f,1.2f,rot,i%2==0?0x8a8478:0x7a7468); m.box(cx,3.4f,cz,R*0.108f,0.35f,1.5f,rot,0x5a5448);
             // seating tiers
-            float r2=R+2.2f,r3=R+4.4f; m.box((float)Math.cos(a)*r2,-3f,(float)Math.sin(a)*r2,R*0.22f,4.4f,2.2f,rot,0x6a5a42); m.box((float)Math.cos(a)*r3,-3f,(float)Math.sin(a)*r3,R*0.24f,6.4f,2.2f,rot,0x5a4a34);
-            if(i%4==2){ m.box((float)Math.cos(a)*(R+0.2f),3.4f,(float)Math.sin(a)*(R+0.2f),0.16f,3.2f,0.16f,0,0x4a3220); m.box((float)Math.cos(a)*(R+0.2f)+0.5f*(float)Math.cos(a+1.57f),5.4f,(float)Math.sin(a)*(R+0.2f)+0.5f*(float)Math.sin(a+1.57f),1.0f,1.0f,0.06f,rot,i%8==2?0xb02828:0x2848a8); m.cone((float)Math.cos(a)*(R+0.2f),6.7f,(float)Math.sin(a)*(R+0.2f),0.3f,0.5f,4,0,0xff9030); } }
-        m.cone(0,-0.04f,0,R*0.98f,0.12f,28,0,0xc8b078); // sand floor
+            float r2=R+2.2f,r3=R+4.4f; m.box((float)Math.cos(a)*r2,-3f,(float)Math.sin(a)*r2,R*0.115f,4.4f,2.2f,rot,0x6a5a42); m.box((float)Math.cos(a)*r3,-3f,(float)Math.sin(a)*r3,R*0.125f,6.4f,2.2f,rot,0x5a4a34);
+            if(i%8==4){ m.box((float)Math.cos(a)*(R+0.2f),3.4f,(float)Math.sin(a)*(R+0.2f),0.16f,3.2f,0.16f,0,0x4a3220); m.box((float)Math.cos(a)*(R+0.2f)+0.5f*(float)Math.cos(a+1.57f),5.4f,(float)Math.sin(a)*(R+0.2f)+0.5f*(float)Math.sin(a+1.57f),1.0f,1.0f,0.06f,rot,i%16==4?0xb02828:0x2848a8); m.cone((float)Math.cos(a)*(R+0.2f),6.7f,(float)Math.sin(a)*(R+0.2f),0.3f,0.5f,4,0,0xff9030); } }
         Random rr=new Random(11); int[] cloth={0xb03030,0x3050a0,0xc0a030,0x308050,0x8a4aa0,0xd07030,0x709090};
-        for(int row=0;row<2;row++){ int n=row==0?30:38; float rad=R+(row==0?2.2f:4.4f),h=row==0?1.85f:3.35f; for(int i=0;i<n;i++){ float a=(i+rr.nextFloat()*0.4f)*6.2832f/n; float cx=(float)Math.cos(a)*rad,cz=(float)Math.sin(a)*rad; float rot=-a+1.5708f+3.1416f; MB mm=g3[(i+row)%3]; int cl=cloth[rr.nextInt(cloth.length)]; int skin=rr.nextInt(3)==0?0xd8b090:rr.nextInt(2)==0?0xb08060:0x8a6040;
+        for(int row=0;row<2;row++){ int n=row==0?230:290; float rad=R+(row==0?2.2f:4.4f),h=row==0?1.85f:3.35f; for(int i=0;i<n;i++){ float a=(i+rr.nextFloat()*0.4f)*6.2832f/n; float cx=(float)Math.cos(a)*rad,cz=(float)Math.sin(a)*rad; float rot=-a+1.5708f+3.1416f; MB mm=g3[(i+row)%3]; int cl=cloth[rr.nextInt(cloth.length)]; int skin=rr.nextInt(3)==0?0xd8b090:rr.nextInt(2)==0?0xb08060:0x8a6040;
                 mm.box(cx,h,cz,0.7f,0.95f,0.4f,rot,cl); mm.box(cx,h+0.95f,cz,0.45f,0.45f,0.45f,rot,skin); mm.box(cx,h+1.4f,cz,0.5f,0.14f,0.5f,rot,rr.nextBoolean()?0x3a2a1a:0x5a3a22);
                 float ax=(float)Math.cos(a+1.5708f)*0.5f,az=(float)Math.sin(a+1.5708f)*0.5f; mm.box(cx+ax,h+0.8f,cz+az,0.2f,0.9f,0.2f,rot,skin); mm.box(cx-ax,h+0.8f,cz-az,0.2f,0.9f,0.2f,rot,skin); } }
     }
-    private void drawArena(Game g){ if(g.arenaWave<=0) return; if(arenaRing==null) buildArena(); double tt=System.nanoTime()/1e9; float y=g.world.height(g.arenaCx,g.arenaCz);
+    private void drawArena(Game g){ if(g.arenaWave<=0) return; if(arenaRing==null) buildArena(); double tt=System.nanoTime()/1e9; float y=g.arenaFloor;
         Matrix.setIdentityM(model,0); Matrix.translateM(model,0,g.arenaCx,y,g.arenaCz); bind(arenaRing); drawTint(arenaRing,model,0xffffff,1f,1f);
         float cheer=g.arenaCheer>0?1f:0.35f; for(int k=0;k<3;k++){ float up=Math.max(0f,(float)Math.sin(tt*(g.arenaCheer>0?9:4)+k*2.1))*0.55f*cheer; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,g.arenaCx,y+up,g.arenaCz); bind(arenaCrowd[k]); drawTint(arenaCrowd[k],model,0xffffff,1f,1f); }
         bind(cube); }

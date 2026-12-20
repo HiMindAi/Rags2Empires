@@ -56,7 +56,16 @@ public final class World {
     public volatile float[][] decks=new float[0][];
     public float deckAt(float x,float z){ float[][] ds=decks; for(float[] d:ds){ float dx=x-d[0],dz=z-d[1]; float lf=dx*d[4]+dz*d[5], lt=-dx*d[5]+dz*d[4]; if(Math.abs(lf)<=d[2]&&Math.abs(lt)<=d[3]) return d[6]; } return Float.NaN; }
     public float height(float x,float z){ if(decks.length>0){ float y=deckAt(x,z); if(y==y) return y; } return terrainHeight(x,z); }
+    /** the colosseum grounds: {cx,cz,radius,floorY,flooded(0/1)} while a tournament is on, else null */
+    public volatile float[] basin;
+    public boolean inBasin(float x,float z,float pad){ float[] b=basin; if(b==null) return false; float dx=x-b[0],dz=z-b[1]; float r=b[2]+pad; return dx*dx+dz*dz<=r*r; }
     public float terrainHeight(float x,float z){
+        float[] b=basin; if(b==null) return rawHeight(x,z);
+        float dx=x-b[0],dz=z-b[1]; float d=(float)Math.sqrt(dx*dx+dz*dz),R=b[2]; if(d>=R+10f) return rawHeight(x,z); float fy=b[3];
+        if(d<=R){ if(b[4]>0f){ float bed=-3.6f; if(d<R-6f) return bed; if(d<R-2f){ float t=(d-(R-6f))/4f; t=t*t*(3-2*t); return bed+(fy-bed)*t; } } return fy; }
+        float t=(d-R)/10f; t=t*t*(3-2*t); return fy+(rawHeight(x,z)-fy)*t;
+    }
+    public float rawHeight(float x,float z){
         float h=baseH(x,z);
         Poi p=poiNear(x,z);
         if(p!=null){ float d=p.dist(x,z); float R0=22,R1=36;
@@ -93,6 +102,7 @@ public final class World {
     public static int mix(int a,int b,float t){ if(t<=0) return a; if(t>=1) return b; int r=(int)(((a>>16)&255)*(1-t)+((b>>16)&255)*t),g=(int)(((a>>8)&255)*(1-t)+((b>>8)&255)*t),bl=(int)((a&255)*(1-t)+(b&255)*t); return (r<<16)|(g<<8)|bl; }
     /** soft-edged biome colour with meadow/dirt patches */
     public int terrainColor(float x,float z){
+        { float[] b=basin; if(b!=null){ float dx=x-b[0],dz=z-b[1]; if(dx*dx+dz*dz<=b[2]*b[2]) return 0xc8b078; } }
         int c=baseColor(x,z); float d=7f; int n1=baseColor(x+d,z),n2=baseColor(x-d,z),n3=baseColor(x,z+d),n4=baseColor(x,z-d);
         c=mix(c,n1,0.18f); c=mix(c,n2,0.18f); c=mix(c,n3,0.18f); c=mix(c,n4,0.18f);
         int b=biome(x,z);

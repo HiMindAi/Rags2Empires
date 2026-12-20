@@ -26,7 +26,7 @@ public final class Sea {
     public static final String[] Q_NAME={"Ironwood Timber","Bolts of Sailcloth","Cannon Castings"};
 
     public static final class Ship {
-        public int id,type,team,crew,lvl; public float x,z,hd,sp,hp,maxhp,thr,cdL,cdR,sink,ramCd,fleeT,wakeT,vx,vz,tgtT; public String name; public boolean flag,ghost,locked,paid; public int legend; public float slamT; public Ship tgt;
+        public int id,type,team,crew,lvl; public float x,z,hd,sp,hp,maxhp,thr,cdL,cdR,sink,ramCd,fleeT,wakeT,vx,vz,tgtT; public String name; public boolean flag,ghost,locked,paid,crippled,arena; public int legend; public float slamT; public Ship tgt;
         public float len(){ return LEN[type]; } public boolean alive(){ return hp>0&&sink<=0; } }
     public static final class Ball { float x,y,z,vx,vy,vz,dmg; int team; float life; }
 
@@ -127,6 +127,7 @@ public final class Sea {
 
     // ---- ship physics & AI --------------------------------------------
     void shipTick(Ship s,float dt){
+        if(arenaActive&&s.team==0&&s.hp<1f&&s.hp>-1000f){ s.hp=1f; s.crippled=true; }
         if(s.hp<=0&&s.sink<=0){ s.sink=0.001f; sunk(s); } if(s.sink>0){ s.sink+=dt; s.sp*=0.97f; return; }
         if(s.cdL>0) s.cdL-=dt; if(s.cdR>0) s.cdR-=dt; if(s.ramCd>0) s.ramCd-=dt; if(s.fleeT>0) s.fleeT-=dt; boolean grapple=boarding!=null&&(s==flagship||s==boarding.foe); s.locked=grapple;
         boolean steer=true; float want=s.hd,thr=0f;
@@ -145,6 +146,7 @@ public final class Sea {
     }
     /** returns {desiredHeading, throttle, steer?} */
     float[] ai(Ship s,float dt){
+        if(s.crippled) return new float[]{s.hd,0f,0f};
         if(s.legend==2) return leviAi(s,dt);
         boolean player=s.team==0; boolean anchored=player&&!sailing; Ship tgt=null; float bd=150f*150f;
         for(Ship o:ships){ if(o==s||o.team==s.team||o.sink>0||o.hp<=0) continue; float d=d2(o.x,o.z,s.x,s.z); if(d<bd){ bd=d; tgt=o; } }
@@ -163,7 +165,7 @@ public final class Sea {
 
     // ---- cannons ---------------------------------------------------------
     public boolean fire(Ship s,boolean left,Ship tgt){
-        if(s.sink>0||s.hp<=0) return false; if(left?s.cdL>0:s.cdR>0) return false; int n=gunsOf(s); float rel=left?1f:-1f; float fx=(float)Math.sin(s.hd),fz=(float)Math.cos(s.hd); float nx=fz*rel,nz=-fx*rel; // side normal
+        if(s.sink>0||s.hp<=0||s.crippled) return false; if(left?s.cdL>0:s.cdR>0) return false; int n=gunsOf(s); float rel=left?1f:-1f; float fx=(float)Math.sin(s.hd),fz=(float)Math.cos(s.hd); float nx=fz*rel,nz=-fx*rel; // side normal
         float reload=(s.flag?2.8f-0.15f*up[3]:3.4f); if(left) s.cdL=reload; else s.cdR=reload; float L=s.len();
         float ax=nx,az=nz; if(tgt!=null){ float d=(float)Math.sqrt(d2(tgt.x,tgt.z,s.x,s.z)); float t=d/44f; float px=tgt.x+(float)Math.sin(tgt.hd)*tgt.sp*t,pz=tgt.z+(float)Math.cos(tgt.hd)*tgt.sp*t; float dx=px-s.x,dz=pz-s.z,dl=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; ax=dx/dl; az=dz/dl; }
         for(int i=0;i<n;i++){ float along=n==1?0f:(-0.34f+0.68f*i/(n-1))*L; Ball b=new Ball(); b.x=s.x+fx*along+nx*1.8f; b.z=s.z+fz*along+nz*1.8f; b.y=1.8f; float sp=44f; float jit=(g.rng.nextFloat()-0.5f)*0.07f; float cx=ax*(float)Math.cos(jit)-az*(float)Math.sin(jit),cz=ax*(float)Math.sin(jit)+az*(float)Math.cos(jit); b.vx=cx*sp; b.vz=cz*sp; b.vy=6.5f+g.rng.nextFloat()*1.2f; b.dmg=dmgOf(s); b.team=s.team; b.life=3f; balls.add(b); g.fx(1,b.x,b.y,b.z,0,0,2.2f,0.5f,0xb0b0b0); }
@@ -176,10 +178,10 @@ public final class Sea {
             if(!gone&&b.y<7f) for(Ship s:ships){ if(s.team==b.team||s.sink>0||s.hp<=0) continue; float dx=b.x-s.x,dz=b.z-s.z; float fx=(float)Math.sin(s.hd),fz=(float)Math.cos(s.hd); float lf=dx*fx+dz*fz,lt=-dx*fz+dz*fx; if(Math.abs(lf)<s.len()*0.5f+0.6f&&Math.abs(lt)<s.len()*0.17f+1.1f&&b.y<5.5f&&b.y>-0.3f){ hit(s,b.dmg,b.team,b.x,b.y,b.z); gone=true; break; } }
             if(!gone&&b.y<=0f){ g.fx(3,b.x,0f,b.z,0,0,3f,0.6f,0xb0d8ff); g.snd(Sfx.SPLASH,b.x,b.z); gone=true; }
             if(gone) balls.remove(i); } }
-    public void hit(Ship s,float dmg,int fromTeam,float x,float y,float z){ if(s.sink>0||s.hp<=0) return; s.hp-=dmg; g.fx(1,x,Math.max(0.6f,y),z,0,0,3.2f,0.5f,0xffa040); g.floatText(x,Math.max(2f,y+1.5f),z,""+(int)dmg,s.team==0?0xff6060:0xffe080); g.snd(Sfx.CRIT,x,z); if(s.team!=0&&fromTeam==0){ s.tgt=flagship; }
+    public void hit(Ship s,float dmg,int fromTeam,float x,float y,float z){ if(s.sink>0||s.hp<=0) return; if(arenaActive&&s.team==0&&s.hp-dmg<1f){ if(!s.crippled){ s.crippled=true; g.floatText(s.x,5f,s.z,"DISABLED",0xff8060); } s.hp=1f; return; } s.hp-=dmg; g.fx(1,x,Math.max(0.6f,y),z,0,0,3.2f,0.5f,0xffa040); g.floatText(x,Math.max(2f,y+1.5f),z,""+(int)dmg,s.team==0?0xff6060:0xffe080); g.snd(Sfx.CRIT,x,z); if(s.team!=0&&fromTeam==0){ s.tgt=flagship; }
         if(s.hp<=0){ s.hp=0; } }
     void sunk(Ship s){ g.fx(1,s.x,1f,s.z,0,0,10f,1.2f,0xff8030); g.snd(Sfx.FOE_DIE,s.x,s.z);
-        if(s.team!=0){ shipsSunk++; plunder(s,0.55f,false); legendDown(s); }
+        if(s.team!=0){ shipsSunk++; if(!s.arena){ plunder(s,0.55f,false); legendDown(s); } }
         else if(s==flagship){ flagDown=true; flagCd=45f; g.say("Your flagship is lost! The shipwrights can raise her again in "+(int)flagCd+"s."); if(sailing||boarding!=null) shipwreck(); }
         else g.say("The "+s.name+" goes down with all hands."); }
     void shipwreck(){ if(boarding!=null) endBoarding(false); sailing=false; ArrayList<Game.Unit> r=riders(); float bx=flagship!=null?flagship.x:g.active.x,bz=flagship!=null?flagship.z:g.active.z; float px=bx,pz=bz; boolean ok=false; for(float rr=6;rr<=160&&!ok;rr+=6) for(int i=0;i<18&&!ok;i++){ float a=i*0.349f; float tx=bx+(float)Math.cos(a)*rr,tz=bz+(float)Math.sin(a)*rr; if(g.world.terrainHeight(tx,tz)>-0.2f&&g.world.walkable(tx,tz)){ px=tx; pz=tz; ok=true; } }
@@ -218,15 +220,33 @@ public final class Sea {
         if(d<24f&&s.slamT<=0){ s.slamT=4.5f; int n=0; for(Ship o:ships){ if(o.team!=0||o.sink>0||o.hp<=0) continue; if(d2(o.x,o.z,s.x,s.z)<=24f*24f){ hit(o,45f+3.5f*s.lvl,1,o.x,1.5f,o.z); o.sp*=0.4f; n++; } }
             g.fx(1,s.x,1.5f,s.z,0,0,9f,0.9f,0x40a080); g.fx(3,s.x,0f,s.z,0,0,12f,1.2f,0xe0f0ff); g.floatText(s.x,6f,s.z,"CRUSH!",0x60e0c0); g.snd(Sfx.CRIT,s.x,s.z); if(n>0&&g.rng.nextInt(3)==0) g.say("The Leviathan's tentacles crash down on your ships!"); }
         return new float[]{(float)Math.atan2(tgt.x-s.x,tgt.z-s.z),d>10f?0.9f:0.15f,1f}; }
+    // ---- naumachia: naval battles in the flooded colosseum ----------------------
+    public boolean arenaActive,arenaTempFlag; final HashMap<Ship,float[]> arenaPre=new HashMap<>();
+    public String naumachiaBlock(){ if(!hasFlagship) return "You need a flagship to fight a naumachia"; if(flagDown||flagCd>0) return "Your flagship is being raised"; if(sailing||boarding!=null) return "Not while at sea"; return null; }
+    /** put the flagship (and up to three fleet ships) into the flooded ring; the party sails with them */
+    public void arenaDeploy(float cx,float cz,float R){ if(boarding!=null) cutLoose(); arenaPre.clear(); arenaTempFlag=false;
+        for(Ship s:new ArrayList<>(ships)) if(s.team!=0) ships.remove(s);
+        Ship f=flagship; if(f!=null&&f.alive()) arenaPre.put(f,new float[]{f.x,f.z,f.hd,f.hp}); else { f=newShip(FLAG,0,cx,cz,0); f.flag=true; f.name=flagName; f.maxhp=maxHpOf(f); f.hp=f.maxhp; flagship=f; arenaTempFlag=true; }
+        f.x=cx-(R-30f); f.z=cz; f.hd=1.5708f; f.sp=0; f.crippled=false; int k=0;
+        for(Ship s:fleet){ if(!s.alive()||k>=3) continue; arenaPre.put(s,new float[]{s.x,s.z,s.hd,s.hp}); s.x=cx-(R-26f); s.z=cz+(k%2==0?1f:-1f)*(12f+9f*(k/2)); s.hd=1.5708f; s.sp=0; s.crippled=false; k++; }
+        sailing=true; arenaActive=true; balls.clear(); }
+    public void arenaSpawnRound(int w,int lv,float cx,float cz,float R){ int allies=0; for(Ship s:ships) if(s.team==0&&s.alive()) allies++; int extra=Math.max(0,(allies-1)/2);
+        int[] base=w==1?new int[]{SLOOP,SLOOP}:w==2?new int[]{BRIG,BRIG,SLOOP}:new int[]{GALLEON,BRIG,BRIG}; int n=base.length+extra;
+        for(int i=0;i<n;i++){ int type=i<base.length?base[i]:(w==3?BRIG:SLOOP); float z=cz+(i-(n-1)/2f)*15f; Ship s=newShip(type,1,cx+(R-30f),z,-1.5708f); s.arena=true; s.lvl=lv; s.maxhp=HP[type]*(1f+0.05f*lv); if(w==3&&i==0){ s.maxhp*=1.5f; s.name="Champion's "+NAME[type]; } else s.name="Gladiator "+NAME[type]; s.hp=s.maxhp; }
+        g.say(w==3?"FINAL ROUND! The champion's warship enters the flooded ring.":"Round "+w+": "+n+" ships enter the flooded ring."); }
+    public int arenaFoesAlive(){ int n=0; for(Ship s:ships) if(s.arena&&s.team!=0&&s.alive()) n++; return n; }
+    public void arenaEnd(){ if(boarding!=null) cutLoose(); for(Ship s:new ArrayList<>(ships)) if(s.arena) ships.remove(s);
+        for(Map.Entry<Ship,float[]> e:arenaPre.entrySet()){ Ship s=e.getKey(); float[] v=e.getValue(); s.x=v[0]; s.z=v[1]; s.hd=v[2]; s.sp=0; s.hp=Math.max(s.hp,Math.max(v[3],s.maxhp*0.5f)); }
+        for(Ship s:ships) s.crippled=false; if(arenaTempFlag&&flagship!=null){ ships.remove(flagship); flagship=null; } arenaTempFlag=false; arenaPre.clear(); balls.clear(); arenaActive=false; sailing=false; }
     // ---- spawning ------------------------------------------------------
-    void spawnTick(float dt){ if(!sailing||boarding!=null||flagship==null) return; legendCd-=dt; if(legendCd<=0&&g.active.level>=9&&g.rng.nextFloat()<dt/90f) spawnLegend(g.active.level>=12&&g.rng.nextBoolean()?1:2); spawnT-=dt; if(spawnT>0) return; spawnT=45f+g.rng.nextFloat()*50f; int foes=0; for(Ship s:ships) if(s.team!=0&&s.alive()) foes++; if(foes>=3) return; spawnPirates(1+g.rng.nextInt(1+Math.min(2,fleet.size()/2+1))); }
+    void spawnTick(float dt){ if(arenaActive||!sailing||boarding!=null||flagship==null) return; legendCd-=dt; if(legendCd<=0&&g.active.level>=9&&g.rng.nextFloat()<dt/90f) spawnLegend(g.active.level>=12&&g.rng.nextBoolean()?1:2); spawnT-=dt; if(spawnT>0) return; spawnT=45f+g.rng.nextFloat()*50f; int foes=0; for(Ship s:ships) if(s.team!=0&&s.alive()) foes++; if(foes>=3) return; spawnPirates(1+g.rng.nextInt(1+Math.min(2,fleet.size()/2+1))); }
     public int spawnPirates(int n){ if(flagship==null) return 0; int made=0; int lv=Math.max(1,g.active.level+g.rng.nextInt(3)-1); for(int k=0;k<n;k++){ for(int tr=0;tr<12;tr++){ float a=g.rng.nextFloat()*6.28f,d=110f+g.rng.nextFloat()*50f; float x=flagship.x+(float)Math.cos(a)*d,z=flagship.z+(float)Math.sin(a)*d; if(!deep(x,z)||g.world.terrainHeight(x+8,z)>-1f) continue; int tier=Math.max(0,Math.min(4,lv/7+g.rng.nextInt(2)-(g.rng.nextInt(3)==0?1:0))); Ship s=newShip(tier,1,x,z,(float)Math.atan2(flagship.x-x,flagship.z-z)); if(!clear(s,x,z)||!seaLine(x,z,flagship.x,flagship.z)){ ships.remove(s); continue; } s.lvl=lv; s.name=PIRATE_NAMES[g.rng.nextInt(PIRATE_NAMES.length)]; s.maxhp=HP[tier]*(1f+0.05f*lv); s.hp=s.maxhp; s.ghost=lv>=14&&g.rng.nextInt(5)==0&&k==0; if(s.ghost){ s.name="Ghost "+NAME[tier]; s.maxhp*=1.4f; s.hp=s.maxhp; } made++; break; } }
         if(made>0) g.say(made==1?"Sail ho! A ship is closing on you.":"Sail ho! "+made+" ships are closing on you."); return made; }
     static final String[] PIRATE_NAMES={"Black Gull","Salt Widow","Crimson Tide","Mad Mary","Dread Harpy","Grim Albatross","Storm Jackal","Sea Wraith","Rotten Crown","Ember Kraken"};
 
     // ---- boarding ------------------------------------------------------
     public Ship boardable(){ if(!sailing||boarding!=null||flagship==null) return null; Ship best=null; float bd=1e9f; for(Ship o:ships){ if(o.team==0||o.sink>0||o.hp<=0) continue; float d=d2(o.x,o.z,flagship.x,flagship.z); float R=(o.len()+flagship.len())*0.5f+6f; if(d<R*R&&d<bd){ bd=d; best=o; } } return best; }
-    public boolean canBoard(Ship o){ return o!=null&&o.legend!=2&&o.hp<=o.maxhp*0.6f; }
+    public boolean canBoard(Ship o){ return o!=null&&o.legend!=2&&!o.arena&&o.hp<=o.maxhp*0.6f; }
     public boolean startBoarding(){ Ship o=boardable(); if(o==null||!canBoard(o)||g.active.down) return false; Ship f=flagship;
         float fx=(float)Math.sin(f.hd),fz=(float)Math.cos(f.hd); float rx=fz,rz=-fx; float side=((o.x-f.x)*rx+(o.z-f.z)*rz)>=0?1f:-1f; o.hd=f.hd; o.x=f.x+rx*side*4.4f; o.z=f.z+rz*side*4.4f; o.sp=0; f.sp=0;
         Boarding b=new Boarding(); b.foe=o; float[][] ds=new float[2][]; ds[0]=new float[]{f.x,f.z,f.len()*0.42f,2.4f,fx,fz,1.35f}; ds[1]=new float[]{o.x,o.z,o.len()*0.42f,2.4f,fx,fz,1.35f}; g.world.decks=ds;
