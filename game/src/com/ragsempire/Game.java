@@ -270,16 +270,27 @@ public final class Game {
     public boolean startArena(World.Poi p,boolean naval,boolean prize){ if(prize) naval=true; if(naval?naumachiaBlock(p,prize)!=null:arenaBlock(p)!=null) return false; float[] site=arenaSite(p); if(site==null) return false; gold-=prize?prizeMatchCost(p):naval?naumachiaCost(p):arenaCost(p); arenaPoi=p; arenaNaval=naval; arenaPrize=prize; arenaRetX=active.x; arenaRetZ=active.z; arenaCx=site[0]; arenaCz=site[1]; arenaFloor=site[2];
         for(Unit u:units){ if(u.kind!=2||u.dead) continue; float dx=u.x-arenaCx,dz=u.z-arenaCz,d=(float)Math.sqrt(dx*dx+dz*dz); if(d<ARENA_R+14f){ float k=(ARENA_R+34f)/Math.max(1f,d); u.x=arenaCx+dx*k; u.z=arenaCz+dz*k; } }
         world.basin=new float[]{arenaCx,arenaCz,ARENA_R,arenaFloor,naval?1f:0f}; dirtyArena(); arenaWave=1; arenaGap=naval?4f:3.5f; arenaFoes.clear();
-        placeTeam(arenaCx-(ARENA_R-6f),arenaCz); if(naval) sea.arenaDeploy(arenaCx,arenaCz,ARENA_R,prize);
+        placeTeam(arenaCx-(ARENA_R-6f),arenaCz); if(naval) sea.arenaDeploy(arenaCx,arenaCz,ARENA_R,prize); else callBanners();
         say(prize?"The gates open and the water rushes in! PRIZE MATCH: disable the enemy ships, then board and capture them. Round 1 begins.":naval?"The gates open and the water rushes in! Round 1 of the "+p.name+" naumachia begins.":"The crowd roars! Round 1 of the "+p.name+" tournament begins."); snd(Sfx.HORN,active.x,active.z); return true; }
     void placeTeam(float x,float z){ int i=0; for(Unit u:sea.riders()){ u.x=x+(i%4)*1.6f-2.4f; u.z=z+(i/4)*1.6f; u.y=world.height(u.x,u.z); u.hasGoal=false; u.mv=0; i++; } if(active.team!=null){ active.team.x=active.x; active.team.z=active.z; } }
     void dirtyArena(){ int r=(int)((ARENA_R+14f)/World.CH)+1; int c0=World.floorDiv(arenaCx,World.CH),c1=World.floorDiv(arenaCz,World.CH); for(int i=-r;i<=r;i++) for(int j=-r;j<=r;j++) chunkDirty.add(new int[]{c0+i,c1+j}); }
     /** drain, clear the ring and carry the party home */
-    void arenaCleanup(){ for(Unit u:arenaFoes) if(!u.dead) u.dead=true; arenaFoes.clear(); boolean near=active!=null&&Math.hypot(active.x-arenaCx,active.z-arenaCz)<ARENA_R+40f; world.basin=null; if(arenaNaval) sea.arenaEnd(); dirtyArena(); arenaNaval=false; arenaPrize=false; if(near) placeTeam(arenaRetX,arenaRetZ); }
+    void arenaCleanup(){ for(Unit u:arenaFoes) if(!u.dead) u.dead=true; arenaFoes.clear(); boolean near=active!=null&&Math.hypot(active.x-arenaCx,active.z-arenaCz)<ARENA_R+40f; dismissBanners(); world.basin=null; if(arenaNaval) sea.arenaEnd(); dirtyArena(); arenaNaval=false; arenaPrize=false; if(near) placeTeam(arenaRetX,arenaRetZ); }
     /** a save during a tournament closes the games first (like sieges are settled) */
     void settleArena(){ if(arenaWave>0){ arenaWave=0; arenaCd=0; arenaCleanup(); } }
+    // ---- v93 allies in the arena: other nearby squads and armies fight beside you ----
+    public final LinkedHashMap<Unit,float[]> arenaAllies=new LinkedHashMap<>(); final HashMap<Team,Integer> arenaOrders=new HashMap<>();
+    public int callBanners(){ arenaAllies.clear(); arenaOrders.clear(); if(active==null) return 0; int h=0,s=0,i=0;
+        for(Team t:new ArrayList<>(teams)){ if(t==active.team||!t.real||t.crew||t.temp) continue; boolean any=false;
+            for(Unit u:t.members){ if(u.dead||u.down||!u.inWorld||u.kind==2||dist2xz(u.x,u.z,arenaCx,arenaCz)>700f*700f) continue; arenaAllies.put(u,new float[]{u.x,u.z}); any=true; if(u.kind==0) h++; else s++;
+                u.x=arenaCx-(ARENA_R-12f)-(i/6)*1.8f; u.z=arenaCz+((i%6)-2.5f)*1.9f; u.y=world.height(u.x,u.z); u.hasGoal=false; u.mv=0; u.target=null; i++; }
+            if(any){ arenaOrders.put(t,t.order); t.order=O_HOLD; t.x=arenaCx-(ARENA_R-12f); t.z=arenaCz; } }
+        if(i>0) say("Your banners answer the call: "+h+" heroes and "+s+" soldiers take the sand beside you."); return i; }
+    void dismissBanners(){ for(Map.Entry<Unit,float[]> e:arenaAllies.entrySet()){ Unit u=e.getKey(); if(u.dead) continue; u.x=e.getValue()[0]; u.z=e.getValue()[1]; u.y=world.height(u.x,u.z); u.hasGoal=false; u.mv=0; u.target=null; }
+        for(Map.Entry<Team,Integer> e:arenaOrders.entrySet()){ Team t=e.getKey(); t.order=e.getValue(); float sx=0,sz=0; int n=0; for(Unit u:t.members) if(!u.dead&&arenaAllies.containsKey(u)){ sx+=u.x; sz+=u.z; n++; } if(n>0){ t.x=sx/n; t.z=sz/n; } }
+        arenaAllies.clear(); arenaOrders.clear(); }
     void arenaSpawn(){ if(arenaNaval){ sea.arenaSpawnRound(arenaWave,Math.max(1,arenaPoi.level+arenaWave-1),arenaCx,arenaCz,ARENA_R); return; }
-        int w=arenaWave; int[] types=ARENA_WAVES[Math.min(2,w-1)]; int lv=Math.max(1,arenaPoi.level+w-1); int sold=0; if(active.team!=null) for(Unit m:active.team.members) if(m.kind==1&&!m.dead) sold++; int mult=1+Math.min(3,sold/4); int n=types.length*mult;
+        int w=arenaWave; int[] types=ARENA_WAVES[Math.min(2,w-1)]; int lv=Math.max(1,arenaPoi.level+w-1); int sold=0; if(active.team!=null) for(Unit m:active.team.members) if(m.kind==1&&!m.dead) sold++; sold+=arenaAllies.size(); int mult=1+Math.min(3,sold/4); int n=types.length*mult;
         for(int i=0;i<n;i++){ float f=n==1?0.5f:(float)i/(n-1); float a2=-0.8f+1.6f*f; float rad=ARENA_R*(0.40f+0.12f*(i%3)); Unit u=makeFoe(types[i%types.length],lv,arenaCx+(float)Math.cos(a2)*rad,arenaCz+(float)Math.sin(a2)*rad); if(w==3&&i==0) u.boss=true; u.target=active; units.add(u); arenaFoes.add(u); }
         say(w==3?"FINAL ROUND! The champion leads "+(n-1)+" fighters into the ring.":"Round "+w+": "+n+" challengers charge from the far gate."); }
     public void yieldArena(String why){ arenaWave=0; arenaCd=120f; arenaCleanup(); say(why); }
