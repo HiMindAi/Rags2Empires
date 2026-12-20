@@ -33,7 +33,7 @@ public final class Game {
     public static final int O_HOLD=0,O_MOVE=1,O_ATTACK=2,O_GARRISON=3,O_JOIN=4,O_JOINTEAM=5,O_CAMP=6;
     public static final String[] ORDER_NAME={"Holding","Marching","Attacking","Garrisoning","Joining you","Reinforcing","Camped (hunting)"};
     public static final class Team { public int id; public String name; public Unit leader; public final ArrayList<Unit> members=new ArrayList<>();
-        public int order,stance,targetTeam=-1; public ArrayList<float[]> path; public int pi; public float repathT; public float x,z,tx,tz; public String targetPoi; public boolean real,temp; public float campAcc,campSpawn,campAssign; public int soldiers(){ int n=0; for(Unit u:members) if(u.kind!=0) n++; return n; }
+        public int order,stance,targetTeam=-1; public ArrayList<float[]> path; public int pi; public float repathT; public float x,z,tx,tz; public String targetPoi; public boolean real,temp,crew; public float campAcc,campSpawn,campAssign; public int soldiers(){ int n=0; for(Unit u:members) if(u.kind!=0) n++; return n; }
         public int heroes(){ return members.size()-soldiers(); } }
 
     // ---------- state ----------
@@ -746,7 +746,7 @@ public final class Game {
         if(active==null||active.dead||active.down) switchHero(1);
         pruneTeams();
     }
-    void pruneTeams(){ for(int i=teams.size()-1;i>=0;i--){ Team t=teams.get(i); for(int k=t.members.size()-1;k>=0;k--){ Unit m=t.members.get(k); if(m.dead&&m.kind!=0) t.members.remove(k); } if(t.members.isEmpty()){ teams.remove(i); continue; } if(t.leader!=null&&!t.members.contains(t.leader)) t.leader=firstHero(t); } }
+    void pruneTeams(){ for(int i=teams.size()-1;i>=0;i--){ Team t=teams.get(i); for(int k=t.members.size()-1;k>=0;k--){ Unit m=t.members.get(k); if(m.dead&&m.kind!=0) t.members.remove(k); } if(t.members.isEmpty()&&!(t.crew&&sea.boarding!=null)){ teams.remove(i); continue; } if(t.leader!=null&&!t.members.contains(t.leader)) t.leader=firstHero(t); } }
 
     void manageEconomy(float dt){
         incomeT+=dt; float perMin=0; manageMaterials(dt);
@@ -855,9 +855,9 @@ public final class Game {
         for(Unit h:roster){ if(h.down){ h.reviveT-=dt*(1f+0.25f*lrk(h,Trees.P_SANCT)); if(h.reviveT<=0){ h.down=false; h.hp=h.maxhp*0.4f; say(h.name+" gets back up."); } } }
     }
     public void switchHero(int dir){
-        if(roster.isEmpty()) return; int i=Math.max(0,roster.indexOf(active)); for(int k=1;k<=roster.size();k++){ Unit h=roster.get(((i+dir*k)%roster.size()+roster.size())%roster.size()); if(!h.dead&&!h.down){ setActive(h); return; } } }
+        if(roster.isEmpty()) return; int i=Math.max(0,roster.indexOf(active)); for(int k=1;k<=roster.size();k++){ Unit h=roster.get(((i+dir*k)%roster.size()+roster.size())%roster.size()); if(!h.dead&&!h.down&&(h.team==null||!h.team.crew)){ setActive(h); return; } } }
     public void setActive(Unit u){
-        if(u==null) return; Team prev=active!=null?active.team:null; active=u; u.hasGoal=false; Team t=u.team;
+        if(u==null) return; if(u.team!=null&&u.team.crew&&u!=active){ say(u.name+" is at his post aboard ship. Recall him from the Crews screen first."); return; } Team prev=active!=null?active.team:null; active=u; u.hasGoal=false; Team t=u.team;
         if(t!=null){ if(t.leader!=u&&u.kind==0) t.leader=u; if(!t.real) materialize(t); if(prev!=null&&prev!=t&&prev.leader==null&&false){} }
         if(!u.inWorld) addUnit(u); }
     public void restAt(World.Poi p){
@@ -1414,6 +1414,7 @@ public final class Game {
     // ================= teams, armies, strategic orders =================
     public Team newTeam(String name){ Team t=new Team(); t.id=teamSeq++; t.name=name; teams.add(t); return t; }
     public Team teamById(int id){ for(Team t:teams) if(t.id==id) return t; return null; }
+    public ArrayList<Team> commandTeams(){ ArrayList<Team> r=new ArrayList<>(); for(Team t:teams) if(!t.crew) r.add(t); return r; }
     public Team playerTeam(){ return active!=null?active.team:null; }
     public void addUnit(Unit u){ if(!u.inWorld){ u.inWorld=true; units.add(u); } }
     public void removeUnit(Unit u){ if(u.inWorld){ u.inWorld=false; units.remove(u); } }
@@ -1485,6 +1486,7 @@ public final class Game {
         if(active==null) return; Team pt=playerTeam(); campDt=dt;
         exploreT-=dt; boolean reveal=exploreT<=0; if(reveal) exploreT=0.8f;
         for(int i=teams.size()-1;i>=0;i--){ Team t=teams.get(i);
+            if(t.crew){ sea.crewTick(t); continue; }
             for(int k=t.members.size()-1;k>=0;k--){ Unit m=t.members.get(k); if(m.dead&&m.kind!=0) t.members.remove(k); }
             if(t.members.isEmpty()){ teams.remove(i); continue; }
             if(t.leader!=null&&(t.leader.dead||!t.members.contains(t.leader))) t.leader=firstHero(t);
@@ -1556,7 +1558,7 @@ public final class Game {
             JSONArray hs=new JSONArray(); for(Unit h:roster){ JSONObject j=new JSONObject(); j.put("au",new JSONArray(new int[]{h.aug[0],h.aug[1]})); j.put("tl",new JSONArray(h.tal)); j.put("sk",new JSONArray(h.sk)); j.put("skb",h.skBonus); j.put("mt",h.mount); j.put("qs",h.qStage);j.put("qt",h.qType);j.put("qn",h.qNeed);j.put("qp",h.qProg);j.put("qm",h.qMask);j.put("qg",h.qTarget);j.put("n",h.name);j.put("c",h.cls);j.put("l",h.level);j.put("x",h.xp);j.put("hp",h.hp);j.put("down",h.down);
                 JSONArray g=new JSONArray(); for(int i=0;i<5;i++) g.put(h.gear[i]==null?JSONObject.NULL:h.gear[i].toJson()); j.put("g",g); hs.put(j); } o.put("heroes",hs);
             Unit act=active; if(act==null||act.kind!=0) act=act!=null&&act.team!=null&&act.team.leader!=null?act.team.leader:roster.get(0); o.put("act",roster.indexOf(act));
-            JSONArray ts=new JSONArray(); for(Team t:teams){ JSONObject j=new JSONObject(); j.put("id",t.id);j.put("name",t.name);j.put("lead",t.leader!=null?roster.indexOf(t.leader):-1);j.put("order",t.order);j.put("stance",t.stance);j.put("tx",t.tx);j.put("tz",t.tz);j.put("x",t.x);j.put("z",t.z);j.put("tp",t.targetPoi==null?"":t.targetPoi);j.put("tt",t.targetTeam);
+            JSONArray ts=new JSONArray(); for(Team t:teams){ JSONObject j=new JSONObject(); j.put("id",t.id);j.put("name",t.name);j.put("lead",t.leader!=null?roster.indexOf(t.leader):-1);j.put("order",t.order);j.put("stance",t.stance);j.put("tx",t.tx);j.put("tz",t.tz);j.put("x",t.x);j.put("z",t.z);j.put("tp",t.targetPoi==null?"":t.targetPoi);j.put("tt",t.targetTeam); j.put("cw",t.crew);
                 JSONArray hm=new JSONArray(),sm=new JSONArray(); for(Unit m:t.members){ if(m.kind==0) hm.put(roster.indexOf(m)); else { JSONArray a=new JSONArray(); a.put(m.cls);a.put(m.level);a.put((double)m.hp); sm.put(a); } } j.put("h",hm); j.put("s",sm); ts.put(j); } o.put("teams",ts);
             JSONArray iv=new JSONArray(); for(Item it:inv) iv.put(it.toJson()); o.put("inv",iv);
             JSONObject ow=new JSONObject(); for(Map.Entry<String,Own> e:owned.entrySet()){ Own w=e.getValue(); ow.put(e.getKey(),new JSONArray(new int[]{w.walls,w.barracks,w.market,w.keep,w.troops[1],w.troops[2],w.troops[3],w.workshop,w.special,Math.round(w.loy)})); } o.put("owned",ow);
@@ -1577,7 +1579,7 @@ public final class Game {
                 JSONArray ga=j.getJSONArray("g"); for(int k=0;k<5;k++) if(!ga.isNull(k)) h.gear[k]=Item.fromJson(ga.getJSONObject(k)); h.maxhp=g.computeMaxHp(h); h.hp=Math.min(h.maxhp,(float)j.getDouble("hp")); h.down=j.optBoolean("down"); h.reviveT=10f; h.qStage=j.optInt("qs",0);h.qType=j.optInt("qt");h.qNeed=j.optInt("qn");h.qProg=j.optInt("qp");h.qMask=j.optInt("qm");h.qTarget=j.optString("qg",""); h.maxhp=g.computeMaxHp(h); h.hp=Math.min(h.maxhp,(float)j.getDouble("hp")); if(i>0&&h.qStage==0&&h.qNeed==0) g.newQuest(h); g.roster.add(h); }
             JSONArray ts=o.optJSONArray("teams");
             if(ts==null||ts.length()==0){ Team t=g.newTeam("Company"); for(Unit h:g.roster) g.addToTeam(t,h); t.leader=g.roster.get(0); t.x=g.restX; t.z=g.restZ; }
-            else for(int i=0;i<ts.length();i++){ JSONObject j=ts.getJSONObject(i); Team t=new Team(); t.id=j.getInt("id"); t.name=j.getString("name"); t.order=j.getInt("order"); t.stance=j.optInt("stance"); t.tx=(float)j.getDouble("tx"); t.tz=(float)j.getDouble("tz"); t.x=(float)j.getDouble("x"); t.z=(float)j.getDouble("z"); String tp=j.optString("tp",""); t.targetPoi=tp.isEmpty()?null:tp; t.targetTeam=j.optInt("tt",-1); g.teams.add(t);
+            else for(int i=0;i<ts.length();i++){ JSONObject j=ts.getJSONObject(i); Team t=new Team(); t.id=j.getInt("id"); t.name=j.getString("name"); t.order=j.getInt("order"); t.stance=j.optInt("stance"); t.tx=(float)j.getDouble("tx"); t.tz=(float)j.getDouble("tz"); t.x=(float)j.getDouble("x"); t.z=(float)j.getDouble("z"); String tp=j.optString("tp",""); t.targetPoi=tp.isEmpty()?null:tp; t.targetTeam=j.optInt("tt",-1); t.crew=j.optBoolean("cw",false); g.teams.add(t);
                 JSONArray hm=j.getJSONArray("h"); for(int k=0;k<hm.length();k++){ Unit h=g.roster.get(hm.getInt(k)); g.addToTeam(t,h); } int li=j.optInt("lead",-1); t.leader=li>=0?g.roster.get(li):null;
                 JSONArray sm=j.getJSONArray("s"); for(int k=0;k<sm.length();k++){ JSONArray a=sm.getJSONArray(k); Unit so=g.makeSoldier(a.getInt(0),a.getInt(1),t.x,t.z); so.hp=Math.min(so.maxhp,(float)a.getDouble(2)); g.addToTeam(t,so); } }
             for(Unit h:g.roster) if(h.team==null){ Team t=g.newTeam(h.name.split(" ")[0]+"'s Company"); g.addToTeam(t,h); t.leader=h; t.x=g.restX; t.z=g.restZ; }

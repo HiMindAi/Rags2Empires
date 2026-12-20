@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -183,6 +183,7 @@ public final class HudView extends View {
         case S_TREE: drawTree(c,g); break;
         case S_PORT: drawPort(c,g); break;
         case S_CAMP: drawCamp(c,g); break;
+        case S_CREW: drawCrew(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -322,11 +323,12 @@ public final class HudView extends View {
     }
 
     // ---------------- naval & colonies ----------------
-    World.Poi portPoi; Bases.Camp campSel;
+    World.Poi portPoi; Bases.Camp campSel; Sea.Ship crewSel;
     void seaButtons(Canvas c,final Game g,final Game.Unit a,boolean helm){
         final Sea sea=g.sea; Sea.Ship fl=sea.flagship;
         if(helm){ Sea.Ship tg=sea.boardable();
             if(tg!=null) { final boolean ok=sea.canBoard(tg); circleBtn(c,W-u(150),H-u(160),u(28),"Board",ok?0xa02020:0x553030,0,null,null,()->{ if(!g.sea.startBoarding()) showToast(g.sea.canBoard(g.sea.boardable())?"Cannot board":"Batter her below 60% hull first"); }); }
+            circleBtn(c,W-u(262),H-u(170),u(26),"Crews",0x2a4a6a,0,null,null,()->open(S_CREW));
             circleBtn(c,W-u(262),H-u(112),u(26),"Land",0x2a6a4a,0,null,null,()->{ g.sea.disembark(); });
             drawSeaPanel(c,g); return; }
         if(sea.boarding!=null){ circleBtn(c,W-u(262),H-u(112),u(26),"Cut",0x8a3a2a,0,null,null,()->g.sea.cutLoose()); drawSeaPanel(c,g); return; }
@@ -346,6 +348,7 @@ public final class HudView extends View {
         final Sea sea=g.sea; final World.Poi q=portPoi; panel(c,"Port"+(q!=null?" - "+q.name:""),true);
         if(q==null||!g.isOwned(q)){ txt(c,"Open a port from one of your coastal cities in the Atlas.",u(34),u(80),13,0xffffff); return; }
         listBegin(u(46)); float top=listRect.top-scroll,y=top; c.save(); c.clipRect(listRect); int yl=sea.yardLevel(q);
+        y=pb(c,y,"Ship crews: post your heroes aboard",true,()->open(S_CREW));
         y=pt(c,"Shipyard level "+yl+" of 5 - fleet "+sea.fleet.size()+"/"+sea.fleetCap()+" ships (plus the flagship). Gold "+g.gold,y,0xffe080);
         if(!sea.treasures.isEmpty()) y=pt(c,"Treasure maps held: "+sea.treasures.size()+" (marked with a red X on the Atlas)",y,0xffff9090);
         if(yl>0&&yl<5){ int[] um=sea.yardUpMat(q); y=pb(c,y,"Upgrade shipyard to level "+(yl+1)+" ("+sea.NAME[sea.unlockedAt(yl+1)]+") - "+sea.yardUpGold(q)+"g, "+Game.costText(um),sea.canUpgradeYard(q),()->{ if(!sea.upgradeYard(q)) showToast("Not enough gold or materials"); }); }
@@ -376,6 +379,23 @@ public final class HudView extends View {
         y=pb(c,y,"Rest here (restore heroes)",true,()->g.bases.restAtCamp(cc));
         if(cc.type==4) y=pt(c,"If your party falls, you wake at this mission.",y,0xfffff0b0);
         y=pb(c,y,"Abandon colony",true,()->{ g.bases.abandon(cc); open(S_NONE); }); }
+    void drawCrew(Canvas c,final Game g){
+        final Sea sea=g.sea; panel(c,"Ship crews",true); final ArrayList<Sea.Ship> ships=sea.myShips();
+        if(crewSel==null||!ships.contains(crewSel)) crewSel=ships.isEmpty()?null:ships.get(0);
+        listBegin(u(40)); float ly=listRect.top-scroll; c.save(); c.clipRect(listRect); float rowH=u(58),content=0;
+        ly=pw(c,"Heroes posted aboard a ship give it bonuses by class: Gunners (archers, mages, necromancers, rangers, warlocks) add firepower, Surgeons (clerics, paladins, druids, bards) repair the hull, Navigators (urchins, rogues, monks) add speed and turning, Marines (squires, knights, berserkers) toughen the hull. All of them fight in boardings. The best-levelled hero is the captain. If a ship goes down they are rescued, hurt.",ly,0xffbbddee); content+=u(76);
+        if(ships.isEmpty()){ txt(c,"You have no ships. Summon your flagship or build one at a port.",u(34),ly+u(20),12,0xffffffff); }
+        for(final Sea.Ship s:ships){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean sel=s==crewSel; rrect(c,u(24),ly,W-u(48),rowH-u(4),sel?0xaa2a4a6a:0x88202a3a,sel?0xaaffe080:0x44ffffff);
+                ArrayList<Game.Unit> of=sea.officers(s); StringBuilder nm=new StringBuilder(); for(Game.Unit h:of){ if(nm.length()>0) nm.append(", "); nm.append(h.name.split(" ")[0]).append(" (").append(Sea.ROLE[Sea.roleOf(h.cls)]).append(")"); }
+                txt(c,s.name+(s.flag?"  (flagship)":"")+"   crew "+of.size()+"/"+sea.slotsOf(s),u(34),ly+u(18),13,sel?0xffffe080:0xffffff); txt(c,nm.length()==0?"no officers posted":nm.toString(),u(34),ly+u(34),10,0xffaaddff); txt(c,sea.crewSummary(s),u(34),ly+u(48),10,0xffa0ffa0);
+                final Sea.Ship ss=s; button(c,W-u(24)-u(80),ly+u(14),u(72),u(30),sel?"Selected":"Select",sel?0x88444444:0xcc2a5a8a,()->{ crewSel=ss; }); }
+            ly+=rowH; content+=rowH; }
+        if(crewSel!=null){ ly=pt(c,"Heroes — tap to post to "+crewSel.name+" (tap a posted hero to recall)",ly+u(6),0xffffe080); content+=u(24); float hr=u(42);
+            for(final Game.Unit h:g.roster){ if(ly+hr>=listRect.top&&ly<=listRect.bottom){ boolean there=h.team!=null&&h.team==sea.crewTeamOf(crewSel); boolean away=h.team!=null&&h.team.crew; boolean me=h==g.active; Sea.Ship at=away?sea.shipOfCrew(h.team):null;
+                    rrect(c,u(24),ly,W-u(48),hr-u(4),there?0xaa2a6a3a:0x88202a3a,0x44ffffff); txt(c,h.name+" - Lv "+h.level+" "+Defs.CLASS[h.cls].name,u(34),ly+u(17),12,0xffffff); txt(c,Sea.ROLE[Sea.roleOf(h.cls)]+": "+Sea.ROLE_FX[Sea.roleOf(h.cls)]+(me?"   (you command)":away&&at!=null?"   aboard "+at.name:""),u(34),ly+u(32),10,0xffaaddff);
+                    final String lab=there||away?"Recall":"Post"; button(c,W-u(24)-u(80),ly+u(6),u(72),u(28),me?"-":lab,me?0x88444444:there||away?0xcc7a4a2a:0xcc2a6a4a,()->{ if(me) return; if(there||away){ if(!sea.unassign(h)) showToast("Cannot recall him now"); } else { String why=sea.crewBlock(h,crewSel); if(why!=null) showToast(why); else sea.assign(h,crewSel); } }); }
+                ly+=hr; content+=hr; } }
+        c.restore(); listEnd(content+u(20)); }
     void drawTal(Canvas c,Game g){
         panel(c,"Talents",true); if(selHero>=g.roster.size()||selHero<0) selHero=0; final Game.Unit h=g.roster.get(selHero); float x=u(24),y=u(52);
         button(c,x,y,u(36),u(30),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); }); button(c,x+u(42),y,u(36),u(30),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); });
@@ -582,7 +602,7 @@ public final class HudView extends View {
         for(Game.Team t:g.teams){ if(t.order!=Game.O_HOLD){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2)); p.setColor(t.order==Game.O_ATTACK?0xccff5040:0xcc60d0ff); p.setPathEffect(new DashPathEffect(new float[]{u(8),u(6)},0));
                 path.reset(); path.moveTo(sx(t.x),sy(t.z)); if(t.path!=null&&t.pi<t.path.size()){ for(int k=t.pi;k<t.path.size();k++) path.lineTo(sx(t.path.get(k)[0]),sy(t.path.get(k)[1])); } else { float[] tp=g.baseTarget(t); path.lineTo(sx(tp[0]),sy(tp[1])); }
                 c.drawPath(path,p); p.setPathEffect(null); p.setStyle(Paint.Style.FILL); } }
-        for(Game.Team t:g.teams){ float x=sx(t.x),y=sy(t.z); boolean mine=t==g.playerTeam(); boolean army=t.leader==null; int col=mine?0xffffff:army?0xff9a30:0x40d0ff; float r=u(mine?10:8);
+        for(Game.Team t:g.teams){ if(t.crew) continue; float x=sx(t.x),y=sy(t.z); boolean mine=t==g.playerTeam(); boolean army=t.leader==null; int col=mine?0xffffff:army?0xff9a30:0x40d0ff; float r=u(mine?10:8);
             p.setColor(0xff000000|col); c.drawCircle(x,y,r,p); p.setColor(0xff101018); c.drawCircle(x,y,r-u(2.5f),p); p.setColor(0xff000000|col); txt(c,t.heroes()>0?"H":"A",x,y+u(4),11,col,Paint.Align.CENTER,false);
             if(t.id==selTeam){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.5f)); p.setColor(0xffffe040); c.drawCircle(x,y,r+u(4),p); p.setStyle(Paint.Style.FILL); }
             txt(c,t.name+" ("+t.members.size()+")",x,y-r-u(5),10,mine?0xffffff:0xbfefff,Paint.Align.CENTER,true); }
@@ -607,11 +627,11 @@ public final class HudView extends View {
     void drawAtlasLeft(Canvas c,Game g){
         float pw=u(210),top=u(46); rrect(c,0,top,pw,H-top,0xcc10141c,0x55ffffff); txt(c,"Companies & Armies",u(8),top+u(16),12,0xffd24a);
         listRect.set(u(4),top+u(22),pw-u(4),H-u(4)); inList=true; scroll=sL; float ly=listRect.top-scroll,rowH=u(52); c.save(); c.clipRect(listRect);
-        for(final Game.Team t:new ArrayList<>(g.teams)){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean mine=t==g.playerTeam(); rrect(c,u(6),ly,pw-u(12),rowH-u(4),t.id==selTeam?0xcc304a6a:0x88202a3a,mine?0xffffffff:t.leader==null?0x99ff9a30:0x6640d0ff);
+        for(final Game.Team t:g.commandTeams()){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean mine=t==g.playerTeam(); rrect(c,u(6),ly,pw-u(12),rowH-u(4),t.id==selTeam?0xcc304a6a:0x88202a3a,mine?0xffffffff:t.leader==null?0x99ff9a30:0x6640d0ff);
                 txt(c,t.name+(mine?" (you)":""),u(12),ly+u(15),12,0xffffff); txt(c,(t.heroes()>0?t.heroes()+"H ":"")+t.soldiers()+" troops · "+Game.ORDER_NAME[t.order],u(12),ly+u(30),10,0xaaddff);
                 txt(c,"Power "+fmtPow(g.teamPower(t)),u(12),ly+u(44),10,0xffd070); reg(u(6),ly,pw-u(12),rowH-u(4),()->{ selTeam=t.id; selPoi=null; atlasMode=0; atlasCx=t.x; atlasCz=t.z; }); }
             ly+=rowH; }
-        c.restore(); listEnd(g.teams.size()*rowH); sL=scroll; mL=scrollMax; inList=false; listRect.setEmpty();
+        c.restore(); listEnd(g.commandTeams().size()*rowH); sL=scroll; mL=scrollMax; inList=false; listRect.setEmpty();
     }
     static String fmtPow(float v){ return v>=1e6f?String.format("%.1fM",v/1e6f):v>=1e3f?String.format("%.0fk",v/1e3f):String.format("%.0f",v); }
     static final String[] PF_NAME={"All sites","Mine","Targets","Towns"}; private int poiFilter;
@@ -619,7 +639,7 @@ public final class HudView extends View {
         if(poiFilter==1) return own; if(poiFilter==2) return !own&&q.type!=World.T_TOWN&&q.type!=World.T_VILLAGE&&!g.cleared.contains(q.id); return q.type==World.T_TOWN||q.type==World.T_VILLAGE; }
     void atlasTap(Game g,float x,float y){
         float wx=atlasCx+(x-W/2)*mpp,wz=atlasCz+(y-H/2)*mpp; float best=u(30); Game.Team bt=null; World.Poi bp=null;
-        for(Game.Team t:g.teams){ float d=(float)Math.hypot(sx(t.x)-x,sy(t.z)-y); if(d<best){ best=d; bt=t; } }
+        for(Game.Team t:g.teams){ if(t.crew) continue; float d=(float)Math.hypot(sx(t.x)-x,sy(t.z)-y); if(d<best){ best=d; bt=t; } }
         float bpd=u(28); int rx=World.floorDiv(wx,World.REG),rz=World.floorDiv(wz,World.REG);
         for(int i=rx-1;i<=rx+1;i++)for(int j=rz-1;j<=rz+1;j++){ World.Poi q=g.world.poiOfRegion(i,j); if(q==null||q.name==null||!g.isExplored(q.x,q.z)||!poiShown(g,q)) continue; float d=(float)Math.hypot(sx(q.x)-x,sy(q.z)-y); if(d<bpd){ bpd=d; bp=q; } }
         Game.Team sel=selTeamObj(g);

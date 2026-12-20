@@ -537,7 +537,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         int rx=World.floorDiv(g.active.x,World.REG),rz=World.floorDiv(g.active.z,World.REG);
         for(int i=rx-1;i<=rx+1;i++)for(int j=rz-1;j<=rz+1;j++){ World.Poi p=world.poiOfRegion(i,j); if(p==null||p.name==null) continue; Mark m=new Mark(); m.x=p.x;m.y=p.z; m.kind=p.type; m.color=g.isOwned(p)?0xffd040:p.type==World.T_TOWN?0x60a0ff:p.type==World.T_VILLAGE?0x60e080:g.cleared.contains(p.id)?0x909090:p.type==World.T_CAMP?0xff5040:p.type==World.T_RUIN?0xc060ff:0xffa030; d.marks.add(m); }
         for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-g.active.x,dz=u.z-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; if(u.kind==2&&dx*dx+dz*dz>60*60) continue; Mark m=new Mark(); m.x=u.x;m.y=u.z;m.kind=10+(u.kind==2?1:0); m.color=u.kind==2?0xff3030:u==g.active?0xffffff:0x60ff60; d.marks.add(m); }
-        for(Game.Team t:g.teams){ if(t.real) continue; float dx=t.x-g.active.x,dz=t.z-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; Mark m=new Mark(); m.x=t.x;m.y=t.z;m.kind=12;m.color=t.leader==null?0xff9a30:0x40d0ff; d.marks.add(m); }
+        for(Game.Team t:g.teams){ if(t.real||t.crew) continue; float dx=t.x-g.active.x,dz=t.z-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; Mark m=new Mark(); m.x=t.x;m.y=t.z;m.kind=12;m.color=t.leader==null?0xff9a30:0x40d0ff; d.marks.add(m); }
         for(Game.Ev e:g.events){ float dx=e.x-g.active.x,dz=e.z-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; Mark m=new Mark(); m.x=e.x;m.y=e.z;m.kind=13;m.color=Game.EV_COLOR[e.type]; d.marks.add(m); }
         hud=d;
     }

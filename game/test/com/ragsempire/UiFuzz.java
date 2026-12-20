@@ -23,13 +23,13 @@ public class UiFuzz {
     for(int round=0;round<6;round++){
       Game g=richGame(round+10); for(Game.Unit hh:g.roster){ hh.level=Math.max(hh.level,30); for(int ti=0;ti<Trees.NP;ti++) if(ti%2==0||Trees.isActive(ti)) hh.sk[ti]=1; } hv.game=g; rend.game=g; rend.titleMode=false;
       { World.Poi home=g.world.poiOfRegion(0,0); g.sea.qStage=3; g.sea.hasFlagship=true; g.sea.yards.put(home.id,3); Sea.Ship fl=g.sea.newShip(Sea.FLAG,0,g.active.x+6,g.active.z,0.5f); fl.flag=true; fl.name=g.sea.flagName; fl.maxhp=g.sea.maxHpOf(fl); fl.hp=fl.maxhp*0.8f; g.sea.flagship=fl; g.sea.fleet.add(g.sea.newShip(Sea.COG,0,g.active.x+12,g.active.z,0)); g.sea.fleet.add(g.sea.newShip(Sea.GALLEON,0,g.active.x+18,g.active.z,0)); Sea.Ship en=g.sea.newShip(Sea.BRIG,1,g.active.x+14,g.active.z+6,2f); en.hp=en.maxhp*0.4f; en.lvl=3;
-        Bases.Camp cc=new Bases.Camp(); cc.id=1; cc.type=round%5; cc.lv=1+round%3; cc.x=g.active.x+30; cc.z=g.active.z; cc.name="Test Camp"; g.bases.camps.add(cc); hv.portPoi=home; hv.campSel=cc; g.bases.attuned.add(home.id); if(round%2==1){ g.sea.sailing=true; } }
+        Bases.Camp cc=new Bases.Camp(); cc.id=1; cc.type=round%5; cc.lv=1+round%3; cc.x=g.active.x+30; cc.z=g.active.z; cc.name="Test Camp"; g.bases.camps.add(cc); hv.portPoi=home; hv.campSel=cc; g.bases.attuned.add(home.id); if(g.roster.size()>1&&g.sea.flagship!=null){ g.sea.assign(g.roster.get(1),g.sea.flagship); } hv.crewSel=g.sea.flagship; if(round%2==1){ g.sea.sailing=true; } }
       int[] sizes={1280,640, 2400,1080, 800,360}; hv.w=sizes[(round%3)*2]; hv.h=sizes[(round%3)*2+1];
       // title first
       hv.game=null; mOpen.invoke(hv,HudView.S_TITLE); hv.game=null; try{ mOnDraw.invoke(hv,cv); mOpen.invoke(hv,HudView.S_HELP); mOnDraw.invoke(hv,cv); }catch(InvocationTargetException e){ err("title",e.getCause()); }
       hv.game=g; mOpen.invoke(hv,HudView.S_NONE);
       // exhaustive: every screen, click every region once
-      for(int screen=0;screen<=22;screen++){ if(screen==HudView.S_TITLE||screen==HudView.S_HELP) continue;
+      for(int screen=0;screen<=23;screen++){ if(screen==HudView.S_TITLE||screen==HudView.S_HELP) continue;
         synchronized(g){ mOpen.invoke(hv,screen); } 
         // HUD data needed for minimap/bars: publish a plausible one
         Renderer.HudData hd=new Renderer.HudData(); hd.mini=new int[1600]; hd.mw=40;hd.mh=40; hd.mScale=6; hd.miniCx=g.active.x; hd.miniCz=g.active.z; Renderer.Bar b=new Renderer.Bar(); b.x=100;b.y=100;b.frac=0.5f;b.name="Orc";b.level=3; hd.bars.add(b); Renderer.TextP tp=new Renderer.TextP(); tp.x=50;tp.y=50;tp.s="12";tp.color=0xffffff; hd.texts.add(tp); Renderer.Mark mk=new Renderer.Mark(); mk.x=g.active.x+10;mk.y=g.active.z;mk.kind=2;mk.color=0xff0000; hd.marks.add(mk); fHud.set(rend,hd);
