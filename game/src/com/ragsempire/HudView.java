@@ -120,6 +120,8 @@ public final class HudView extends View {
         if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
         if(a!=null&&!g.command&&!helm){ int abn=0; for(int ai=0;ai<Trees.NT;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
         if(a!=null&&a.sneak&&!g.command) circleBtn(c,W-u(262),H-u(228),u(22),"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
+        if(a!=null&&!g.command&&!helm&&a.sneak&&g.infilKind>=0){ circleBtn(c,W-u(320),H-u(228),u(26),"Stop",0x7a3030,g.infilT/Math.max(0.1f,g.infilNeed),null,null,()->g.infilCancel()); }
+        else if(a!=null&&!g.command&&!helm&&g.infilSite()!=null){ World.Poi ip=g.infilSite(); String[] nm={"Poison","Loot","Slay"}; for(int k=0;k<3;k++){ final int kk=k; circleBtn(c,W-u(320+56*k),H-u(228),u(24),nm[k],g.infilUsed(ip,k)?0x444444:0x5a3a7a,0,null,null,()->g.infilStart(kk)); } }
         if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(262),H-u(172),u(24),"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak());
         if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(262),H-u(112),u(26),"Block",a.blockHeld?0x4a7ab0:0x2a4a6a,0,()->g.blockHeldIn=true,()->g.blockHeldIn=false,null);
         if(!helm) circleBtn(c,W-u(196),H-u(100),u(22),"♥"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); });

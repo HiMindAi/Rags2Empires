@@ -523,6 +523,32 @@ public final class Game {
     /** a hero leaves for good, taking nothing: their gear goes to your stores */
     public boolean dismissHero(Unit h,String why){ if(h==null||h==active||roster.indexOf(h)<=0) return false; Team t=h.team; if(t!=null){ t.members.remove(h); if(t.leader==h) t.leader=firstHero(t); if(t.members.isEmpty()) teams.remove(t); }
         for(Unit u:units) if(u.target==h) u.target=null; removeUnit(h); roster.remove(h); h.team=null; for(int i=0;i<h.gear.length;i++) if(h.gear[i]!=null){ inv.add(h.gear[i]); h.gear[i]=null; } say(why); deed(-1f,"A hero left in disgust"); return true; }
+    // ---- v90 settlement infiltration ----
+    public final HashMap<String,Integer> sabotaged=new HashMap<>(); public int infilKind=-1; public float infilT,infilNeed,infilX,infilZ,infilHp; public String infilId;
+    public static final String[] INFIL_NAME={"Poison the wells","Loot the strongbox","Slay the commander"};
+    public World.Poi infilSite(){ Unit a=active; if(a==null||a.dead||a.down||!a.sneak) return null; World.Poi p=world.nearestPoi(a.x,a.z,14f); if(p==null||isOwned(p)||cleared.contains(p.id)||World.isLair(p)||p.type==World.T_RUIN) return null; return liveGarrison(p)>0?p:null; }
+    int liveGarrison(World.Poi p){ ArrayList<Unit> gl=garrisons.get(p.id); int n=0; if(gl!=null) for(Unit u:gl) if(!u.dead&&u.hp>0) n++; return n; }
+    boolean infilSeen(World.Poi p){ ArrayList<Unit> gl=garrisons.get(p.id); if(gl==null||active==null) return false; for(Unit u:gl) if(!u.dead&&u.target!=null&&dist2xz(u.x,u.z,active.x,active.z)<18*18) return true; return false; }
+    public boolean infilUsed(World.Poi p,int kind){ Integer m=sabotaged.get(p.id); return m!=null&&(m&(1<<kind))!=0; }
+    public float infilTime(){ return Math.max(1.5f,4f-0.5f*(active==null?0:active.sk[Trees.S_DISTRACT])); }
+    public boolean infilStart(int kind){ if(infilKind>=0||kind<0||kind>2) return false; World.Poi p=infilSite(); if(p==null) return false;
+        if(infilUsed(p,kind)){ say("You have already done that here."); return false; } if(infilSeen(p)){ say("They are alert, you cannot work unseen."); return false; }
+        infilKind=kind; infilId=p.id; infilT=0f; infilNeed=infilTime(); infilX=active.x; infilZ=active.z; infilHp=active.hp; say(INFIL_NAME[kind]+"..."); return true; }
+    public void infilCancel(){ infilKind=-1; infilId=null; infilT=0f; }
+    void infilFail(String why){ World.Poi p=infilId==null?null:findPoi(infilId); infilCancel(); if(active==null) return; say(why);
+        if(p!=null){ ArrayList<Unit> gl=garrisons.get(p.id); if(gl!=null) for(Unit u:gl){ if(u.dead||dist2xz(u.x,u.z,active.x,active.z)>25*25) continue; u.alert=1f; u.target=active; } floatText(active.x,active.y+3f,active.z,"SPOTTED",0xff4030); } }
+    void infilTick(float dt){ if(infilKind<0) return; Unit a=active; World.Poi p=infilId==null?null:findPoi(infilId);
+        if(a==null||p==null||a.dead||a.down){ infilCancel(); return; }
+        if(!a.sneak){ infilFail("You stood up, spotted! The sabotage fails."); return; }
+        if(dist2xz(a.x,a.z,infilX,infilZ)>2.5f*2.5f){ infilCancel(); say("You moved away, the sabotage is abandoned."); return; }
+        if(a.hp<infilHp-0.01f||infilSeen(p)){ infilFail("Spotted! The sabotage fails."); return; }
+        infilHp=a.hp; infilT+=dt; if(infilT<infilNeed) return; int k=infilKind; infilCancel(); infilDo(p,k); }
+    void infilDo(World.Poi p,int k){ Unit a=active; ArrayList<Unit> gl=garrisons.get(p.id); if(gl==null||liveGarrison(p)==0){ say("There is nothing left to sabotage."); return; }
+        sabotaged.put(p.id,(sabotaged.containsKey(p.id)?sabotaged.get(p.id):0)|(1<<k)); int lv=Math.max(1,p.level);
+        if(k==0){ int n=0; for(Unit u:gl){ if(u.dead||u.boss) continue; u.hp=Math.max(1f,u.hp*0.65f); n++; } say("The well water turns. "+n+" of the garrison sicken."); deed(-1.5f,"poisoned a well"); }
+        else if(k==1){ int g0=(int)(60*Math.pow(lv,1.3)); gold+=g0; String extra=""; if(rng.nextFloat()<0.3f){ Item it=Item.gen(rng,lv+rng.nextInt(3),rng.nextInt(5),-1); giveItem(it); extra=" and "+it.name; } say("You lift the strongbox: +"+g0+"g"+extra+"."); deed(-1f,"looted a strongbox"); }
+        else { Unit best=null; for(Unit u:gl){ if(u.dead||u.hp<=0) continue; if(best==null||u.maxhp>best.maxhp) best=u; } if(best!=null){ boolean loud=best.boss; best.target=null; hurt(a,best,best.hp*8f+50f,0xff4030,true); say(loud?"The commander falls, but not quietly!":"The commander dies without a sound."); } }
+        addXp(a,25L*lv); fx(1,a.x,a.y+0.5f,a.z,0,0,1.6f,0.8f,0x6a4a9a); snd(Sfx.HIT,a.x,a.z); }
     void moralTick(float dt){
         if(almsCd>0) almsCd-=dt; moralSec+=dt; if(moralSec<1f) return; float s=moralSec; moralSec=0f; if(active==null) return;
         dissentTick(s); auraT+=s; if(auraT>=2.5f){ auraT=0f; if(align>=70f) fx(1,active.x,active.y+0.1f,active.z,0,0,1.8f,1.0f,0xffe070); else if(align<=-70f) fx(1,active.x,active.y+0.1f,active.z,0,0,1.8f,1.0f,0xc02020); }
@@ -1170,7 +1196,7 @@ public final class Game {
     boolean hostileNear(Unit a,float r){ for(Unit o:units) if(o.kind==2&&!o.prey()&&!o.dead){ float dx=o.x-a.x,dz=o.z-a.z; if(dx*dx+dz*dz<r*r) return true; } return false; }
     void eventsTick(float dt){
         if(blessT>0){ blessT-=dt; for(Unit h:roster) if(!h.dead&&!h.down&&h.hp<h.maxhp) h.hp=Math.min(h.maxhp,h.hp+h.maxhp*0.008f*dt); if(blessT<=0) say("The shrine's blessing fades."); }
-        if(active==null) return; evT-=dt; siegeTick(dt); augmentsTick(dt); gatherTick(dt); lordsTick(dt); armiesTick(dt); routesTick(dt); bountiesTick(dt); mountTick(dt); moralTick(dt); arenaTick(dt); delveTick(dt); questPoll(); if(((int)(playTime*2))%10==0) rumorTick();
+        if(active==null) return; evT-=dt; siegeTick(dt); augmentsTick(dt); gatherTick(dt); lordsTick(dt); armiesTick(dt); routesTick(dt); bountiesTick(dt); mountTick(dt); moralTick(dt); infilTick(dt); arenaTick(dt); delveTick(dt); questPoll(); if(((int)(playTime*2))%10==0) rumorTick();
         for(int i=events.size()-1;i>=0;i--){ Ev e=events.get(i); e.ttl-=dt; float dx=active.x-e.x,dz=active.z-e.z; float d2=dx*dx+dz*dz;
             if(e.type==EV_MERCHANT){ if(d2<5f*5f&&e.armed&&merchant==null&&!hostileNear(active,25f)){ merchant=e; e.armed=false; } else if(d2>11f*11f) e.armed=true; if(e.ttl<=0||d2>300f*300f){ if(merchant==e) merchant=null; events.remove(i); say("The travelling merchant has moved on."); } continue; }
             if(e.type==EV_RAID){ if(e.sieging) continue; if(!owned.containsKey(e.poiId)){ if(e.march!=null) for(Unit mu:e.march) mu.dead=true; events.remove(i); continue; }
@@ -1578,7 +1604,7 @@ public final class Game {
             JSONArray iv=new JSONArray(); for(Item it:inv) iv.put(it.toJson()); o.put("inv",iv);
             JSONObject ow=new JSONObject(); for(Map.Entry<String,Own> e:owned.entrySet()){ Own w=e.getValue(); ow.put(e.getKey(),new JSONArray(new int[]{w.walls,w.barracks,w.market,w.keep,w.troops[1],w.troops[2],w.troops[3],w.workshop,w.special,Math.round(w.loy)})); } o.put("owned",ow);
             StringBuilder ex=new StringBuilder(); for(Long k:explored){ ex.append(Long.toString(k>>32,36)).append(':').append(Long.toString((int)(long)k,36)).append(','); } o.put("explored",ex.toString());
-            o.put("cleared",new JSONArray(cleared)); o.put("hostile",new JSONArray(hostile)); return o.toString();
+            o.put("sb",new JSONObject(sabotaged)); o.put("cleared",new JSONArray(cleared)); o.put("hostile",new JSONArray(hostile)); return o.toString();
         }catch(Exception e){ return null; } }
     public static Game load(String s){
         try{ JSONObject o=new JSONObject(s); Game g=new Game(o.getLong("seed")); g.gold=o.getInt("gold"); g.fished=o.optInt("fished",0); g.align=(float)o.optDouble("al",0); g.taxPolicy=Math.max(0,Math.min(2,o.optInt("tx",1))); g.conduct=Math.max(0,Math.min(2,o.optInt("cd",1))); { JSONArray da=o.optJSONArray("dd"); if(da!=null) for(int q=0;q<da.length()&&q<16;q++) g.deeds.add(da.getString(q)); } g.dilemma=o.optInt("dlm",-1); if(g.dilemma>=Morality.D_COUNT) g.dilemma=-1; g.dilemmaT=(float)o.optDouble("dlT",240); g.dRealm=Math.max(0,Math.min(Defs.REALM.length-1,o.optInt("dr",0))); g.arenaWins=o.optInt("aw",0); g.delves=o.optInt("dv",0); g.ambushes=o.optInt("amb",0); g.boughtFromMerchants=o.optInt("mb",0); { JSONArray ma=o.optJSONArray("mn"),ta2=o.optJSONArray("tn"); for(int q=0;q<g.mercyN.length;q++){ if(ma!=null&&q<ma.length()) g.mercyN[q]=ma.getInt(q); if(ta2!=null&&q<ta2.length()) g.terrorN[q]=ta2.getInt(q); } } g.lastDilemma=o.optInt("ld",-1); g.flagMin=o.optInt("fm",0); { JSONArray fa=o.optJSONArray("fl"); if(fa!=null) for(int q=0;q<fa.length();q++) g.flags.add(fa.getString(q)); JSONObject mo=o.optJSONObject("md"); if(mo!=null) for(Iterator<String> it=mo.keys();it.hasNext();){ String mk=it.next(); g.mods.put(mk,(float)mo.getDouble(mk)); } JSONArray fo=o.optJSONArray("fo"); if(fo!=null) for(int q=0;q<fo.length();q++){ JSONArray f=fo.getJSONArray(q); g.follows.add(new float[]{f.getInt(0),(float)f.getDouble(1),f.getInt(2)}); } } { JSONArray ra=o.optJSONArray("rare"); if(ra!=null) for(int i=0;i<6&&i<ra.length();i++) g.rare[i]=ra.optInt(i,0); g.hunted=o.optInt("hunted",0); }g.potions=o.optInt("pot",1);g.kills=o.optInt("kills");g.time=(float)o.optDouble("time",60);g.playTime=(float)o.optDouble("play",0);
@@ -1602,7 +1628,7 @@ public final class Game {
             JSONArray iv=o.getJSONArray("inv"); for(int i=0;i<iv.length();i++) g.inv.add(Item.fromJson(iv.getJSONObject(i)));
             JSONObject ow=o.getJSONObject("owned"); for(Iterator<String> it=ow.keys();it.hasNext();){ String k=it.next(); JSONArray a=ow.getJSONArray(k); Own w=new Own(); w.walls=a.getInt(0);w.barracks=a.getInt(1);w.market=a.getInt(2);w.keep=a.getInt(3); if(a.length()>=7){ w.troops[1]=a.getInt(4);w.troops[2]=a.getInt(5);w.troops[3]=a.getInt(6);} if(a.length()>=8) w.workshop=a.getInt(7); if(a.length()>=9) w.special=a.getInt(8); if(a.length()>=10) w.loy=a.getInt(9); g.owned.put(k,w); }
             String ex=o.optString("explored",""); if(!ex.isEmpty()) for(String part:ex.split(",")){ if(part.isEmpty()) continue; String[] kv=part.split(":"); g.explored.add((Long.parseLong(kv[0],36)<<32)^(Integer.parseInt(kv[1],36)&0xffffffffL)); }
-            JSONArray cl=o.getJSONArray("cleared"); for(int i=0;i<cl.length();i++) g.cleared.add(cl.getString(i)); JSONArray ho=o.optJSONArray("hostile"); if(ho!=null) for(int i=0;i<ho.length();i++) g.hostile.add(ho.getString(i));
+            JSONObject sbj=o.optJSONObject("sb"); if(sbj!=null){ Iterator<String> ki=sbj.keys(); while(ki.hasNext()){ String kk=ki.next(); g.sabotaged.put(kk,sbj.getInt(kk)); } } JSONArray cl=o.getJSONArray("cleared"); for(int i=0;i<cl.length();i++) g.cleared.add(cl.getString(i)); JSONArray ho=o.optJSONArray("hostile"); if(ho!=null) for(int i=0;i<ho.length();i++) g.hostile.add(ho.getString(i));
             Team at=g.active.team; if(at.x==0&&at.z==0){ at.x=g.restX; at.z=g.restZ; } g.materialize(at);
             g.sea.load(o.optJSONObject("nv")); g.bases.load(o.optJSONObject("bs")); g.say("Welcome back, "+g.title()+" "+g.active.name+"."); return g;
         }catch(Exception e){ e.printStackTrace(); return null; } }
