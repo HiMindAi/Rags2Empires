@@ -33,6 +33,19 @@ public class ColosseumTest { static int f=0; static void chk(boolean b,String m)
   // flagship disabled -> out of the games, and ships are never lost
   n.arenaCd=0; n.sea.flagCd=0; chk(n.startArena(t3,true),"second naumachia"); Sea.Ship f2=n.sea.flagship; for(int i=0;i<200&&n.sea.arenaFoesAlive()==0;i++){ keep(n); n.update(0.05f); }
   if(f2!=null){ n.sea.hit(f2,1e6f,1,f2.x,1,f2.z); chk(f2.hp>=1f&&f2.crippled,"allied ships are disabled, not destroyed"); for(int i=0;i<5;i++){ keep(n); n.update(0.05f); } chk(n.arenaWave==0&&n.world.basin==null,"disabled flagship ends your games"); chk(!n.sea.arenaActive&&(n.sea.flagship==null||(n.sea.flagship.alive()&&n.sea.flagship.hp>=n.sea.flagship.maxhp*0.5f)),"flagship restored battered but whole"); }
+  // ---- prize match: capture a special ship by boarding
+  { Game pz=Game.newGame(55); pz.gold=300000; World.Poi t5=town(pz); pz.active.x=t5.x+5; pz.active.z=t5.z; pz.active.team.x=pz.active.x; pz.active.team.z=pz.active.z; for(Game.Unit u:new ArrayList<>(pz.units)) if(u.kind==2) u.dead=true; pz.sea.hasFlagship=true; pz.sea.qStage=3;
+    chk(pz.naumachiaBlock(t5,true)==null,"prize match available"); int g0=pz.gold; chk(pz.startArena(t5,true,true)&&pz.arenaPrize,"prize match starts"); chk(pz.gold==g0-pz.prizeMatchCost(t5),"prize fee");
+    boolean boardedReal=false; int wave=0; for(int i=0;i<20000&&pz.arenaWave>0;i++){ keep(pz); if(pz.sea.flagship!=null){ pz.sea.flagship.hp=pz.sea.flagship.maxhp; pz.sea.flagship.crippled=false; }
+      pz.update(0.05f); wave=Math.max(wave,pz.arenaWave); Sea.Ship tgt=null; for(Sea.Ship sh:pz.sea.ships) if(sh.arena&&sh.team!=0&&sh.alive()){ tgt=sh; break; } if(tgt==null||pz.sea.boarding!=null) { if(pz.sea.boarding!=null){ for(Game.Unit u:pz.sea.boarding.crew) { u.dead=true; u.hp=0; } } continue; }
+      if(!tgt.crippled){ pz.sea.hit(tgt,1e6f,0,tgt.x,1,tgt.z); chk(tgt.alive()&&tgt.crippled&&tgt.hp>=1f,"prize-match enemies are disabled, never sunk"); }
+      if(!boardedReal&&pz.arenaWave==1){ Sea.Ship f=pz.sea.flagship; tgt.x=f.x+6f; tgt.z=f.z; chk(pz.sea.canBoard(tgt),"disabled gladiator can be boarded"); chk(pz.sea.startBoarding(),"real boarding starts"); boardedReal=pz.sea.boarding!=null; continue; }
+      pz.sea.arenaCapture(tgt); }
+    chk(boardedReal,"did a real boarding"); chk(wave==3,"three rounds "+wave); chk(pz.arenaWave==0&&pz.arenaWins==1,"prize match won"); chk(pz.sea.prizesWon==1,"prize counted");
+    Sea.Ship pr=null; for(Sea.Ship sh:pz.sea.fleet) if(sh.elite>0) pr=sh; chk(pr!=null&&pr.team==0&&!pr.arena&&pr.alive()&&pr.name.equals(Sea.PRIZE_NAME[0])&&pr.maxhp>=Sea.HP[pr.type]*1.4f,"gilded prize ship joined the fleet");
+    if(pr!=null){ chk(pz.sea.ships.contains(pr),"prize is in the sea"); chk(Math.hypot(pr.x-pz.arenaCx,pr.z-pz.arenaCz)>1f||pz.world.basin==null,"prize moved out of the drained arena"); if(pz.sea.waterSpot(pz.arenaRetX,pz.arenaRetZ,600f)!=null) chk(pz.world.terrainHeight(pr.x,pr.z)<-0.5f,"prize sits in real water "+pz.world.terrainHeight(pr.x,pr.z));
+      Game rl=Game.load(pz.save()); Sea.Ship q=null; for(Sea.Ship sh:rl.sea.fleet) if(sh.elite>0) q=sh; chk(q!=null&&q.name.equals(pr.name)&&Math.abs(q.maxhp-pr.maxhp)<0.5f&&rl.sea.prizesWon==1,"prize ship persists"); }
+    for(Sea.Ship sh:pz.sea.ships) chk(!sh.arena,"no arena ships linger (prize)"); }
   // saving in the middle closes the games
   Game v=Game.newGame(55); v.gold=100000; World.Poi t4=town(v); v.active.x=t4.x+5; v.active.z=t4.z; for(Game.Unit u:new ArrayList<>(v.units)) if(u.kind==2) u.dead=true; v.startArena(t4); String sv=v.save(); chk(sv!=null&&v.arenaWave==0&&v.world.basin==null,"save settles the games"); Game lv=Game.load(sv); chk(lv!=null,"loads after a mid-games save");
   System.out.println("FAILS="+f); } }

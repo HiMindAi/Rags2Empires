@@ -453,7 +453,12 @@ public final class Renderer implements GLSurfaceView.Renderer {
 
     // ---------------- ships, colonies ----------------
     private final HashMap<String,Chunk> shipMeshes=new HashMap<>(), campMeshes=new HashMap<>();
-    private Chunk shipMesh(Sea.Ship s){ String key=s.type+"|"+(s.team==0?0:1)+"|"+(s.ghost?1:0)+"|"+s.legend; Chunk c=shipMeshes.get(key); if(c!=null) return c; MB m=new MB(); if(s.legend==2) buildLeviathan(m); else buildShip(m,s.type,s.team,s.ghost); c=upload(m); shipMeshes.put(key,c); return c; }
+    private Chunk shipMesh(Sea.Ship s){ String key=s.type+"|"+(s.team==0?0:1)+"|"+(s.ghost?1:0)+"|"+s.legend+"|"+s.elite; Chunk c=shipMeshes.get(key); if(c!=null) return c; MB m=new MB(); if(s.legend==2) buildLeviathan(m); else { buildShip(m,s.type,s.team,s.ghost); if(s.elite>0) buildElite(m,s.type,s.elite); } c=upload(m); shipMeshes.put(key,c); return c; }
+    /** gilded prize ships: gold rails, a royal figurehead, stern lanterns and a pennant */
+    private void buildElite(MB m,int type,int tier){ float L=Sea.LEN[type],Wd=L*0.3f; int gold=0xffd040,royal=tier==1?0x8a2030:tier==2?0x2a3a8a:0x5a2a7a;
+        m.box(Wd*0.5f,1.5f,0,0.18f,0.35f,L*0.66f,0,gold); m.box(-Wd*0.5f,1.5f,0,0.18f,0.35f,L*0.66f,0,gold); m.box(0,0.55f,L*0.5f,0.3f,0.3f,L*0.2f,0,gold); m.box(0,1.2f,L*0.58f,0.5f,0.9f,0.5f,0,gold); m.cone(0,2.1f,L*0.58f,0.4f,0.8f,4,0,royal);
+        m.box(0,2.2f,-L*0.46f,0.3f,0.6f,0.3f,0,gold); m.box(Wd*0.4f,2.0f,-L*0.46f,0.3f,0.5f,0.3f,0,gold); m.box(-Wd*0.4f,2.0f,-L*0.46f,0.3f,0.5f,0.3f,0,gold);
+        m.box(0,1.45f,0,Wd*0.9f,0.1f,L*0.45f,0,royal); }
     private void buildLeviathan(MB m){
         int skin=0x2c5a4a,skin2=0x3a7060,belly=0x8ab09a;
         m.cone(0,-1.2f,0,6.4f,7.5f,10,0,skin); m.cone(0,5.2f,-0.8f,3.4f,4.5f,8,0,skin2); m.box(0,0.4f,2.6f,5.4f,2.6f,3.6f,0,skin);

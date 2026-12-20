@@ -253,26 +253,29 @@ public final class Game {
         if(active!=null) snd(Sfx.COIN,active.x,active.z); return null; }
     public boolean robMerchant(Ev e){ if(e==null||e.wares==null||active==null) return false; int lv=Math.max(1,active.level); int n=0; for(Ware w:e.wares) if(!w.sold&&w.kind==0&&n<2+(pk(Trees.U_KINGPIN)>0?1:0)){ w.sold=true; giveItem(w.item); n++; } for(Ware w:e.wares) w.sold=true; gold+=30*lv; if(pk(Trees.U_KINGPIN)==0) deed(-4f,"Robbed a travelling merchant"); e.ttl=Math.min(e.ttl,15f); merchant=null; spawnRaiders(3,lv+1,"The merchant's hired guards attack!"); return true; }
     // ---------- arena tournament ----------
-    public int arenaWave,arenaWins; public float arenaCd,arenaCx,arenaCz,arenaCheer; public static final float ARENA_R=62f; public boolean arenaNaval; public float arenaFloor; float arenaRetX,arenaRetZ; final HashMap<String,float[]> arenaSites=new HashMap<>(); static final float[] NO_SITE=new float[0]; float arenaGap; World.Poi arenaPoi; final ArrayList<Unit> arenaFoes=new ArrayList<>();
+    public int arenaWave,arenaWins; public float arenaCd,arenaCx,arenaCz,arenaCheer; public static final float ARENA_R=62f; public boolean arenaNaval,arenaPrize; public float arenaFloor; float arenaRetX,arenaRetZ; final HashMap<String,float[]> arenaSites=new HashMap<>(); static final float[] NO_SITE=new float[0]; float arenaGap; World.Poi arenaPoi; final ArrayList<Unit> arenaFoes=new ArrayList<>();
     static final int[][] ARENA_WAVES={{Defs.BANDIT,Defs.GOBLIN,Defs.BANDIT,Defs.GOBLIN},{Defs.ORC,Defs.ORC,Defs.BARCHER,Defs.ORC},{Defs.TROLL,Defs.GUARD_UNIT,Defs.GUARD_UNIT,Defs.DMAGE}};
     public int arenaCost(World.Poi p){ return 60+40*Math.max(1,p.level); }
     public String arenaBlock(World.Poi p){ if(p==null||active==null) return "Nobody here"; if(arenaWave>0) return "A tournament is under way"; if(delveFloor>0) return "You are in the depths"; if(arenaCd>0) return "The arena is being cleaned ("+(int)arenaCd+"s)"; if(!calmNow()) return "Not now - enemies are near"; if(gold<arenaCost(p)) return "Not enough gold"; if(arenaSite(p)==null) return "No open ground for the games nearby"; return null; }
     public int naumachiaCost(World.Poi p){ return arenaCost(p)*5/2; }
-    public String naumachiaBlock(World.Poi p){ String b=arenaBlock(p); if(b!=null) return b; if(gold<naumachiaCost(p)) return "Not enough gold ("+naumachiaCost(p)+"g)"; return sea.naumachiaBlock(); }
+    public int prizeMatchCost(World.Poi p){ return arenaCost(p)*5; }
+    public String naumachiaBlock(World.Poi p){ return naumachiaBlock(p,false); }
+    public String naumachiaBlock(World.Poi p,boolean prize){ String b=arenaBlock(p); if(b!=null) return b; int c=prize?prizeMatchCost(p):naumachiaCost(p); if(gold<c) return "Not enough gold ("+c+"g)"; return sea.naumachiaBlock(); }
     /** open flat-ish land near the town for the colosseum grounds: {cx,cz,floorY} or null */
     public float[] arenaSite(World.Poi p){ float[] c=arenaSites.get(p.id); if(c!=null) return c==NO_SITE?null:c; float R=ARENA_R; float[] r=null;
         for(int pass=0;pass<2&&r==null;pass++) for(int ring=0;ring<4&&r==null;ring++){ float dist=R+55f+ring*35f; for(int k=0;k<16&&r==null;k++){ float a=k*0.3927f+0.4f; float x=p.x+(float)Math.cos(a)*dist,z=p.z+(float)Math.sin(a)*dist; float h0=world.rawHeight(x,z); if(h0<(pass==0?1.5f:0.6f)) continue; boolean ok=true; for(int q=0;q<12&&ok;q++){ float b=q*0.5236f; float rr=(q%2==0)?R+8f:R*0.5f; if(world.rawHeight(x+(float)Math.cos(b)*rr,z+(float)Math.sin(b)*rr)<(pass==0?0.7f:0.2f)) ok=false; } if(!ok) continue; if(world.nearestPoi(x,z,R+(pass==0?50f:25f))!=null) continue; if(bases.nearCamp(x,z,R+30f)!=null) continue; r=new float[]{x,z,Math.max(1.2f,Math.min(4f,h0))}; } }
         arenaSites.put(p.id,r==null?NO_SITE:r); return r; }
     public boolean startArena(World.Poi p){ return startArena(p,false); }
-    public boolean startArena(World.Poi p,boolean naval){ if(naval?naumachiaBlock(p)!=null:arenaBlock(p)!=null) return false; float[] site=arenaSite(p); if(site==null) return false; gold-=naval?naumachiaCost(p):arenaCost(p); arenaPoi=p; arenaNaval=naval; arenaRetX=active.x; arenaRetZ=active.z; arenaCx=site[0]; arenaCz=site[1]; arenaFloor=site[2];
+    public boolean startArena(World.Poi p,boolean naval){ return startArena(p,naval,false); }
+    public boolean startArena(World.Poi p,boolean naval,boolean prize){ if(prize) naval=true; if(naval?naumachiaBlock(p,prize)!=null:arenaBlock(p)!=null) return false; float[] site=arenaSite(p); if(site==null) return false; gold-=prize?prizeMatchCost(p):naval?naumachiaCost(p):arenaCost(p); arenaPoi=p; arenaNaval=naval; arenaPrize=prize; arenaRetX=active.x; arenaRetZ=active.z; arenaCx=site[0]; arenaCz=site[1]; arenaFloor=site[2];
         for(Unit u:units){ if(u.kind!=2||u.dead) continue; float dx=u.x-arenaCx,dz=u.z-arenaCz,d=(float)Math.sqrt(dx*dx+dz*dz); if(d<ARENA_R+14f){ float k=(ARENA_R+34f)/Math.max(1f,d); u.x=arenaCx+dx*k; u.z=arenaCz+dz*k; } }
         world.basin=new float[]{arenaCx,arenaCz,ARENA_R,arenaFloor,naval?1f:0f}; dirtyArena(); arenaWave=1; arenaGap=naval?4f:3.5f; arenaFoes.clear();
-        placeTeam(arenaCx-(ARENA_R-6f),arenaCz); if(naval) sea.arenaDeploy(arenaCx,arenaCz,ARENA_R);
-        say(naval?"The gates open and the water rushes in! Round 1 of the "+p.name+" naumachia begins.":"The crowd roars! Round 1 of the "+p.name+" tournament begins."); snd(Sfx.HORN,active.x,active.z); return true; }
+        placeTeam(arenaCx-(ARENA_R-6f),arenaCz); if(naval) sea.arenaDeploy(arenaCx,arenaCz,ARENA_R,prize);
+        say(prize?"The gates open and the water rushes in! PRIZE MATCH: disable the enemy ships, then board and capture them. Round 1 begins.":naval?"The gates open and the water rushes in! Round 1 of the "+p.name+" naumachia begins.":"The crowd roars! Round 1 of the "+p.name+" tournament begins."); snd(Sfx.HORN,active.x,active.z); return true; }
     void placeTeam(float x,float z){ int i=0; for(Unit u:sea.riders()){ u.x=x+(i%4)*1.6f-2.4f; u.z=z+(i/4)*1.6f; u.y=world.height(u.x,u.z); u.hasGoal=false; u.mv=0; i++; } if(active.team!=null){ active.team.x=active.x; active.team.z=active.z; } }
     void dirtyArena(){ int r=(int)((ARENA_R+14f)/World.CH)+1; int c0=World.floorDiv(arenaCx,World.CH),c1=World.floorDiv(arenaCz,World.CH); for(int i=-r;i<=r;i++) for(int j=-r;j<=r;j++) chunkDirty.add(new int[]{c0+i,c1+j}); }
     /** drain, clear the ring and carry the party home */
-    void arenaCleanup(){ for(Unit u:arenaFoes) if(!u.dead) u.dead=true; arenaFoes.clear(); if(arenaNaval) sea.arenaEnd(); boolean near=active!=null&&Math.hypot(active.x-arenaCx,active.z-arenaCz)<ARENA_R+40f; world.basin=null; dirtyArena(); arenaNaval=false; if(near) placeTeam(arenaRetX,arenaRetZ); }
+    void arenaCleanup(){ for(Unit u:arenaFoes) if(!u.dead) u.dead=true; arenaFoes.clear(); boolean near=active!=null&&Math.hypot(active.x-arenaCx,active.z-arenaCz)<ARENA_R+40f; world.basin=null; if(arenaNaval) sea.arenaEnd(); dirtyArena(); arenaNaval=false; arenaPrize=false; if(near) placeTeam(arenaRetX,arenaRetZ); }
     /** a save during a tournament closes the games first (like sieges are settled) */
     void settleArena(){ if(arenaWave>0){ arenaWave=0; arenaCd=0; arenaCleanup(); } }
     void arenaSpawn(){ if(arenaNaval){ sea.arenaSpawnRound(arenaWave,Math.max(1,arenaPoi.level+arenaWave-1),arenaCx,arenaCz,ARENA_R); return; }
@@ -280,17 +283,18 @@ public final class Game {
         for(int i=0;i<n;i++){ float f=n==1?0.5f:(float)i/(n-1); float a2=-0.8f+1.6f*f; float rad=ARENA_R*(0.40f+0.12f*(i%3)); Unit u=makeFoe(types[i%types.length],lv,arenaCx+(float)Math.cos(a2)*rad,arenaCz+(float)Math.sin(a2)*rad); if(w==3&&i==0) u.boss=true; u.target=active; units.add(u); arenaFoes.add(u); }
         say(w==3?"FINAL ROUND! The champion leads "+(n-1)+" fighters into the ring.":"Round "+w+": "+n+" challengers charge from the far gate."); }
     public void yieldArena(String why){ arenaWave=0; arenaCd=120f; arenaCleanup(); say(why); }
-    boolean arenaClear(){ return arenaNaval?sea.arenaFoesAlive()==0:arenaFoes.isEmpty(); }
+    boolean arenaEmpty(){ return arenaNaval?sea.arenaFoesAlive()==0:arenaFoes.isEmpty(); }
+    boolean arenaClear(){ if(arenaNaval&&arenaPrize&&arenaWave==3) return sea.arenaPrizeTaken; return arenaEmpty(); }
     /** the ring is a wall: fighters cannot leave it */
     void arenaClamp(){ float lim=ARENA_R-1.2f; for(Unit u:units){ if(u.dead) continue; boolean in=u.kind==2?arenaFoes.contains(u):(u.team!=null&&active!=null&&u.team==active.team); if(!in) continue; float dx=u.x-arenaCx,dz=u.z-arenaCz,d=(float)Math.sqrt(dx*dx+dz*dz); if(d>lim){ u.x=arenaCx+dx/d*lim; u.z=arenaCz+dz/d*lim; } } }
     void arenaTick(float dt){ if(arenaCd>0) arenaCd-=dt; if(arenaWave<=0||active==null) return;
         if(active.dead||active.down||Math.hypot(active.x-arenaCx,active.z-arenaCz)>ARENA_R+12f){ yieldArena("You are out of the tournament."); return; }
         if(arenaNaval&&(sea.flagship==null||!sea.flagship.alive()||sea.flagship.crippled)){ yieldArena("Your flagship is out of the fight. You are out of the games."); return; }
         if(!arenaNaval) arenaClamp(); if(arenaCheer>0) arenaCheer-=dt;
-        if(arenaGap>0f){ arenaGap-=dt; if(arenaGap<=0f&&arenaClear()) arenaSpawn(); return; }
+        if(arenaGap>0f){ arenaGap-=dt; if(arenaGap<=0f&&arenaEmpty()) arenaSpawn(); return; }
         for(int i=arenaFoes.size()-1;i>=0;i--) if(arenaFoes.get(i).dead) arenaFoes.remove(i);
         if(arenaClear()){ if(arenaWave<3){ arenaWave++; arenaGap=3f; say("Round cleared! Catch your breath..."); arenaCheer=3f; }
-            else { int lv=Math.max(1,arenaPoi.level+2); int prize=arenaCost(arenaPoi)*(arenaNaval?8:3); gold+=prize; arenaWins++; sea.onArenaWin(); awardAllSkill("tournament champion"); arenaWave=0; arenaCd=300f; arenaCleanup(); addXp(active,30L*lv); giveItem(Item.gen(rng,lv+2,rng.nextInt(5),3)); deed(1f,"Won the "+arenaPoi.name+" tournament"); say("TOURNAMENT CHAMPION! The crowd chants your name. Prize: "+prize+" gold and a trophy."); snd(Sfx.FANFARE,active.x,active.z); } } }
+            else { int lv=Math.max(1,arenaPoi.level+2); int prize=arenaCost(arenaPoi)*(arenaPrize?10:arenaNaval?8:3); gold+=prize; arenaWins++; sea.onArenaWin(); awardAllSkill("tournament champion"); arenaWave=0; arenaCd=300f; arenaCleanup(); addXp(active,30L*lv); giveItem(Item.gen(rng,lv+2,rng.nextInt(5),3)); deed(1f,"Won the "+arenaPoi.name+" tournament"); say("TOURNAMENT CHAMPION! The crowd chants your name. Prize: "+prize+" gold and a trophy."); snd(Sfx.FANFARE,active.x,active.z); } } }
     // ---------- ruin delve (multi-floor dungeon crawl) ----------
     public int delveFloor,delves; public float delveCd; float delveGap; World.Poi delvePoi; final ArrayList<Unit> delveFoes=new ArrayList<>();
     public static final int DELVE_FLOORS=5;
