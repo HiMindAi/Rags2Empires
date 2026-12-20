@@ -97,3 +97,4 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - Camp hunting is simple: soldiers chase and kill nearby game, and the camp also earns a steady background food income.
 - The APK is large (30+ MB); it carries the whole Unciv base.
 - **Settlement infiltration (v90):** sneak up to a garrisoned camp or fort and, unseen, poison the wells, loot the strongbox or slay the commander. Each works once per site, the Distract skill shortens the work, and being spotted alerts the garrison.
+- **Harbour defenders (v91):** a hostile port or fort that shells your ships also launches guard ships. Sink them all for a bounty, XP and a weakened garrison; each port sorties again only after a cooldown.

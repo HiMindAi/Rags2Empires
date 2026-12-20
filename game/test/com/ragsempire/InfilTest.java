@@ -11,7 +11,7 @@ public class InfilTest { static int f=0; static void chk(boolean b,String m){ if
   ArrayList<Game.Unit> gl=g.garrisons.get(p.id); calm(g,p);
   g.active.sneak=false; chk(g.infilSite()==null,"needs sneaking"); g.active.sneak=true; chk(g.infilSite()==p,"site found when sneaking");
   // poison
-  float hp0=0; for(Game.Unit u:gl) hp0+=u.hp; chk(g.infilStart(0),"poison starts"); run(g,g.infilTime()+0.5f); float hp1=0; for(Game.Unit u:gl) hp1+=u.hp; chk(g.infilKind<0&&hp1<hp0*0.95f,"wells poisoned "+hp0+"->"+hp1); chk(g.infilUsed(p,0),"poison marked");
+  float hp0=0; for(Game.Unit u:gl) if(!u.boss) hp0+=u.hp; chk(g.infilStart(0),"poison starts"); run(g,g.infilTime()+0.5f); float hp1=0; for(Game.Unit u:gl) if(!u.boss) hp1+=u.hp; chk(g.infilKind<0&&hp1<hp0*0.8f,"wells poisoned "+hp0+"->"+hp1); chk(g.infilUsed(p,0),"poison marked");
   calm(g,p); chk(!g.infilStart(0),"once only"); chk(g.infilKind<0,"no channel after refuse");
   // loot
   calm(g,p); int gd=g.gold; long xp0=g.active.xp; chk(g.infilStart(1),"loot starts"); run(g,g.infilTime()+0.5f); chk(g.gold>gd,"gold gained"); chk(g.active.xp>xp0||g.active.level>1,"xp gained");
