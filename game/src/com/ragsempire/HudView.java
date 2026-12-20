@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -120,6 +120,8 @@ public final class HudView extends View {
         if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
         if(a!=null&&!g.command&&!helm){ int abn=0; for(int ai=0;ai<Trees.NT;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
         if(a!=null&&a.sneak&&!g.command) circleBtn(c,W-u(262),H-u(228),u(22),"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
+        if(a!=null&&!g.command&&!helm){ final Game.Unit lu=a; java.util.ArrayList<Integer> la=g.lore.abilities(a); if(!la.isEmpty()){ int ni=0; boolean anyR=false,anyT=false; for(int id:la){ if(ni>=12) break; final int fid=id; Lore.R r=Lore.REC[id]; if(r.kind==Lore.RUNE) anyR=true; else anyT=true; String nmv=r.name.split(" ")[0]; if(nmv.length()>6) nmv=nmv.substring(0,6); boolean dry=r.kind==Lore.RUNE?a.mana<r.cost*0.5f:a.heat+g.lore.heatCost(a,r)>100f; circleBtn(c,W-u(330)-(ni%6)*u(42),H-u(150)-(ni/6)*u(42),u(19),nmv,r.kind==Lore.RUNE?(dry?0x40307a:0x6a3aba):(dry?0x704010:0xb06820),Math.max(0f,a.lcd[id])/Math.max(0.1f,g.lore.cooldownOf(a,r)),null,null,()->g.lore.cast(lu,fid)); ni++; }
+            float bx=W-u(330)-u(5)*u(42)/u(1)-u(19),by=H-u(150)-((ni-1)/6)*u(42)-u(34); if(anyR) bar(c,bx,by,u(250),u(6),Math.max(0f,a.mana)/g.lore.maxMana(a),0x5090ff); if(anyT) bar(c,bx,by-u(9),u(250),u(6),Math.min(1f,a.heat/100f),a.heat>80?0xff3020:0xffa030); } }
         if(a!=null&&!g.command&&!helm&&a.sneak&&g.infilKind>=0){ circleBtn(c,W-u(320),H-u(228),u(26),"Stop",0x7a3030,g.infilT/Math.max(0.1f,g.infilNeed),null,null,()->g.infilCancel()); }
         else if(a!=null&&!g.command&&!helm&&g.infilSite()!=null){ World.Poi ip=g.infilSite(); String[] nm={"Poison","Loot","Slay"}; for(int k=0;k<3;k++){ final int kk=k; circleBtn(c,W-u(320+56*k),H-u(228),u(24),nm[k],g.infilUsed(ip,k)?0x444444:0x5a3a7a,0,null,null,()->g.infilStart(kk)); } }
         if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(262),H-u(172),u(24),"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak());
@@ -186,6 +188,7 @@ public final class HudView extends View {
         case S_PORT: drawPort(c,g); break;
         case S_CAMP: drawCamp(c,g); break;
         case S_CREW: drawCrew(c,g); break;
+        case S_LORE: drawLore(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -223,7 +226,7 @@ public final class HudView extends View {
     void drawParty(Canvas c,Game g){
         panel(c,"Party & Squads",true); float x=u(24),y=u(52);
         final Game.Team ptm=g.playerTeam(); for(int i=0;i<5;i++){ final int k=i; boolean ok=g.stanceOk(i); button(c,x+i*u(76),y,u(72),u(32),Game.STANCE_NAME[i].replace("Shield Wall","Wall"),!ok?0x66333333:ptm!=null&&ptm.stance==i?0xcc2a8a4a:0xcc3a4a6a,()->{ if(ptm==null) return; if(!g.stanceOk(k)) showToast(k==3?"Learn Silent Company (Shadow tree) to unlock":"Learn Shield Wall (Warcraft tree) to unlock"); else ptm.stance=k; }); }
-        txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x+u(390),y+u(21),13,0xffe080);
+        txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x+u(390),y+u(21),13,0xffe080); button(c,W-u(170),y,u(146),u(32),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); });
         listBegin(u(92)); float ly=listRect.top-scroll,rowH=u(108); c.save(); c.clipRect(listRect);
         for(int i=0;i<g.roster.size();i++){ final Game.Unit h=g.roster.get(i); final int idx=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
             rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls];
@@ -382,6 +385,41 @@ public final class HudView extends View {
         y=pb(c,y,"Rest here (restore heroes)",true,()->g.bases.restAtCamp(cc));
         if(cc.type==4) y=pt(c,"If your party falls, you wake at this mission.",y,0xfffff0b0);
         y=pb(c,y,"Abandon colony",true,()->{ g.bases.abandon(cc); open(S_NONE); }); }
+    // ---- v94 Runes & Tech ----
+    Game.Unit loreHero; int loreTab,loreLv=1,loreKindSel;
+    boolean vis(float ly,float h){ return ly+h>=listRect.top&&ly<=listRect.bottom; }
+    void drawLore(Canvas c,final Game g){
+        final Lore L=g.lore; panel(c,"Runes & Tech",true); if(loreHero==null||!g.roster.contains(loreHero)) loreHero=g.active; final Game.Unit h=loreHero;
+        float hw=(W-u(48))/8f; for(int i=0;i<g.roster.size()&&i<8;i++){ final Game.Unit hh=g.roster.get(i); button(c,u(24)+i*hw,u(44),hw-u(4),u(26),hh.name.split(" ")[0],hh==h?0xcc2a8a4a:0xcc3a4a6a,()->{ loreHero=hh; }); }
+        String[] tn={"Runes (Magic)","Tech (Science)","Workshop"}; float tw=(W-u(48))/3f; for(int i=0;i<3;i++){ final int k=i; button(c,u(24)+i*tw,u(74),tw-u(4),u(28),tn[i],loreTab==i?0xcc7a4a2a:0xcc3a4a6a,()->{ loreTab=k; scroll=0; }); }
+        listBegin(u(108)); float ly=listRect.top-scroll,content=0; c.save(); c.clipRect(listRect);
+        if(loreTab<2){ final int kind=loreTab; Lore.Relic[] sl=L.slots(h,kind); String[] nm=Lore.names(kind),ds=Lore.descs(kind); int filled=0; for(Lore.Relic r:sl) if(r!=null) filled++;
+            String res=kind==Lore.RUNE?"Mana "+(int)Math.max(0,h.mana)+"/"+(int)L.maxMana(h)+"  ·  Arcana "+h.arc+"/"+Lore.SKILL_MAX:"Heat "+(int)h.heat+"/100  ·  Engineering "+h.eng+"/"+Lore.SKILL_MAX;
+            ly=pt(c,h.name+": "+res+(kind==Lore.RUNE?"  (casting takes time; casting dry causes backlash)":"  (overheating makes a device misfire)"),ly,0xffffe080); content+=u(18);
+            ly=pt(c,"Equipped "+filled+"/"+Lore.SLOTS+" - tap Remove to take one off. You can change your loadout any time.",ly+u(4),0xffaaddff); content+=u(22);
+            for(int i=0;i<Lore.SLOTS;i++){ final int si=i; final Lore.Relic r=sl[i]; if(vis(ly,u(32))){ rrect(c,u(24),ly,W-u(48),u(30),0x88202a3a,r!=null?0x88000000|r.color():0x33ffffff);
+                    if(r==null) txt(c,(i+1)+".  empty",u(34),ly+u(19),11,0xff808080); else { txt(c,(i+1)+".  "+r.name()+"  -  "+ds[r.type],u(34),ly+u(19),11,0xff000000|r.color()); final String ub=L.upgradeBlock(h,r); button(c,W-u(200),ly+u(2),u(84),u(26),"Up Lv"+(r.lvl+1),ub==null?0xcc2a6a4a:0x88444444,()->{ if(!L.upgrade(h,r)) showToast(L.upgradeBlock(h,r)); }); button(c,W-u(110),ly+u(2),u(80),u(26),"Remove",0xcc7a4a2a,()->{ L.unequip(h,kind,si); }); } } ly+=u(33); content+=u(33); }
+            ly=pt(c,"Abilities from your loadout",ly+u(6),0xffffe080); content+=u(24); int na=0;
+            for(int id:L.abilities(h)){ final Lore.R r=Lore.REC[id]; if(r.kind!=kind) continue; na++; if(vis(ly,u(34))){ rrect(c,u(24),ly,W-u(48),u(32),0x88203a2a,0x44ffffff); txt(c,r.name+"   power "+String.format("%.1f",L.power(h,r))+"  x"+String.format("%.1f",L.scale(h,r))+"   "+(kind==Lore.RUNE?(int)r.cost+" mana":(int)L.heatCost(h,r)+" heat")+"   "+String.format("%.0f",L.cooldownOf(h,r))+"s",u(34),ly+u(14),11,0xffffffff); txt(c,r.desc+(r.dark?" (costs alignment)":""),u(34),ly+u(27),9,0xffc0e0c0); } ly+=u(35); content+=u(35); }
+            if(na==0){ ly=pt(c,"None yet. Equip every ingredient of a recipe (below) to gain it.",ly,0xffaaaaaa); content+=u(18); }
+            ly=pt(c,"Stash",ly+u(6),0xffffe080); content+=u(24); ArrayList<Lore.Relic> st=L.stash(kind); if(st.isEmpty()){ ly=pt(c,"Nothing spare. Craft more in the Workshop tab.",ly,0xffaaaaaa); content+=u(18); }
+            for(final Lore.Relic r:st){ if(vis(ly,u(32))){ rrect(c,u(24),ly,W-u(48),u(30),0x88202a3a,0x44ffffff); txt(c,r.name()+"  -  "+ds[r.type],u(34),ly+u(19),11,0xff000000|r.color()); final String ub=L.upgradeBlock(h,r); button(c,W-u(200),ly+u(2),u(84),u(26),"Up Lv"+(r.lvl+1),ub==null?0xcc2a6a4a:0x88444444,()->{ if(!L.upgrade(h,r)) showToast(L.upgradeBlock(h,r)); }); button(c,W-u(110),ly+u(2),u(80),u(26),"Equip",0xcc2a6a4a,()->{ if(!L.equip(h,r,-1)) showToast("All "+Lore.SLOTS+" slots are full"); }); } ly+=u(33); content+=u(33); }
+            ly=pt(c,"Recipes (green = equipped)",ly+u(6),0xffffe080); content+=u(24);
+            for(int id=0;id<Lore.REC.length;id++){ final Lore.R r=Lore.REC[id]; if(r.kind!=kind) continue; if(vis(ly,u(30))){ boolean on=L.power(h,r)>0; rrect(c,u(24),ly,W-u(48),u(28),on?0x88203a2a:0x66202028,0x33ffffff); txt(c,r.name+":",u(34),ly+u(18),11,on?0xff90ff90:0xffffffff); float tx=u(34)+u(120); for(int ing:r.ing){ boolean eq=false; for(Lore.Relic q:sl) if(q!=null&&q.type==ing) eq=true; String t2=nm[ing]+(ing==r.ing[0]?"*":""); txt(c,t2,tx,ly+u(18),11,eq?0xff90ff90:0xff909090); tx+=u(14)+tp.measureText(t2); } } ly+=u(31); content+=u(31); }
+            ly=pt(c,"* = core ingredient, counted twice in the ability's power.",ly,0xffaaaaaa); content+=u(18);
+        } else {
+            ly=pt(c,"Gold "+g.gold+"  ·  "+matLine(g),ly,0xffffe080); content+=u(18);
+            for(int k=0;k<2;k++){ final int kind=k; World.Poi np=L.near(kind); int nl=L.nearLevel(kind); ly=pt(c,(k==0?"Sanctum":"Forge")+": best level "+L.facLevel(kind)+(np!=null?"  ·  you stand in "+np.name+" (level "+nl+": craft up to level "+L.craftCap(kind)+")":"  ·  not at one"),ly+u(4),k==0?0xffc0a0ff:0xffffc080); content+=u(22); }
+            ly=pt(c,"Build in a settlement you own (stand there to craft and study):",ly+u(4),0xffaaddff); content+=u(22);
+            ArrayList<String> ids=new ArrayList<>(g.owned.keySet()); Collections.sort(ids); if(ids.isEmpty()){ ly=pt(c,"You own no settlements yet.",ly,0xffaaaaaa); content+=u(18); }
+            for(String id:ids){ final World.Poi p2=g.findPoi(id); final Game.Own o=g.owned.get(id); if(p2==null) continue; if(vis(ly,u(34))){ rrect(c,u(24),ly,W-u(48),u(32),0x88202a3a,0x44ffffff); txt(c,p2.name,u(34),ly+u(20),12,0xffffffff);
+                    for(int k=0;k<2;k++){ final int kind=k; int lv=k==0?o.sanctum:o.forge; String why=L.facBlock(p2,kind); button(c,W-u(430)+k*u(212),ly+u(3),u(204),u(26),(k==0?"Sanctum ":"Forge ")+lv+(lv<5?" > "+(lv+1)+"  "+L.facCost(p2,kind)+"g":""),why==null?0xcc2a6a4a:0x88444444,()->{ if(!L.buildFac(p2,kind)) showToast(L.facBlock(p2,kind)); }); } } ly+=u(35); content+=u(35); }
+            ly=pt(c,"Study and craft at "+h.name+" (Arcana "+h.arc+", Engineering "+h.eng+")",ly+u(8),0xffffe080); content+=u(26);
+            if(vis(ly,u(32))){ for(int k=0;k<2;k++){ final int kind=k; String why=L.studyBlock(h,kind); button(c,u(30)+k*(W-u(60))/2f,ly,(W-u(60))/2f-u(6),u(28),"Study "+(k==0?"Arcana":"Engineering")+" - "+L.studyCost(h,kind)+"g",why==null?0xcc2a6a4a:0x88444444,()->{ if(!L.study(h,kind)) showToast(L.studyBlock(h,kind)); }); } } ly+=u(34); content+=u(34);
+            if(vis(ly,u(32))){ button(c,u(30),ly,u(60),u(28),"-",0xcc3a4a6a,()->{ loreLv=Math.max(1,loreLv-1); }); txt(c,"Craft level "+loreLv+"   (cost "+L.craftGold(loreLv)+"g, "+Game.costText(L.craftMats(loreKindSel,loreLv))+")",u(100),ly+u(19),12,0xffffffff); button(c,W-u(210),ly,u(60),u(28),"+",0xcc3a4a6a,()->{ loreLv=Math.min(Lore.MAXLV,loreLv+1); }); button(c,W-u(140),ly,u(110),u(28),loreKindSel==0?"Making Runes":"Making Tech",0xcc7a4a2a,()->{ loreKindSel=1-loreKindSel; }); } ly+=u(34); content+=u(34);
+            String[] nm=Lore.names(loreKindSel),ds=Lore.descs(loreKindSel); for(int t=0;t<nm.length;t++){ final int tt=t; if(vis(ly,u(30))){ String why=L.craftBlock(h,loreKindSel,t,loreLv); rrect(c,u(24),ly,W-u(48),u(28),0x88202a3a,0x33ffffff); txt(c,nm[t]+" - "+ds[t],u(34),ly+u(18),11,0xffffffff); button(c,W-u(140),ly+u(1),u(110),u(26),"Craft Lv"+loreLv,why==null?0xcc2a6a4a:0x88444444,()->{ Lore.Relic r=L.craft(h,loreKindSel,tt,loreLv); if(r==null) showToast(L.craftBlock(h,loreKindSel,tt,loreLv)); }); } ly+=u(31); content+=u(31); }
+            ly=pt(c,"Rules: craft level needs that much Arcana/Engineering, and a Sanctum/Forge of level (craft level / 3). Study raises the skill, but needs a better facility.",ly+u(4),0xffaaaaaa); content+=u(22); }
+        c.restore(); listEnd(content+u(60)); }
     void drawCrew(Canvas c,final Game g){
         final Sea sea=g.sea; panel(c,"Ship crews",true); final ArrayList<Sea.Ship> ships=sea.myShips();
         if(crewSel==null||!ships.contains(crewSel)) crewSel=ships.isEmpty()?null:ships.get(0);
