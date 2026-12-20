@@ -233,6 +233,7 @@ public final class HudView extends View {
             button(c,bx+u(202),ly+u(8),u(98),u(30),"Talents"+(g.talentPoints(h)>0?" ("+g.talentPoints(h)+")":""),g.talentPoints(h)>0?0xcc8a6a1a:0xcc3a4a6a,()->{ selHero=idx; open(S_TAL); });
             final Game.Team pt2=g.playerTeam(); boolean inMine=h.team==pt2; boolean alone=h.team!=null&&h.team.members.size()==1;
             button(c,bx,ly+u(72),u(96),u(28),inMine?"In your team":"To my team",inMine?0x88444444:0xcc2a6a6a,()->{ if(!inMine&&pt2!=null) g.assignHero(h,pt2); });
+            if(h.dissent>=20f){ final int rc2=g.reassureCost(h); txt(c,"Unrest "+(int)h.dissent+"%"+(g.clashes(h)?" - your reputation clashes with his creed":" - calming"),u(210),ly+u(98),10,h.dissent>=60f?0xffff6060:0xffffc060); button(c,bx+u(204),ly+u(72),u(96),u(28),"Reassure "+rc2+"g",g.gold>=rc2?0xcc8a6a1a:0x88444444,()->{ if(!g.reassure(h)) showToast("Not enough gold"); }); }
             button(c,bx+u(100),ly+u(72),u(96),u(28),alone?"Leads own":"Lead own team",alone?0x88444444:0xcc6a4a8a,()->{ if(!alone) g.heroOwnTeam(h); });
             txt(c,"Team: "+(h.team!=null?h.team.name+" ("+Game.ORDER_NAME[h.team.order]+")":"-"),u(34),ly+u(86),11,0xffd070);
             button(c,bx,ly+u(40),u(196),u(28),"Hire soldier "+g.hireCost(h)+"g",g.gold>=g.hireCost(h)&&g.soldierCount(h)<g.squadCap(h)?0xcc7a5a1a:0x884a4a4a,()->{ if(!g.hireSoldier(h)) showToast("Need gold or squad is full"); });

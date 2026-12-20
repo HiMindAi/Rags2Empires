@@ -159,7 +159,8 @@ public final class Sea {
             if(anchored){ thr=0f; }
             // fire when the target is inside a side arc
             float rel=angDiff(b,s.hd); if(d<56f){ if(Math.abs(Math.abs(rel)-1.5708f)<0.7f){ boolean left=rel>0; if(left?s.cdL<=0:s.cdR<=0) fire(s,left,tgt); } }
-        } else if(player){ if(!(anchored||flagship==null||!flagship.alive()||s==flagship)){ float[] f=followVec(s); want=f[0]; thr=f[1]; } }
+        } else if(player){ if(!(anchored||flagship==null||!flagship.alive()||s==flagship)){ float[] f=followVec(s); want=f[0]; thr=f[1]; }
+            if(s!=flagship&&!anchored&&sailing&&(s.cdL<=0||s.cdR<=0)){ Game.Unit lt=landTarget(s,50f); if(lt!=null){ float bb=(float)Math.atan2(lt.x-s.x,lt.z-s.z); float rl=angDiff(bb,s.hd); if(Math.abs(Math.abs(rl)-1.5708f)<0.7f){ boolean l2=rl>0; if(l2?s.cdL<=0:s.cdR<=0){ fireAt(s,l2,null,lt.x,lt.z,true); fleetVolleys++; } } } } }
         else { // wandering pirate: head for the player's flagship if it is within 260 m
             Ship fl=flagship; if(fl!=null&&fl.alive()&&d2(fl.x,fl.z,s.x,s.z)<260f*260f){ want=(float)Math.atan2(fl.x-s.x,fl.z-s.z); thr=0.8f; } else { want=s.hd+(float)Math.sin(g.time*0.2f+s.id)*0.5f; thr=0.35f; } }
         return new float[]{want,thr,1f};
@@ -292,7 +293,7 @@ public final class Sea {
     void crewHurt(){ if(flagCrew==null) return; int n=0; for(Game.Unit h:flagCrew.members){ if(h.kind!=0) continue; h.hp=Math.max(1f,Math.min(h.hp,h.maxhp*0.4f)); n++; } if(n>0) g.say("Your officers are pulled from the wreck; they will serve the raised flagship."); }
     void crewXp(int lv){ for(Ship s:ships){ if(s.team!=0||!s.alive()) continue; Game.Team t=crewTeamOf(s); if(t==null) continue; if(flagship!=null&&d2(s.x,s.z,flagship.x,flagship.z)>140f*140f) continue; for(Game.Unit h:t.members) if(h.kind==0&&!h.dead) g.addXp(h,18L*lv); } }
     // ---- ship versus shore: bombardment and coastal batteries -------------------
-    public int shoreKills; final HashMap<String,Float> batT=new HashMap<>(); float batMsgT;
+    public int shoreKills,fleetVolleys; final HashMap<String,Float> batT=new HashMap<>(); float batMsgT;
     /** nearest hostile garrison fighter within range of a ship (the target of a shore bombardment) */
     public Game.Unit landTarget(Ship s,float r){ Game.Unit best=null; float bd=r*r; for(Game.Unit u:g.units){ if(u.kind!=2||u.dead||u.home==null||u.prey()) continue; float d=d2(u.x,u.z,s.x,s.z); if(d<bd&&g.world.terrainHeight(u.x,u.z)>-0.4f){ bd=d; best=u; } } return best; }
     void landImpact(Ball b){ g.fx(1,b.x,g.world.height(b.x,b.z)+0.6f,b.z,0,0,6f,0.9f,0xffb050); g.fx(2,b.x,g.world.height(b.x,b.z)+0.3f,b.z,0,0,4f,0.7f,0x806040); g.snd(Sfx.CRIT,b.x,b.z);
