@@ -6,12 +6,12 @@ import java.util.Random;
 
 /** Fully procedural audio: effects are synthesized at start-up, music is generated live (modal lute + drone). No asset files. */
 public class Sfx {
-    public static final int HIT=0,CRIT=1,SWING=2,FOE_DIE=3,LEVEL=4,COIN=5,LOOT=6,CLICK=7,BUFF=8,ZAP=9,FALL=10,FANFARE=11,HORN=12,POTION=13,STEP_SOFT=14,STEP_HARD=15,STEP_WET=16,CANNON=17,SPLASH=18,N=19;
+    public static final int HIT=0,CRIT=1,SWING=2,FOE_DIE=3,LEVEL=4,COIN=5,LOOT=6,CLICK=7,BUFF=8,ZAP=9,FALL=10,FANFARE=11,HORN=12,POTION=13,STEP_SOFT=14,STEP_HARD=15,STEP_WET=16,CANNON=17,SPLASH=18,THUNDER=19,N=20;
     static final int RATE=22050;
     static short[][] bank; static AudioTrack[] tracks; static long[] lastPlay=new long[N]; static volatile boolean started,enabled=true;
     static float stepX,stepZ,stepAcc;
     static boolean DEBUG=false; static volatile int mood; // 0 day,1 night,2 combat,3 title
-    static volatile float combatT; static Thread music; static volatile boolean running; public static volatile float volume=0.8f;
+    public static volatile float rainVol,windVol; static volatile float combatT; static Thread music; static volatile boolean running; public static volatile float volume=0.8f;
 
     // ---- synthesis helpers ----
     static short[] gen(float secs,Voice v){ int n=(int)(secs*RATE); short[] o=new short[n]; Random r=new Random(7); for(int i=0;i<n;i++){ float t=i/(float)RATE; float s=v.s(t,i/(float)n,r); if(s>1)s=1; if(s<-1)s=-1; o[i]=(short)(s*30000); } return o; }
@@ -40,6 +40,7 @@ public class Sfx {
         bank[STEP_SOFT]=gen(0.09f,(t,p,r)->env(p,0.08f,3)*(noise(r)*0.5f*(1f-0.5f*p)+sine(70,t)*0.25f)*0.32f);
         bank[STEP_HARD]=gen(0.07f,(t,p,r)->env(p,0.03f,4)*(noise(r)*0.5f+sine(210-80*p,t)*0.25f)*0.4f);
         bank[STEP_WET]=gen(0.16f,(t,p,r)->env(p,0.12f,2.2f)*(noise(r)*0.45f*(0.5f+0.5f*(float)Math.sin(p*14))+sine(120+60*p,t)*0.12f)*0.34f);
+        bank[THUNDER]=gen(2.4f,(t,p,r)->{ float e=(float)(Math.exp(-p*2.2)*(p<0.04f?p/0.04f:1f)); float rum=(0.5f+0.5f*(float)Math.sin(t*23f))*noise(r); return e*(0.45f*rum+0.55f*sine(48-22*p,t)+0.25f*sine(31,t)*(1f-p)+(p<0.06f?0.5f*noise(r):0f))*0.95f; });
         bank[POTION]=gen(0.4f,(t,p,r)->env(p,0.05f,2)*(sine(300+500*p*(1+(float)Math.sin(p*20)*0.3f),t)*0.4f));
     }
     static final float[] REC_GAIN={0.9f,1f,0.45f,0.9f,0.75f,0.7f,0.6f,0.6f,0.6f,0.6f,0.7f,1f,0.9f,0.7f};
@@ -52,7 +53,7 @@ public class Sfx {
             build(); loadRecorded(); tracks=new AudioTrack[N];
             for(int i=0;i<N;i++){ int bytes=bank[i].length*2; AudioTrack a=new AudioTrack(AudioManager.STREAM_MUSIC,RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT,bytes,AudioTrack.MODE_STATIC); a.write(bank[i],0,bank[i].length); tracks[i]=a; }
         }catch(Throwable t){ enabled=false; }
-        running=true; music=new Thread(Sfx::musicLoop,"rags-music"); music.setDaemon(true); music.start();
+        running=true; music=new Thread(Sfx::musicLoop,"rags-music"); music.setDaemon(true); music.start(); Thread amb=new Thread(Sfx::ambientLoop,"rags-ambient"); amb.setDaemon(true); amb.start();
     }
     public static void stop(){ running=false; started=false; try{ if(tracks!=null) for(AudioTrack a:tracks) if(a!=null){ a.stop(); a.release(); } }catch(Throwable t){} tracks=null; }
     public static void play(int id){
@@ -67,6 +68,7 @@ public class Sfx {
         int[] q; synchronized(g){ q=g.drainSounds(); }
         for(int s:q) play(s);
         { Game.Unit a=g.active; if(a!=null&&!a.dead&&!a.down){ float dx=a.x-stepX,dz=a.z-stepZ; float d=(float)Math.sqrt(dx*dx+dz*dz); stepX=a.x; stepZ=a.z; if(d>0f&&d<3f&&!a.riding){ stepAcc+=d; if(stepAcc>=2.1f){ stepAcc=0; int tr=a.terr; play(tr==0||tr==7||tr==5||tr==12?STEP_WET:tr==6||tr==10||tr==11||tr==1?STEP_HARD:STEP_SOFT); } } else if(d>=3f) stepAcc=0; } }
+        rainVol+=((g.weather.rainVol()*0.6f)-rainVol)*Math.min(1f,dt*1.5f); windVol+=((g.weather.windVol()*0.6f)-windVol)*Math.min(1f,dt*1.5f);
         float df=g.dayFrac(); boolean night=df>0.62f||df<0.04f; mood=combatT>0?2:night?1:0;
     }
     // ---- procedural music ----
@@ -89,6 +91,17 @@ public class Sfx {
             o[i]=(short)(Math.max(-1,Math.min(1,s))*9000);
         }
         return o;
+    }
+    /** ambience bed: filtered-noise rain and a slow howling wind, generated live, silent when the weather is fair */
+    static void ambientLoop(){
+        AudioTrack at=null; Random r=new Random(5); float lp=0f,lp2=0f,ph=0f;
+        try{
+            int min=AudioTrack.getMinBufferSize(RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT);
+            at=new AudioTrack(AudioManager.STREAM_MUSIC,RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,RATE/2),AudioTrack.MODE_STREAM); at.play();
+            while(running){ float rv=rainVol,wv=windVol; if(rv<0.01f&&wv<0.01f){ try{ Thread.sleep(150); }catch(InterruptedException e){} continue; }
+                short[] o=new short[RATE/10]; for(int i=0;i<o.length;i++){ float n=noise(r); lp+=(n-lp)*0.35f; lp2+=(n-lp2)*0.02f; ph+=1f/RATE; float gust=0.55f+0.45f*(float)Math.sin(6.2831853*0.13*ph+Math.sin(ph*0.7)*2.0); float s=rv*(0.55f*lp+(r.nextInt(900)==0?0.5f*noise(r):0f))+wv*gust*lp2*5.5f; o[i]=(short)(Math.max(-1,Math.min(1,s))*9000); }
+                float v=volume; at.setStereoVolume(v,v); at.write(o,0,o.length); }
+        }catch(Throwable t){} finally{ try{ if(at!=null){ at.stop(); at.release(); } }catch(Throwable t){} }
     }
     static void musicLoop(){
         AudioTrack at=null; Random r=new Random(11); int[] st=new int[4];

@@ -407,6 +407,7 @@ public final class Game {
     public boolean applyStatus(Unit src,Unit t,int st,float pw){
         if(t==null||t.dead||t.down||pw<=0) return false;
         if(weather.wet()){ if(st==ST_BURN) pw*=0.5f; else if(st==ST_SHOCK) pw*=1.4f; else if(st==ST_CHILL) pw*=1.15f; }
+        else if(weather.snow()){ if(st==ST_BURN) pw*=0.8f; else if(st==ST_CHILL) pw*=1.3f; }
         if(immuneTo(t,st)){ if(t.stMsgT<=0){ t.stMsgT=1.5f; floatText(t.x,t.y+2.9f,t.z,"immune",0xa0a0a0); } return false; }
         boolean fresh=false;
         switch(st){

@@ -17,6 +17,8 @@ public class WeatherTest { static int f=0; static void chk(boolean b,String m){ 
   // storm strikes land and hurt anyone standing there
   g.units.remove(far); far.dead=true; w.set(Weather.STORM,999f); w.level=1f; w.strikeT=0f; e.hp=e.maxhp=1000f; e.x=a.x+3; e.z=a.z; a.hp=a.maxhp; int made=0; float hpA=a.hp,hpE=e.hp; for(int i=0;i<2400;i++){ w.left=999f; a.hp=Math.max(a.hp,a.maxhp*0.9f); g.update(0.05f); made=Math.max(made,w.strikes.size()); if(e.hp<hpE) break; }
   chk(made>0,"storm marks strikes"); chk(e.hp<hpE,"lightning landed on a unit "+hpE+"->"+e.hp);
+  // snow over snowy ground
+  { int tr=a.terr; w.set(Weather.RAIN,999f); w.level=0.7f; a.terr=World.B_GRASS; chk(w.rainVol()>0.3f&&w.windVol()<0.2f&&w.label().equals("Rain"),"rain sounds on grass"); a.terr=World.B_SNOW; chk(w.snow()&&!w.wet(),"rain falls as snow in the mountains"); chk(w.label().equals("Snow")&&w.rainVol()==0f&&w.windVol()>0.2f,"snow is windy, not drumming"); e.burnT=0; g.applyStatus(a,e,Game.ST_BURN,10f); float sb=e.burnDps; e.burnT=0; a.terr=World.B_GRASS; w.set(Weather.CLEAR,999f); w.level=0f; g.applyStatus(a,e,Game.ST_BURN,10f); chk(sb<e.burnDps&&sb>e.burnDps*0.7f,"snow dampens fire a little "+sb+" vs "+e.burnDps); a.terr=World.B_ICE; w.set(Weather.STORM,999f); w.level=1f; chk(w.label().equals("Blizzard")&&w.detectMul()<0.75f,"blizzard hides armies"); w.strikeT=0f; int ms=0; for(int i=0;i<1200;i++){ w.left=999f; a.hp=a.maxhp; w.tick(0.05f); ms=Math.max(ms,w.strikes.size()); } chk(ms==0,"no lightning in a blizzard"); a.terr=tr; }
   // underground is sheltered
   g.delveFloor=1; chk(!w.wet()&&w.detectMul()==1f&&w.visual()==0f,"delves are sheltered"); g.delveFloor=0;
   // sea
