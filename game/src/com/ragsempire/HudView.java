@@ -564,6 +564,12 @@ public final class HudView extends View {
         for(int k=0;k<3;k++){ final int kk=k; button(c,x+k*(bw3+u(6)),ly,bw3,u(30),Morality.TAX_NAME[k],g.taxPolicy==k?0xcc8a6a1a:0xcc2a3a5a,()->g.setTax(kk)); } ly+=u(44); txt(c,Morality.TAX_DESC[g.taxPolicy],x+u(4),ly,10,0xffaaddff); ly+=u(22);
         txt(c,"Conduct of war (towns you conquer)",x,ly,12,0xffffd24a); ly+=u(8);
         for(int k=0;k<3;k++){ final int kk=k; button(c,x+k*(bw3+u(6)),ly,bw3,u(30),Morality.CONDUCT_NAME[k],g.conduct==k?0xcc8a6a1a:0xcc2a3a5a,()->g.setConduct(kk)); } ly+=u(44); ly=wrap(c,Morality.CONDUCT_DESC[g.conduct],x+u(4),ly,w-u(8),10)+u(10);
+        txt(c,"Standing in the realms",x,ly,12,0xffffd24a); ly+=u(16); boolean anyR=false;
+        for(int r=0;r<Defs.REALM.length;r++){ int mn=g.mercyN[r],tn=g.terrorN[r]; if(mn==0&&tn==0) continue; anyR=true; int cm=Math.min(3,mn),ct=Math.min(3,tn); int disc=Math.round(100f*(1f-(1f-0.1f*cm)*(1f-0.08f*ct))); int loy=6*cm-8*ct;
+            txt(c,Defs.REALM[r]+(mn>0?"  Merciful x"+mn:"")+(tn>0?"  Feared x"+tn:""),x+u(6),ly,10,mn>=tn?0xff90d8ff:0xffff8870); ly+=u(13);
+            txt(c,"Claims cost "+disc+"% less; bloodless towns start at "+(60+loy)+" loyalty.",x+u(14),ly,9,0xffaab8cc); ly+=u(14); }
+        if(!anyR){ txt(c,"No realm knows your name yet. Spare or crush a garrison and word will spread.",x+u(6),ly,10,0xff888888); ly+=u(14); }
+        ly+=u(8);
         txt(c,"Recent deeds",x,ly,12,0xffffd24a); ly+=u(16);
         if(g.deeds.isEmpty()){ txt(c,"None yet. A boy with nothing has no deeds to his name.",x+u(6),ly,10,0xff888888); ly+=u(14); }
         for(String d:g.deeds){ txt(c,d,x+u(6),ly,10,d.startsWith("+")?0xff90d8ff:0xffff8870); ly+=u(14); }

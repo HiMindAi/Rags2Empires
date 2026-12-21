@@ -43,7 +43,7 @@ public class UiFuzz {
       // random walk across screens
       for(int step=0;step<4000;step++){
         try{ if(r.nextInt(15)==0){ synchronized(g){ mOpen.invoke(hv,new int[]{0,2,3,4,5,6,7,8,9,11,17,18,19,20,21,22}[r.nextInt(16)]); } }
-          if(hv.game==null) hv.game=g; if(hv.screen==HudView.S_DILEMMA) synchronized(g){ g.dilemma=r.nextInt(Morality.D_COUNT); g.align=r.nextInt(201)-100; } if(hv.screen==HudView.S_MERCHANT) synchronized(g){ fixMerchant(g); }
+          if(hv.game==null) hv.game=g; if(hv.screen==HudView.S_DILEMMA) synchronized(g){ g.dilemma=r.nextInt(Morality.D_COUNT); g.align=r.nextInt(201)-100; g.mercyN[r.nextInt(12)]=r.nextInt(5); g.terrorN[r.nextInt(12)]=r.nextInt(5); } if(hv.screen==HudView.S_MERCHANT) synchronized(g){ fixMerchant(g); }
           mOnDraw.invoke(hv,cv); draws++; ArrayList<?> regs=new ArrayList<>((ArrayList<?>)fRegs.get(hv)); int kind=r.nextInt(10);
           if(kind<6&&!regs.isEmpty()){ RectF rr=(RectF)fr.get(regs.get(r.nextInt(regs.size()))); mDown.invoke(hv,1,rr.centerX(),rr.centerY()); mUp.invoke(hv,1,rr.centerX(),rr.centerY(),false); clicks++; }
           else if(kind<8){ float x=r.nextInt(hv.w),y=r.nextInt(hv.h); mDown.invoke(hv,2,x,y); for(int k=0;k<3;k++) mMove.invoke(hv,2,x+r.nextInt(80)-40,y+r.nextInt(120)-60); mUp.invoke(hv,2,x,y,false); }
