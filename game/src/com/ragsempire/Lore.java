@@ -210,6 +210,30 @@ public final class Lore {
         t("Rocket Swarm",FX_BARRAGE,a(20,0,14,6),40,22f,60,34,0,BU,F_STAG,12f,"A siege rack of rockets."),
         t("Thunder Cannon",FX_BLAST,a(13,0,6,11),160,16f,56,30,7f,SH,F_STAG,0,"A galvanic cannon that cracks like a storm.")
     };
+    // ---- discovery and affinity ----
+    public static final int[] RUNE_TIER={1,1,1,1,1,2,2,3,1,1,1,1,2,2,2,3,4,2,2,3,2,2,2,3,2,3,3,3,4,3};
+    public static final int[] TECH_TIER={1,1,1,1,1,1,1,1,2,2,3,2,2,3,3,3,2,2,2,2,3,2,2,4};
+    public static final int[] AFF_MAGIC={0,0,0,2,0,1,2,0,2,1,2,1,1,0,2,0,2,0,0,0,0,0,0,0};
+    public static final int[] AFF_TECH={0,1,2,0,2,0,0,0,0,2,0,0,1,1,0,1,0,1,2,0,0,0,0,0};
+    public final boolean[] knownR=new boolean[RUNE_NAME.length],knownT=new boolean[TECH_NAME.length]; public int expFailsR,expFailsT;
+    { for(int i=0;i<RUNE_TIER.length;i++) knownR[i]=RUNE_TIER[i]==1; for(int i=0;i<TECH_TIER.length;i++) knownT[i]=TECH_TIER[i]==1; }
+    public boolean known(int kind,int type){ boolean[] k=kind==RUNE?knownR:knownT; return type>=0&&type<k.length&&k[type]; }
+    public int tierOf(int kind,int type){ return kind==RUNE?RUNE_TIER[type]:TECH_TIER[type]; }
+    public int affinity(Game.Unit u,int kind){ int[] t=kind==RUNE?AFF_MAGIC:AFF_TECH; return u.cls>=0&&u.cls<t.length?t[u.cls]:0; }
+    public int naturalCap(Game.Unit u,int kind){ int a=affinity(u,kind); return NATURAL_CAP+(a==2?4:a==1?2:0); }
+    public void initSkills(Game.Unit u){ u.arc=Math.max(1,1+affinity(u,RUNE)); u.eng=Math.max(1,1+affinity(u,TECH)); }
+    public ArrayList<Integer> unknownTypes(int kind,int maxTier){ ArrayList<Integer> l=new ArrayList<>(); int n=names(kind).length; for(int i=0;i<n;i++) if(!known(kind,i)&&tierOf(kind,i)<=maxTier) l.add(i); return l; }
+    public int expGold(int kind){ int k=0; boolean[] a=kind==RUNE?knownR:knownT; for(boolean b:a) if(b) k++; return (int)(120*Math.pow(1+k,1.25)); }
+    public float expChance(Game.Unit u,int kind){ return Math.min(0.9f,0.3f+0.03f*skillOf(u,kind)+0.04f*affinity(u,kind)); }
+    public String expBlock(Game.Unit u,int kind){ if(u==null||u.kind!=0) return "Heroes only"; if(near(kind)==null) return "Stand in a settlement with a "+(kind==RUNE?"Sanctum":"Forge"); if(unknownTypes(kind,nearLevel(kind)+1).isEmpty()) return unknownTypes(kind,99).isEmpty()?"Everything is known":"Needs a better "+(kind==RUNE?"Sanctum":"Forge"); if(g.gold<expGold(kind)) return "Not enough gold"; return null; }
+    /** an experiment at the facility; returns the discovered type or -1 */
+    public int experiment(Game.Unit u,int kind){ if(expBlock(u,kind)!=null) return -1; g.gold-=expGold(kind); ArrayList<Integer> c=unknownTypes(kind,nearLevel(kind)+1); int fails=kind==RUNE?expFailsR:expFailsT; boolean ok=fails>=2||g.rng.nextFloat()<expChance(u,kind);
+        if(!ok){ if(kind==RUNE) expFailsR++; else expFailsT++; skillXp(u,kind,2); g.say("The experiment fails, but teaches something."); return -1; }
+        if(kind==RUNE) expFailsR=0; else expFailsT=0; int t=c.get(g.rng.nextInt(c.size())); learn(kind,t,"discovers"); skillXp(u,kind,5); return t; }
+    void learn(int kind,int type,String verb){ (kind==RUNE?knownR:knownT)[type]=true; g.say((verb.equals("discovers")?"Discovery! ":"")+"You learn to craft the "+(kind==RUNE?RUNE_NAME[type]+" rune":TECH_NAME[type])+"."); }
+    /** slain bosses sometimes carry a tome or schematic */
+    public void bossLore(Game.Unit boss,Game.Unit killer){ if(g.rng.nextFloat()>0.4f) return; int kind=g.rng.nextBoolean()?RUNE:TECH; int tier=Math.max(1,Math.min(4,1+(killer!=null?killer.level:1)/10)); ArrayList<Integer> c=unknownTypes(kind,tier); if(c.isEmpty()){ kind=1-kind; c=unknownTypes(kind,tier); } if(c.isEmpty()) return; int t=c.get(g.rng.nextInt(c.size())); learn(kind,t,"tome"); }
+
     public static final class Relic { public int id,kind,type,lvl; public Game.Unit holder;
         public String name(){ return (kind==RUNE?RUNE_NAME[type]+" Rune":TECH_NAME[type])+" Lv"+lvl; }
         public int color(){ return kind==RUNE?RUNE_COL[type]:TECH_COL[type]; } }
@@ -220,7 +244,7 @@ public final class Lore {
     public static int skillOf(Game.Unit u,int kind){ return kind==RUNE?u.arc:u.eng; }
 
     // ---- items and slots ----
-    public Relic give(int kind,int type,int lvl){ Relic r=new Relic(); r.id=nextId++; r.kind=kind; r.type=type; r.lvl=Math.max(1,Math.min(MAXLV,lvl)); relics.add(r); return r; }
+    public Relic give(int kind,int type,int lvl){ if(type>=0&&type<names(kind).length) (kind==RUNE?knownR:knownT)[type]=true; Relic r=new Relic(); r.id=nextId++; r.kind=kind; r.type=type; r.lvl=Math.max(1,Math.min(MAXLV,lvl)); relics.add(r); return r; }
     public ArrayList<Relic> stash(int kind){ ArrayList<Relic> l=new ArrayList<>(); for(Relic r:relics) if(r.holder==null&&r.kind==kind) l.add(r); return l; }
     public Relic[] slots(Game.Unit u,int kind){ return kind==RUNE?u.runes:u.techs; }
     public boolean equip(Game.Unit u,Relic r,int slot){ if(u==null||r==null||u.kind!=0||r.holder!=null||!relics.contains(r)) return false; Relic[] sl=slots(u,r.kind); if(slot<0){ for(int i=0;i<SLOTS;i++) if(sl[i]==null){ slot=i; break; } } if(slot<0||slot>=SLOTS) return false; if(sl[slot]!=null) unequip(u,r.kind,slot); sl[slot]=r; r.holder=u; return true; }
@@ -231,7 +255,7 @@ public final class Lore {
     // ---- recipes ----
     /** weighted average ingredient level (core counts double), 0 if any ingredient is not equipped */
     public float power(Game.Unit u,R r){ if(u==null||u.kind!=0) return 0f; Relic[] sl=slots(u,r.kind); float sum=0,w=0; for(int k=0;k<r.ing.length;k++){ Relic f=find(sl,r.ing[k]); if(f==null) return 0f; float wt=k==0?2f:1f; sum+=f.lvl*wt; w+=wt; } return sum/w; }
-    public float scale(Game.Unit u,R r){ float p=power(u,r); if(p<=0f) return 0f; return (1f+0.35f*(p-1f))*(1f+0.03f*skillOf(u,r.kind)); }
+    public float scale(Game.Unit u,R r){ float p=power(u,r); if(p<=0f) return 0f; int af=affinity(u,r.kind); return (1f+0.35f*(p-1f))*(1f+0.03f*skillOf(u,r.kind))*(af==2?1.2f:af==1?1.08f:1f); }
     public ArrayList<Integer> abilities(Game.Unit u){ ArrayList<Integer> l=new ArrayList<>(); if(u==null||u.kind!=0) return l; for(int i=0;i<REC.length;i++) if(power(u,REC[i])>0f) l.add(i); return l; }
     public float cooldownOf(Game.Unit u,R r){ return r.cd*Math.max(0.4f,1f-0.02f*skillOf(u,r.kind)); }
 
@@ -261,7 +285,7 @@ public final class Lore {
     void resolveRune(Game.Unit u,int id,Game.Unit tg){ R r=REC[id]; if(power(u,r)<=0f) return; if(r.needsTarget()&&(tg==null||tg.dead||dist(u,tg)>r.rng+3f)){ tg=targetFor(u,r); if(tg==null){ g.floatText(u.x,u.y+3f,u.z,"fizzle",0xa0a0c0); return; } }
         float cost=r.cost; if(u.mana<cost){ float def=cost-u.mana; u.mana=0f; g.hurt(null,u,def*1.2f*(1f+0.05f*u.level),0xa060ff,false); if(def>cost*0.3f){ u.stun=Math.max(u.stun,1f); g.floatText(u.x,u.y+3f,u.z,"BACKLASH",0xc080ff); } } else u.mana-=cost;
         u.lcd[id]=cooldownOf(u,r); effect(u,r,tg); practice(u,r.kind); }
-    void practice(Game.Unit u,int kind){ int sk=skillOf(u,kind); if(sk>=NATURAL_CAP) return; if(kind==RUNE){ u.arcXp++; if(u.arcXp>=8*(u.arc+1)){ u.arcXp=0; u.arc++; if(u==g.active||u.team==g.active.team) g.say(u.name+"'s Arcana grows to "+u.arc+"."); } } else { u.engXp++; if(u.engXp>=8*(u.eng+1)){ u.engXp=0; u.eng++; if(u==g.active||u.team==g.active.team) g.say(u.name+"'s Engineering grows to "+u.eng+"."); } } }
+    void practice(Game.Unit u,int kind){ int sk=skillOf(u,kind); if(sk>=naturalCap(u,kind)) return; if(kind==RUNE){ u.arcXp+=affinity(u,kind)==2?2:1; if(u.arcXp>=8*(u.arc+1)){ u.arcXp=0; u.arc++; if(u==g.active||u.team==g.active.team) g.say(u.name+"'s Arcana grows to "+u.arc+"."); } } else { u.engXp+=affinity(u,kind)==2?2:1; if(u.engXp>=8*(u.eng+1)){ u.engXp=0; u.eng++; if(u==g.active||u.team==g.active.team) g.say(u.name+"'s Engineering grows to "+u.eng+"."); } } }
 
     // ---- ground fields, mines and delayed strikes ----
     public static final class Zone { float x,z,r,life,t,dmg,arm,heal; int st,kind,col; boolean stag,clean; Game.Unit owner; }
@@ -371,7 +395,7 @@ public final class Lore {
     public int craftCap(int kind){ return Math.min(MAXLV,3*nearLevel(kind)); }
     public int craftGold(int lvl){ return (int)(35*Math.pow(lvl,1.5)); }
     public int[] craftMats(int kind,int lvl){ return kind==RUNE?new int[]{0,0,2*lvl,lvl}:new int[]{0,2*lvl,0,2*lvl}; }
-    public String craftBlock(Game.Unit u,int kind,int type,int lvl){ if(u==null) return "No crafter"; if(lvl<1||lvl>MAXLV) return "Bad level"; if(type<0||type>=names(kind).length) return "Unknown"; if(near(kind)==null) return "You must stand in a settlement with a "+(kind==RUNE?"Sanctum":"Forge"); if(lvl>craftCap(kind)) return "The "+(kind==RUNE?"Sanctum":"Forge")+" only allows level "+craftCap(kind); if(skillOf(u,kind)<lvl) return (kind==RUNE?"Arcana ":"Engineering ")+lvl+" needed"; if(g.gold<craftGold(lvl)) return "Not enough gold"; if(!g.canPay(craftMats(kind,lvl))) return "Not enough materials"; return null; }
+    public String craftBlock(Game.Unit u,int kind,int type,int lvl){ if(u==null) return "No crafter"; if(lvl<1||lvl>MAXLV) return "Bad level"; if(type<0||type>=names(kind).length) return "Unknown"; if(!known(kind,type)) return "Not yet discovered"; if(near(kind)==null) return "You must stand in a settlement with a "+(kind==RUNE?"Sanctum":"Forge"); if(lvl>craftCap(kind)) return "The "+(kind==RUNE?"Sanctum":"Forge")+" only allows level "+craftCap(kind); if(skillOf(u,kind)<lvl) return (kind==RUNE?"Arcana ":"Engineering ")+lvl+" needed"; if(g.gold<craftGold(lvl)) return "Not enough gold"; if(!g.canPay(craftMats(kind,lvl))) return "Not enough materials"; return null; }
     public Relic craft(Game.Unit u,int kind,int type,int lvl){ if(craftBlock(u,kind,type,lvl)!=null) return null; g.gold-=craftGold(lvl); g.pay(craftMats(kind,lvl)); Relic r=give(kind,type,lvl); g.say(u.name+" crafts "+r.name()+"."); skillXp(u,kind,lvl); return r; }
     public String upgradeBlock(Game.Unit u,Relic r){ if(r==null||!relics.contains(r)) return "Unknown"; return craftBlock(u,r.kind,r.type,r.lvl+1); }
     public boolean upgrade(Game.Unit u,Relic r){ if(upgradeBlock(u,r)!=null) return false; int nl=r.lvl+1; g.gold-=craftGold(nl); g.pay(craftMats(r.kind,nl)); r.lvl=nl; g.say(r.name()+" is reforged."); skillXp(u,r.kind,nl); return true; }
@@ -382,6 +406,8 @@ public final class Lore {
     public void starter(Game.Unit u){ equip(u,give(RUNE,0,1),-1); equip(u,give(RUNE,8,1),-1); equip(u,give(TECH,1,1),-1); equip(u,give(TECH,7,1),-1); }
 
     // ---- save / load ----
+    public JSONObject saveKnown() throws JSONException { JSONObject o=new JSONObject(); JSONArray r=new JSONArray(),t=new JSONArray(); for(int i=0;i<knownR.length;i++) if(knownR[i]) r.put(i); for(int i=0;i<knownT.length;i++) if(knownT[i]) t.put(i); o.put("r",r); o.put("t",t); o.put("fr",expFailsR); o.put("ft",expFailsT); return o; }
+    public void loadKnown(JSONObject o){ if(o==null){ Arrays.fill(knownR,true); Arrays.fill(knownT,true); return; } Arrays.fill(knownR,false); Arrays.fill(knownT,false); JSONArray r=o.optJSONArray("r"),t=o.optJSONArray("t"); if(r!=null) for(int i=0;i<r.length();i++){ int k=r.optInt(i,-1); if(k>=0&&k<knownR.length) knownR[k]=true; } if(t!=null) for(int i=0;i<t.length();i++){ int k=t.optInt(i,-1); if(k>=0&&k<knownT.length) knownT[k]=true; } expFailsR=o.optInt("fr",0); expFailsT=o.optInt("ft",0); }
     public JSONArray save() throws JSONException { JSONArray a=new JSONArray(); for(Relic r:relics){ JSONArray j=new JSONArray(); j.put(r.id); j.put(r.kind); j.put(r.type); j.put(r.lvl); a.put(j); } return a; }
     public void load(JSONArray a){ relics.clear(); nextId=1; if(a==null) return; for(int i=0;i<a.length();i++){ try{ JSONArray j=a.getJSONArray(i); Relic r=new Relic(); r.id=j.getInt(0); r.kind=j.getInt(1); r.type=j.getInt(2); r.lvl=j.getInt(3); if(r.kind<0||r.kind>1||r.type<0||r.type>=names(r.kind).length) continue; relics.add(r); nextId=Math.max(nextId,r.id+1); }catch(JSONException e){} } }
     public void saveHero(Game.Unit h,JSONObject j) throws JSONException { for(int k=0;k<2;k++){ JSONArray a=new JSONArray(); Relic[] sl=slots(h,k); for(int i=0;i<SLOTS;i++) a.put(sl[i]==null?-1:sl[i].id); j.put(k==RUNE?"rn":"tc",a); } JSONArray pn=new JSONArray(); for(int id:h.pins) pn.put(id); j.put("pn",pn); j.put("arc",h.arc); j.put("eng",h.eng); j.put("ax",h.arcXp); j.put("ex",h.engXp); }
