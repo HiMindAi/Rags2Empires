@@ -81,7 +81,7 @@ public final class Sea {
     // ---- ships ---------------------------------------------------------
     public Ship newShip(int type,int team,float x,float z,float hd){ Ship s=new Ship(); s.id=nextId++; s.type=type; s.team=team; s.x=x; s.z=z; s.hd=hd; s.maxhp=HP[type]; s.hp=s.maxhp; s.crew=CREW[type]; s.name=NAME[type]; ships.add(s); return s; }
     public float maxHpOf(Ship s){ return s.flag?HP[FLAG]*(1f+0.2f*up[0]):s.maxhp; }
-    public float speedOf(Ship s){ float v=SPD[s.type]; if(s.flag) v*=1f+0.08f*up[1]; return v*s.cSpd; }
+    public float speedOf(Ship s){ float v=SPD[s.type]; if(s.flag) v*=1f+0.08f*up[1]; return v*s.cSpd*g.weather.seaMul(); }
     public int gunsOf(Ship s){ int c=CAN[s.type]+(s.legend==1?2:0); if(s.flag) c+=(up[2]>=2?1:0)+(up[2]>=4?1:0); return c; }
     public float dmgOf(Ship s){ float d=22f; if(s.flag) d*=1f+0.12f*up[2]; else if(s.team!=0) d*=(1f+0.05f*s.lvl)*(s.legend==1?0.95f:0.72f); else d*=1f+0.04f*Math.max(0,g.active.level-1); if(s.elite>0) d*=1.25f; return d*s.cDmg; }
     public int crewOf(Ship s){ return s.flag?CREW[FLAG]+4*up[3]:s.crew; }

@@ -17,6 +17,7 @@ public class GlFuzz { static int fishDraws;
           r.commandView=g.command=(f/400)%3==1; r.atlasOpen=(f/400)%3==2; if(r.atlasOpen) g.command=true;
           g.inX=(float)Math.sin(f*0.02); g.inZ=(float)Math.cos(f*0.013); g.attackHeld=(f/50)%3==0; g.camYaw+=0.01f*(float)Math.sin(f*0.05); r.camPitch=0.2f+0.9f*Math.abs((float)Math.sin(f*0.003)); r.panX=r.commandView?(float)Math.sin(f*0.01)*40:0; r.panZ=0;
           if(f==1){ for(Game.Unit hh:g.roster){ hh.arc=6; hh.eng=6; Lore L0=g.lore; int[] rt={0,8,9,1,2,11,3,10,4,6}; for(int q:rt) L0.equip(hh,L0.give(0,q,4),-1); for(int q=0;q<8;q++) L0.equip(hh,L0.give(1,q,4),-1); } }
+          if(f%150==0){ g.weather.set(Weather.RAIN+((f/150)%3)+((f/150)%3==2?1:0)*0,999f); g.weather.level=0.9f; if((f/150)%4==3) g.weather.set(Weather.CLEAR,999f); }
           if(f%23==0){ for(int id:g.lore.abilities(g.active)){ g.active.mana=200f; g.active.heat=0f; g.lore.cast(g.active,id); } }
           if(f%97==0) g.castSkill(g.active,rnd.nextInt(2)); if(f%301==0) g.switchHero(1); if(f%500==250&&!g.owned.isEmpty()){ World.Poi p=g.findPoi(g.owned.keySet().iterator().next()); g.orderMove(g.teams.get(rnd.nextInt(g.teams.size())),p.x+rnd.nextInt(400)-200,p.z+rnd.nextInt(400)-200); }
           if(f%700==5) g.time+=100; if(f%450==0) g.simSpeed=1+rnd.nextInt(4);

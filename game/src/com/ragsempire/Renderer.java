@@ -312,6 +312,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         float k=Math.max(0f,Math.min(1f,sunH*2f+0.5f)); float lr=0.30f+0.72f*k,lg=0.34f+0.68f*k,lb=0.55f+0.42f*k; if(sunH>-0.15f&&sunH<0.25f){ lr+=0.18f; lb-=0.1f; }
         float sr=0.04f+0.50f*k,sg=0.06f+0.72f*k,sb=0.14f+0.90f*k; if(sunH>-0.15f&&sunH<0.25f){ sr+=0.35f; sg+=0.12f; } sr=Math.min(1,sr);sg=Math.min(1,sg);sb=Math.min(1,sb);
         if(!title&&g.active!=null){ int tb=g.active.terr; float tk=Terrain.FOG[tb]>=0?Terrain.FOGK[tb]:0f; int tc=Terrain.FOG[tb]>=0?Terrain.FOG[tb]:0xffffff; float e=Math.min(1f,dt*0.6f); fogK+=(tk-fogK)*e; fogR+=(((tc>>16)&255)/255f-fogR)*e; fogG+=(((tc>>8)&255)/255f-fogG)*e; fogB+=((tc&255)/255f-fogB)*e; float dayK=0.35f+0.65f*Math.min(1f,k*1.2f); sr+=(fogR*dayK-sr)*fogK; sg+=(fogG*dayK-sg)*fogK; sb+=(fogB*dayK-sb)*fogK; }
+        float wxv=(!title&&g.active!=null)?g.weather.visual():0f; if(wxv>0f){ float gr=(sr+sg+sb)/3f*0.75f; float m=Math.min(0.75f,wxv*0.7f); sr+=(gr-sr)*m; sg+=(gr-sg)*m; sb+=(gr*1.05f-sb)*m; float dk=1f-0.3f*wxv; lr*=dk; lg*=dk; lb*=dk; }
         GLES20.glClearColor(sr,sg,sb,1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
         float aspect=(float)w/h; Matrix.perspectiveM(proj,0,60f,aspect,0.4f,260f);
         if(title){ title_t+=dt; float a=title_t*0.05f; tgtX=30+(float)Math.cos(a)*40; tgtZ=30+(float)Math.sin(a)*40; tgtY=world.height(tgtX,tgtZ)+2f; float cx=tgtX+(float)Math.cos(a+1.2f)*22,cz=tgtZ+(float)Math.sin(a+1.2f)*22; camX=cx;camZ=cz;camY=world.height(cx,cz)+11f; }
@@ -325,7 +326,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         Matrix.setLookAtM(view,0,camX,camY,camZ,tgtX,tgtY,tgtZ,0,1,0); Matrix.multiplyMM(vp,0,proj,0,view,0);
         Matrix.invertM(inv,0,vp,0); invVP=inv.clone();
         if(title) updateChunks(world,tgtX,tgtZ); else synchronized(g){ updateChunks(world,tgtX,tgtZ); }
-        GLES20.glUseProgram(prog); GLES20.glUniform3f(uLight,lr,lg,lb); GLES20.glUniform2f(uFog,70f,commandView?250f:190f); GLES20.glUniform3f(uFogCol,sr,sg,sb);
+        GLES20.glUseProgram(prog); GLES20.glUniform3f(uLight,lr,lg,lb); GLES20.glUniform2f(uFog,70f*(1f-0.55f*wxv),(commandView?250f:190f)*(1f-0.6f*wxv)); GLES20.glUniform3f(uFogCol,sr,sg,sb);
         Matrix.setIdentityM(model,0);
         // terrain + scenery
         for(Chunk c:chunks.values()){ float mx=c.cx*World.CH+16-camX,mz=c.cz*World.CH+16-camZ; if(mx*mx+mz*mz>230*230) continue; bind(c); draw(c,model,1,1,1,1); }
@@ -358,6 +359,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
                     case 10: { float ty=world.height(f.x2,f.z2)+1.2f; for(int i=0;i<4;i++){ float s=Math.max(0f,Math.min(1f,t*1.2f-i*0.07f)); fxCube(f.x+(f.x2-f.x)*s,f.y+(ty-f.y)*s,f.z+(f.z2-f.z)*s,0.46f-i*0.08f,f.color,2.2f,0.95f*(1f-0.4f*i/3f)*(t<0.95f?1f:(1f-t)*20f)); } break; }
                 }
             }
+            if(!title&&(g.weather.type==Weather.RAIN||g.weather.type==Weather.STORM)&&g.weather.visual()>0.15f){ float wl=g.weather.visual(); int n=(int)(40+90*wl); GLES20.glDepthMask(false); for(int i=0;i<n;i++){ float ph=((float)(clock%1000.0)*(0.9f+0.05f*(i%5))+i*0.618f)%1f; float rx=camX+(((i*37)%100)/100f-0.5f)*56f,rz=camZ+(((i*61)%100)/100f-0.5f)*56f,ry=camY+12f-ph*22f; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,rx,ry,rz); Matrix.scaleM(model,0,0.025f,0.65f,0.025f); drawTint(cube,model,0xbcd0ec,1.5f,0.5f); } }
             GLES20.glDepthMask(true);
             buildHud(g,world,dt);
         }
