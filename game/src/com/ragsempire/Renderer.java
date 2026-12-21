@@ -107,6 +107,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
     private void bind(Chunk c){ GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,c.vbo); GLES20.glVertexAttribPointer(aPos,3,GLES20.GL_FLOAT,false,24,0); GLES20.glEnableVertexAttribArray(aPos); GLES20.glVertexAttribPointer(aCol,3,GLES20.GL_FLOAT,false,24,12); GLES20.glEnableVertexAttribArray(aCol); }
     private void draw(Chunk c,float[] m,float r,float g,float b,float a){
         Matrix.multiplyMM(tmp2,0,vp,0,m,0); GLES20.glUniformMatrix4fv(uMVP,1,false,tmp2,0); GLES20.glUniform4f(uTint,r,g,b,a); GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,c.count); }
+    private void fxCube(float x,float y,float z,float s,int col,float mul,float a){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,x,y,z); Matrix.scaleM(model,0,s,s,s); drawTint(cube,model,col,mul,a); }
     private void drawTint(Chunk c,float[] m,int col,float mul,float a){ draw(c,m,((col>>16)&255)/255f*mul,((col>>8)&255)/255f*mul,(col&255)/255f*mul,a); }
     private final float[] base=new float[16], pm=new float[16];
     private void part(float px,float py,float pz,float rx,float sx,float sy,float sz,int col,float mul){
@@ -347,6 +348,16 @@ public final class Renderer implements GLSurfaceView.Renderer {
                 else if(f.type==2||f.type==3){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,f.x,f.y+0.12f,f.z); float rr=f.type==2?f.r*(0.3f+0.7f*t):f.r*(0.5f+0.5f*t); Matrix.scaleM(model,0,rr,1,rr); drawTint(disc,model,f.color,1.2f,0.55f*(1-t)); } }
             bind(cube);
             for(Game.Fx f:g.fxs){ if(f.type==4){ float t=1-f.life/f.max; for(int i=0;i<7;i++){ float s=i/6f; float px=f.x+(f.x2-f.x)*s,pz=f.z+(f.z2-f.z)*s; float py=f.y+(world.height(f.x2,f.z2)+1f-f.y)*s; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px+(float)Math.sin(i*7+t*30)*0.3f,py,pz); Matrix.scaleM(model,0,0.22f,0.22f,0.22f); drawTint(cube,model,f.color,1.8f,0.9f*(1-t)); } } }
+            for(Game.Fx f:g.fxs){ if(f.type<5) continue; float t=1-f.life/f.max; float al=Math.max(0f,0.95f*(1f-t*t));
+                switch(f.type){
+                    case 5: { for(int i=0;i<10;i++){ float ang=i*2.399f+f.x*3f,rad=f.r*((i*0.37f)%1f); fxCube(f.x+(float)Math.cos(ang)*rad,f.y+0.2f+((t*1.5f+i*0.13f)%1f)*2.6f,f.z+(float)Math.sin(ang)*rad,0.17f,f.color,1.8f,al); } break; }
+                    case 6: { float ty=f.y; for(int i=0;i<14;i++){ float s=i/13f; float px=f.x+(f.x2-f.x)*s,pz=f.z+(f.z2-f.z)*s; fxCube(px,ty,pz,0.34f*(1f-t*0.7f),f.color,2.0f,al); } break; }
+                    case 7: { float h=14f*(1f-Math.min(1f,t*1.15f)); for(int i=0;i<6;i++){ float s=(0.5f-i*0.07f); fxCube(f.x+(float)Math.sin(i*5f)*0.1f,f.y+0.4f+h+i*0.9f,f.z,Math.max(0.12f,0.55f-i*0.07f)*(f.r>3f?1.5f:1f),f.color,2.0f,al*Math.max(0.2f,s+0.5f)); } break; }
+                    case 8: { for(int ring=0;ring<3;ring++){ float rad=f.r*(0.55f+0.45f*Math.min(1f,t*2f))*(1f-ring*0.22f); float hy=f.y+0.2f+ring*1.0f; for(int i=0;i<14;i++){ float ang=i*0.4488f+t*2f; fxCube(f.x+(float)Math.cos(ang)*rad,hy,f.z+(float)Math.sin(ang)*rad,0.2f,f.color,1.6f,al*0.8f); } } break; }
+                    case 9: { for(int i=0;i<18;i++){ float ang=i*0.5f+t*9f,rad=f.r*(1f-t)*(0.2f+0.8f*(i/17f)); fxCube(f.x+(float)Math.cos(ang)*rad,f.y+0.3f+(i%3)*0.4f,f.z+(float)Math.sin(ang)*rad,0.2f,f.color,1.6f,al); } break; }
+                    case 10: { float ty=world.height(f.x2,f.z2)+1.2f; for(int i=0;i<4;i++){ float s=Math.max(0f,Math.min(1f,t*1.2f-i*0.07f)); fxCube(f.x+(f.x2-f.x)*s,f.y+(ty-f.y)*s,f.z+(f.z2-f.z)*s,0.46f-i*0.08f,f.color,2.2f,0.95f*(1f-0.4f*i/3f)*(t<0.95f?1f:(1f-t)*20f)); } break; }
+                }
+            }
             GLES20.glDepthMask(true);
             buildHud(g,world,dt);
         }

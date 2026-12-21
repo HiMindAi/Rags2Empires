@@ -8,11 +8,11 @@ public class LoreAllTest { static int f=0; static void chk(boolean b,String m){ 
   System.out.println("recipes="+Lore.REC.length+" runes="+Lore.RUNE_NAME.length+" techs="+Lore.TECH_NAME.length);
   chk(Lore.RUNE_NAME.length==Lore.RUNE_DESC.length&&Lore.RUNE_NAME.length==Lore.RUNE_COL.length,"rune arrays"); chk(Lore.TECH_NAME.length==Lore.TECH_DESC.length&&Lore.TECH_NAME.length==Lore.TECH_COL.length,"tech arrays");
   // cast every recipe in a live fight
-  int cast=0,dealt=0; for(int id=0;id<Lore.REC.length;id++){ Lore.R r=Lore.REC[id]; Game g=Game.newGame(8); g.gold=1000000; Game.Unit a=g.active; a.x=500; a.z=500; a.y=g.world.height(500,500); for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
+  HashSet<Integer> fxSeen=new HashSet<>(); int cast=0,dealt=0; for(int id=0;id<Lore.REC.length;id++){ Lore.R r=Lore.REC[id]; Game g=Game.newGame(8); g.gold=1000000; Game.Unit a=g.active; a.x=500; a.z=500; a.y=g.world.height(500,500); for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
    for(Lore.Relic q:new ArrayList<>(g.lore.relics)) g.lore.unequipAll(a); int[] ing=r.ing; for(int q:ing){ Lore.Relic rl=g.lore.give(r.kind,q,8); chk(g.lore.equip(a,rl,-1),"equip "+r.name); } a.arc=10; a.eng=10; a.level=10;
    chk(g.lore.power(a,r)>0f,"power "+r.name); Game.Unit e1=foe(g,a,8f,0),e2=foe(g,a,9.5f,1f),e3=foe(g,a,7f,-1.5f),e4=foe(g,a,3f,2f); float hp0=e1.hp+e2.hp+e3.hp+e4.hp; Game.Unit ally=g.makeHero("Al",1,4); g.units.add(ally); ally.x=a.x-2; ally.z=a.z; ally.hp=ally.maxhp*0.3f; float ah0=ally.hp;
    a.mana=999f; a.heat=0f; a.lcd[id]=0f; a.loreGcd=0f; a.face=0f; String why=g.lore.castBlock(a,id); chk(why==null,"castable "+r.name+": "+why); boolean ok=g.lore.cast(a,id); chk(ok,"cast "+r.name); if(ok) cast++;
-   for(float t=0;t<4f;t+=0.05f){ a.hp=a.maxhp; for(Game.Unit u:g.units) if(u.kind==2){ u.hp=Math.min(u.hp,u.hp); } g.update(0.05f); }
+   for(float t=0;t<4f;t+=0.05f){ a.hp=a.maxhp; for(Game.Unit u:g.units) if(u.kind==2){ u.hp=Math.min(u.hp,u.hp); } g.update(0.05f); for(Game.Fx q:g.fxs) fxSeen.add(q.type); }
    float hp1=0; for(Game.Unit e:new Game.Unit[]{e1,e2,e3,e4}) hp1+=e.dead?0:e.hp; boolean hurt=hp1<hp0-1f; int fx=r.fx;
    if(fx==Lore.FX_BOLT||fx==Lore.FX_BLAST||fx==Lore.FX_CHAIN||fx==Lore.FX_DRAIN||fx==Lore.FX_LINE||fx==Lore.FX_BARRAGE||fx==Lore.FX_EXECUTE||fx==Lore.FX_SLAM||fx==Lore.FX_METEOR||fx==Lore.FX_ZONE&&(r.flags&Lore.F_HEAL)==0||fx==Lore.FX_PULL){ if(r.fx==Lore.FX_SLAM&&r.rad<4f){} chk(hurt,"damages "+r.name+" ("+(hp0-hp1)+")"); if(hurt) dealt++; }
    if(fx==Lore.FX_HEAL||fx==Lore.FX_ZONE&&(r.flags&Lore.F_HEAL)!=0) chk(ally.hp>ah0||Math.hypot(ally.x-a.x,ally.z-a.z)>r.rad-1f,"heals "+r.name);
@@ -24,7 +24,7 @@ public class LoreAllTest { static int f=0; static void chk(boolean b,String m){ 
    if(fx==Lore.FX_SMOKE) chk(a.smokeT>0f,"smoke "+r.name);
    chk(!Float.isNaN(a.x)&&!Float.isNaN(a.hp),"no NaN "+r.name);
   }
-  System.out.println("cast="+cast+" damaging="+dealt);
+  System.out.println("cast="+cast+" damaging="+dealt+" fxTypes="+fxSeen); for(int ty=4;ty<=10;ty++) chk(fxSeen.contains(ty),"visual type "+ty+" used");
   // mines and zones tick safely; blink stays on land; revive
   Game g=Game.newGame(8); Game.Unit a=g.active; a.x=500; a.z=500; for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true; int mid=-1,bid=-1,rid=-1; for(int i=0;i<Lore.REC.length;i++){ if(Lore.REC[i].name.equals("Powder Keg Trap")) mid=i; if(Lore.REC[i].name.equals("Wind Dash")) bid=i; if(Lore.REC[i].name.equals("Resurrection")) rid=i; }
   for(int q:Lore.REC[mid].ing) g.lore.equip(a,g.lore.give(1,q,6),-1); a.eng=8; a.heat=0; g.lore.cast(a,mid); chk(!g.lore.zones.isEmpty(),"mine placed"); Game.Unit e=foe(g,a,0,0); Lore.Zone z=g.lore.zones.get(0); e.x=z.x; e.z=z.z; float h0=e.hp; for(int i=0;i<60;i++){ a.hp=a.maxhp; g.update(0.05f); } chk(e.hp<h0,"mine explodes under a foe"); 

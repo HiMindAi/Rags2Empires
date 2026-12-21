@@ -73,7 +73,7 @@ public final class Game {
     public int[] drainSounds(){ int[] r=java.util.Arrays.copyOf(sndQ,sndN); sndN=0; return r; }
     public void say(String s){ log.add(s); logT.add(7f); while(log.size()>6){ log.remove(0); logT.remove(0);} }
     public void floatText(float x,float y,float z,String s,int c){ FText t=new FText(); t.x=x;t.y=y;t.z=z;t.s=s;t.color=c;t.life=1.1f; texts.add(t); if(texts.size()>40) texts.remove(0); }
-    public void fx(int type,float x,float y,float z,float x2,float z2,float r,float life,int color){ if(type==2) snd(Sfx.BUFF,x,z); else if(type==3) snd(Sfx.SWING,x,z); else if(type==4) snd(Sfx.ZAP,x,z); Fx f=new Fx(); f.type=type;f.x=x;f.y=y;f.z=z;f.x2=x2;f.z2=z2;f.r=r;f.life=f.max=life;f.color=color; fxs.add(f); }
+    public void fx(int type,float x,float y,float z,float x2,float z2,float r,float life,int color){ if(type>=5&&fxs.size()>120) return; if(type==2) snd(Sfx.BUFF,x,z); else if(type==3) snd(Sfx.SWING,x,z); else if(type==4) snd(Sfx.ZAP,x,z); Fx f=new Fx(); f.type=type;f.x=x;f.y=y;f.z=z;f.x2=x2;f.z2=z2;f.r=r;f.life=f.max=life;f.color=color; fxs.add(f); }
     static final String[] FN={"Aldric","Bryn","Cedric","Dagna","Edda","Fenwick","Gwen","Hale","Isolde","Jorund","Kara","Leif","Mira","Nils","Orla","Percival","Quill","Rowan","Sigrid","Tamsin","Ulric","Vera","Wystan","Yara","Zane","Astrid","Bjorn","Corwin","Elara","Garrick","Helga","Ivor","Lyra","Magnus","Nessa","Osric","Petra","Roland","Selene","Thane"};
     static final String[] EPI={"the Bold","Ironhand","the Swift","Stormborn","the Grim","Nightblade","the Wise","Dawnbringer","the Red","Wolfsbane","the Pale","Oathkeeper"};
     public String randomName(){ return FN[rng.nextInt(FN.length)]+" "+EPI[rng.nextInt(EPI.length)]; }
