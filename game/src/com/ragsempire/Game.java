@@ -14,7 +14,7 @@ public final class Game {
         public float mv,atkCd,sk1,sk2,stun,guard,warcry,poison,poisonDps,life,flash,anim,attackAnim,regenDelay,lastDmgT;
         public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public int skBonus; public final float[] abCd=new float[Trees.NT];
         public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home;
-        public int squad; public float reviveT; public boolean down; public int soldierStyle;
+        public int squad,spec,specLv; public float specT; public float reviveT; public boolean down; public int soldierStyle;
         public boolean ally(){ return kind!=2; }
         public boolean prey(){ return kind==2&&Defs.isPrey(cls); }
         public float amT,grazeT,fleeT,hitT; public boolean routed; public float artCd,artAnim; public float wx,wz;
@@ -449,7 +449,7 @@ public final class Game {
     void weaponProc(Unit u,Unit t,float D,boolean fin){ if(u.kind!=0||t==null||t.dead||t.hp<=0) return; Item w=u.gear[0]; if(w==null) return; if(rng.nextFloat()>=(fin?1f:(u.sk[Trees.M_MASTERY]>0?0.25f:0.14f))) return;
         switch(w.wtype){ case 0: case 3: applyStatus(u,t,ST_BLEED,D); break; case 1: applyStatus(u,t,ST_SUNDER,D); break; case 2: if(fin) applyStatus(u,t,ST_SUNDER,D); break; case 4: applyStatus(u,t,ST_BLEED,D); if(fin) applyStatus(u,t,ST_BLEED,D); break; case 6: { int r=rng.nextInt(3); applyStatus(u,t,r==0?ST_BURN:r==1?ST_CHILL:ST_SHOCK,D); break; } default: break; } }
     void combatTick(Unit u,float dt){
-        if(u.kind==0) lore.tick(u,dt);
+        if(u.kind<=1) lore.tick(u,dt);
         if(u==active){ boolean want=blockHeldIn&&!command&&u.stun<=0&&!u.down&&!u.riding&&u.windT<=0; if(want&&!u.blockHeld) u.blockT=0f; u.blockHeld=want; } else if(u.kind==0&&u.blockHeld) u.blockHeld=false; if(u.blockHeld) u.blockT+=dt; else u.blockT=0f;
         if(u==active&&tossCd>0) tossCd-=dt; if(u.smokeT>0) u.smokeT-=dt; for(int ai=0;ai<Trees.NT;ai++) if(u.abCd[ai]>0) u.abCd[ai]-=dt; if(u.surgeT>0){ u.surgeT-=dt; u.sk1=0f; u.sk2=0f; }
         if(u.kind==0){ u.treeT-=dt; if(u.treeT<=0){ u.treeT=1f; treeAura(u); } if(u.blockHeld&&u.sk[Trees.C_WALL]>0) for(Unit o:units){ if(o==u||o.dead||o.down||o.kind==2||dist2xz(o.x,o.z,u.x,u.z)>49f) continue; o.guard=Math.max(o.guard,0.6f); } }
@@ -779,7 +779,7 @@ public final class Game {
         else { if(starving){ starving=false; hungerT=desertT=0; say("The army is fed again."); } }
     }
     float incomeOf(World.Poi p,Own o){ float base=p.type==World.T_TOWN?9:p.type==World.T_VILLAGE?5:p.type==World.T_FORT?7:p.type==World.T_CAMP?3:2;
-        return base*(1+0.35f*o.market)*(1+0.02f*p.level)*(1+(Terrain.GOLD[p.biome]-1f)*0.8f)*(o.special==3?1.55f:1f)*Morality.TAX_GOLD[taxPolicy]*(0.7f+0.5f*o.loy/100f)*modIncomeMul()*(1f+0.05f*pk(Trees.D_TAX)+0.10f*pk(Trees.D_PRINCE)); }
+        return base*(1+0.35f*o.market+0.12f*o.sanctum+0.12f*o.forge)*(1+0.02f*p.level)*(1+(Terrain.GOLD[p.biome]-1f)*0.8f)*(o.special==3?1.55f:1f)*Morality.TAX_GOLD[taxPolicy]*(0.7f+0.5f*o.loy/100f)*modIncomeMul()*(1f+0.05f*pk(Trees.D_TAX)+0.10f*pk(Trees.D_PRINCE)); }
     public World.Poi findPoi(String id){ String[] s=id.split(","); return world.poiOfRegion(Integer.parseInt(s[0]),Integer.parseInt(s[1])); }
     public float defenseOf(World.Poi p,Own o){ float d=defenseOf0(p,o); d*=1f+0.08f*pk(Trees.T_MASON); d+=o.barracks*28f*0.25f*pk(Trees.T_DRILL); if(mods.containsKey("fortify")) d*=1.5f; return d; }
     public float defenseOf0(World.Poi p,Own o){ float d=25+o.walls*35+o.barracks*28+o.keep*45+p.level*5+o.stock()*(3+p.level)+(o.special==1?70:o.special==2?45:o.special==6?15:0);
@@ -1168,15 +1168,16 @@ public final class Game {
         for(int i=0;i<n;i++){ float a=base+(rng.nextFloat()-0.5f)*1.6f,d=26+rng.nextFloat()*8; float x=p.x+(float)Math.cos(a)*d,z=p.z+(float)Math.sin(a)*d; if(!world.walkable(x,z)){ x=p.x+(float)Math.cos(a)*14; z=p.z+(float)Math.sin(a)*14; }
             Unit u=makeFoe(raiderType(lv,i),lv,x,z); u.home="siege:"+p.id; u.homeX=p.x; u.homeZ=p.z; units.add(u); s.raiders.add(u); }
         s.team=newTeam("Garrison of "+p.name); s.team.real=true; s.team.temp=true; s.team.order=O_HOLD; s.team.x=p.x; s.team.z=p.z;
-        float wallBoost=1+0.25f*o.walls+0.1f*o.keep; int[] cls={0,1,2,3};
+        float wallBoost=(1+0.25f*o.walls+0.1f*o.keep)*(1f+0.07f*(o.sanctum+o.forge)); int[] cls={0,1,2,3};
         for(int c=1;c<=3;c++){ int cnt=Math.min(o.troops[c],10); s.init[c]=cnt; for(int i=0;i<cnt;i++){ float a=rng.nextFloat()*6.28f,d=3+rng.nextFloat()*5; Unit u=makeSoldier(c,lv+o.barracks,p.x+(float)Math.cos(a)*d,p.z+(float)Math.sin(a)*d); u.maxhp*=wallBoost; u.hp=u.maxhp; addToTeam(s.team,u); addUnit(u); s.defenders.add(u); } }
+        lore.siegeDefenders(s.team,s.defenders,o,p,lv);
         for(Unit u:raiders0(s)) u.target=s.defenders.isEmpty()?active:s.defenders.get(rng.nextInt(s.defenders.size()));
         sieges.add(s); e.sieging=true; say("THE SIEGE OF "+p.name.toUpperCase()+" BEGINS! "+n+" raiders vs "+s.defenders.size()+" defenders - fight beside your garrison!"); snd(Sfx.HORN,p.x,p.z); return true; }
     List<Unit> raiders0(Siege s){ return s.raiders; }
     void endSiege(Siege s,boolean won,boolean abstractEnd){
         World.Poi p=findPoi(s.poiId); Own o=owned.get(s.poiId);
         for(Unit u:s.raiders) if(!u.dead){ u.dead=true; }
-        int[] left=new int[4]; for(Unit u:s.defenders) if(!u.dead&&!u.down) left[Math.min(3,Math.max(1,u.cls))]++;
+        int[] left=new int[4]; for(Unit u:s.defenders) if(!u.dead&&!u.down&&u.spec==0) left[Math.min(3,Math.max(1,u.cls))]++;
         if(o!=null) for(int c=1;c<=3;c++){ int unspawned=Math.max(0,o.troops[c]-s.init[c]); o.troops[c]=left[c]+unspawned; }
         for(Unit u:new ArrayList<>(s.defenders)) removeUnit(u); teams.remove(s.team);
         sieges.remove(s); events.remove(s.ev);
@@ -1613,7 +1614,7 @@ public final class Game {
                 JSONArray g=new JSONArray(); for(int i=0;i<5;i++) g.put(h.gear[i]==null?JSONObject.NULL:h.gear[i].toJson()); j.put("g",g); hs.put(j); } o.put("heroes",hs);
             Unit act=active; if(act==null||act.kind!=0) act=act!=null&&act.team!=null&&act.team.leader!=null?act.team.leader:roster.get(0); o.put("act",roster.indexOf(act));
             JSONArray ts=new JSONArray(); for(Team t:teams){ JSONObject j=new JSONObject(); j.put("id",t.id);j.put("name",t.name);j.put("lead",t.leader!=null?roster.indexOf(t.leader):-1);j.put("order",t.order);j.put("stance",t.stance);j.put("tx",t.tx);j.put("tz",t.tz);j.put("x",t.x);j.put("z",t.z);j.put("tp",t.targetPoi==null?"":t.targetPoi);j.put("tt",t.targetTeam); j.put("cw",t.crew);
-                JSONArray hm=new JSONArray(),sm=new JSONArray(); for(Unit m:t.members){ if(m.kind==0) hm.put(roster.indexOf(m)); else { JSONArray a=new JSONArray(); a.put(m.cls);a.put(m.level);a.put((double)m.hp); sm.put(a); } } j.put("h",hm); j.put("s",sm); ts.put(j); } o.put("teams",ts);
+                JSONArray hm=new JSONArray(),sm=new JSONArray(); for(Unit m:t.members){ if(m.kind==0) hm.put(roster.indexOf(m)); else { JSONArray a=new JSONArray(); a.put(m.cls);a.put(m.level);a.put((double)m.hp); a.put(m.spec); a.put(m.specLv); sm.put(a); } } j.put("h",hm); j.put("s",sm); ts.put(j); } o.put("teams",ts);
             JSONArray iv=new JSONArray(); for(Item it:inv) iv.put(it.toJson()); o.put("inv",iv);
             JSONObject ow=new JSONObject(); for(Map.Entry<String,Own> e:owned.entrySet()){ Own w=e.getValue(); ow.put(e.getKey(),new JSONArray(new int[]{w.walls,w.barracks,w.market,w.keep,w.troops[1],w.troops[2],w.troops[3],w.workshop,w.special,Math.round(w.loy),w.sanctum,w.forge})); } o.put("owned",ow);
             StringBuilder ex=new StringBuilder(); for(Long k:explored){ ex.append(Long.toString(k>>32,36)).append(':').append(Long.toString((int)(long)k,36)).append(','); } o.put("explored",ex.toString());
@@ -1635,7 +1636,7 @@ public final class Game {
             if(ts==null||ts.length()==0){ Team t=g.newTeam("Company"); for(Unit h:g.roster) g.addToTeam(t,h); t.leader=g.roster.get(0); t.x=g.restX; t.z=g.restZ; }
             else for(int i=0;i<ts.length();i++){ JSONObject j=ts.getJSONObject(i); Team t=new Team(); t.id=j.getInt("id"); t.name=j.getString("name"); t.order=j.getInt("order"); t.stance=j.optInt("stance"); t.tx=(float)j.getDouble("tx"); t.tz=(float)j.getDouble("tz"); t.x=(float)j.getDouble("x"); t.z=(float)j.getDouble("z"); String tp=j.optString("tp",""); t.targetPoi=tp.isEmpty()?null:tp; t.targetTeam=j.optInt("tt",-1); t.crew=j.optBoolean("cw",false); g.teams.add(t);
                 JSONArray hm=j.getJSONArray("h"); for(int k=0;k<hm.length();k++){ Unit h=g.roster.get(hm.getInt(k)); g.addToTeam(t,h); } int li=j.optInt("lead",-1); t.leader=li>=0?g.roster.get(li):null;
-                JSONArray sm=j.getJSONArray("s"); for(int k=0;k<sm.length();k++){ JSONArray a=sm.getJSONArray(k); Unit so=g.makeSoldier(a.getInt(0),a.getInt(1),t.x,t.z); so.hp=Math.min(so.maxhp,(float)a.getDouble(2)); g.addToTeam(t,so); } }
+                JSONArray sm=j.getJSONArray("s"); for(int k=0;k<sm.length();k++){ JSONArray a=sm.getJSONArray(k); Unit so=g.makeSoldier(a.getInt(0),a.getInt(1),t.x,t.z); if(a.length()>=5&&a.getInt(3)>0) g.lore.makeSpec(so,a.getInt(3),a.getInt(4)); so.hp=Math.min(so.maxhp,(float)a.getDouble(2)); g.addToTeam(t,so); } }
             for(Unit h:g.roster) if(h.team==null){ Team t=g.newTeam(h.name.split(" ")[0]+"'s Company"); g.addToTeam(t,h); t.leader=h; t.x=g.restX; t.z=g.restZ; }
             g.active=g.roster.get(Math.max(0,Math.min(g.roster.size()-1,o.optInt("act",0)))); if(g.active.team.leader==null) g.active.team.leader=g.active;
             JSONArray iv=o.getJSONArray("inv"); for(int i=0;i<iv.length();i++) g.inv.add(Item.fromJson(iv.getJSONObject(i)));

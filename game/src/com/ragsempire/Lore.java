@@ -237,11 +237,13 @@ public final class Lore {
 
     // ---- resources ----
     public float maxMana(Game.Unit u){ return 30f+6f*u.arc+2f*u.level; }
-    public float manaRegen(Game.Unit u){ return 2.5f+0.3f*u.arc; }
-    public float heatDecay(Game.Unit u){ return 7f+0.4f*u.eng; }
+    public float manaRegen(Game.Unit u){ return 2.5f+0.3f*u.arc+0.8f*facAt(u,RUNE); }
+    /** level of the Sanctum/Forge in an owned settlement within 60 m of this unit (ley-well and cooling perks) */
+    public int facAt(Game.Unit u,int kind){ if(g.owned.isEmpty()) return 0; int best=0; for(Map.Entry<String,Game.Own> e:g.owned.entrySet()){ int lv=kind==RUNE?e.getValue().sanctum:e.getValue().forge; if(lv<=best) continue; World.Poi p=g.findPoi(e.getKey()); if(p!=null&&p.dist(u.x,u.z)<60f) best=lv; } return best; }
+    public float heatDecay(Game.Unit u){ return 7f+0.4f*u.eng+1.5f*facAt(u,TECH); }
     public float heatCost(Game.Unit u,R r){ return r.cost*Math.max(0.5f,1f-0.015f*u.eng); }
 
-    public void tick(Game.Unit u,float dt){ if(u.kind!=0||u.dead) return; float mm=maxMana(u); if(u.mana<0f) u.mana=mm; u.mana=Math.min(mm,u.mana+manaRegen(u)*dt); if(u.heat>0f) u.heat=Math.max(0f,u.heat-heatDecay(u)*dt);
+    public void tick(Game.Unit u,float dt){ if(u.kind==1){ specTick(u,dt); return; } if(u.kind!=0||u.dead) return; float mm=maxMana(u); if(u.mana<0f) u.mana=mm; u.mana=Math.min(mm,u.mana+manaRegen(u)*dt); if(u.heat>0f) u.heat=Math.max(0f,u.heat-heatDecay(u)*dt);
         if(u.loreGcd>0) u.loreGcd-=dt; if(u.loreImbT>0) u.loreImbT-=dt; for(int i=0;i<u.lcd.length;i++) if(u.lcd[i]>0) u.lcd[i]-=dt;
         if(u.castT>0f){ if(u.dead||u.down||u.stun>0f){ u.castT=0f; u.castTg=null; } else { u.castT-=dt; if(u.castT<=0f){ u.castT=0f; resolveRune(u,u.castId,u.castTg); u.castTg=null; } } }
         if(u!=g.active&&u.team!=null&&!u.team.crew&&u.castT<=0f&&!u.down){ u.loreAi-=dt; if(u.loreAi<=0f){ u.loreAi=0.9f+g.rng.nextFloat()*0.4f; aiCast(u); } } }
@@ -277,7 +279,8 @@ public final class Lore {
     void boom(Game.Unit ow,Zone q){ for(Game.Unit o:new ArrayList<>(g.units)){ if(o.dead||o.down||o.kind!=2||o.prey()) continue; float dx=o.x-q.x,dz=o.z-q.z,d=(float)Math.sqrt(dx*dx+dz*dz); if(d>q.r+o.radius()) continue; g.hurt(ow,o,q.dmg*(1f-0.3f*d/Math.max(1f,q.r)),q.col,false); if(o.dead) continue; if(q.st>=0) g.applyStatus(ow,o,q.st,Math.max(1f,q.dmg*0.5f)); if(q.stag){ if(o.boss) g.poiseHit(o,g.poiseMax(o)*0.4f); else { o.staggerImm=0f; g.stagger(o); } } }
         g.fx(3,q.x,g.world.height(q.x,q.z)+0.5f,q.z,0,0,q.r,0.5f,q.col); g.snd(Sfx.CANNON,q.x,q.z); }
 
-    void effect(Game.Unit u,R r,Game.Unit tg){ float s=scale(u,r); float dmg=r.base*s*(1f+0.04f*u.level); int col=r.kind==RUNE?RUNE_COL[r.ing[0]]:TECH_COL[r.ing[0]]; if(r.dark) g.deed(-0.5f,"used "+r.name);
+    void effect(Game.Unit u,R r,Game.Unit tg){ effect(u,r,tg,scale(u,r)); }
+    void effect(Game.Unit u,R r,Game.Unit tg,float s){ float dmg=r.base*s*(1f+0.04f*u.level); int col=r.kind==RUNE?RUNE_COL[r.ing[0]]:TECH_COL[r.ing[0]]; if(r.dark) g.deed(-0.5f,"used "+r.name);
         float cx=tg!=null?tg.x:u.x,cz=tg!=null?tg.z:u.z;
         switch(r.fx){
             case FX_BOLT: { g.hurt(u,tg,dmg,col,true); if(r.stag&&!tg.dead){ if(tg.boss) g.poiseHit(tg,g.poiseMax(tg)*0.3f); else { tg.staggerImm=0f; g.stagger(tg); } } status(u,tg,r,s); g.fx(2,tg.x,tg.y+1f,tg.z,0,0,2f,0.4f,col); break; }
@@ -325,6 +328,34 @@ public final class Lore {
     public ArrayList<Integer> bar(Game.Unit u){ ArrayList<Integer> all=abilities(u),out=new ArrayList<>(); if(!u.pins.isEmpty()){ for(int id:u.pins) if(all.contains(id)&&out.size()<12) out.add(id); return out; } for(int id:all){ if(out.size()>=12) break; out.add(id); } return out; }
     public boolean pinned(Game.Unit u,int id){ return u.pins.contains(id); }
     public void togglePin(Game.Unit u,int id){ int ix=u.pins.indexOf(id); if(ix>=0) u.pins.remove(ix); else if(u.pins.size()<12) u.pins.add(id); }
+
+    // ---- special forces trained at barracks, powered by Sanctum and Forge level ----
+    public static final class Spec { public final String name,rec,desc; public final int kind,minFac,cls; public final float hp,cd,rng,cost; Spec(String name,int kind,int minFac,int cls,float hp,String rec,float cd,float rng,float cost,String desc){ this.name=name;this.kind=kind;this.minFac=minFac;this.cls=cls;this.hp=hp;this.rec=rec;this.cd=cd;this.rng=rng;this.cost=cost;this.desc=desc; } }
+    public static final Spec[] SPEC={ null,
+        new Spec("Battle-Mage",RUNE,1,3,1f,"Firebolt",4f,20f,2.5f,"Hurls firebolts from behind the line."),
+        new Spec("Mender",RUNE,2,3,1f,"Mending Light",8f,10f,3f,"Heals wounded comrades."),
+        new Spec("Rune Knight",RUNE,3,1,1.8f,"Stone Ward",14f,12f,4f,"A warded knight who shields those beside him."),
+        new Spec("Storm-Caller",RUNE,4,3,1f,"Chain Lightning",5f,20f,5f,"Calls lightning that leaps between foes."),
+        new Spec("Arch-Mage",RUNE,5,3,1.2f,"Tempest",9f,22f,8f,"Breaks storms upon the enemy."),
+        new Spec("Grenadier",TECH,1,2,1f,"Powder Bomb",6f,18f,2.5f,"Throws iron powder charges."),
+        new Spec("Sapper",TECH,2,1,1.2f,"Powder Keg Trap",14f,20f,3f,"Buries powder kegs in the enemy's path."),
+        new Spec("Alchemist",TECH,3,1,1f,"Healing Draught",9f,8f,4f,"Tends the wounded with potions."),
+        new Spec("Clockwork Knight",TECH,4,1,3f,"Hydraulic Ram",8f,6f,6f,"An iron automaton that staggers foes."),
+        new Spec("Siege Engineer",TECH,5,2,1.1f,"Siege Mortar",10f,34f,8f,"Lobs mortar shells from afar.") };
+    static int recIndex(String n){ for(int i=0;i<REC.length;i++) if(REC[i].name.equals(n)) return i; return -1; }
+    public void makeSpec(Game.Unit so,int spec,int lv){ if(spec<=0||spec>=SPEC.length) return; Spec sp=SPEC[spec]; so.spec=spec; so.specLv=Math.max(1,lv); so.cls=sp.cls; so.name=sp.name; so.maxhp=g.computeMaxHp(so)*sp.hp*(1f+0.1f*so.specLv); so.hp=so.maxhp; so.specT=2f+g.rng.nextFloat()*2f; }
+    public int specLevel(int spec){ if(spec<=0||spec>=SPEC.length) return 0; return nearLevel(SPEC[spec].kind); }
+    public int specGold(Game.Unit h,int spec){ return (int)(g.hireCost(h)*SPEC[spec].cost); }
+    public int[] specMats(int spec){ Spec sp=SPEC[spec]; return sp.kind==RUNE?new int[]{0,0,2+sp.minFac,sp.minFac}:new int[]{0,sp.minFac,0,2+sp.minFac}; }
+    public String specBlock(Game.Unit h,int spec){ if(h==null||h.team==null||h.dead||h.down||h.kind!=0) return "No leader"; if(spec<=0||spec>=SPEC.length) return "Unknown"; Spec sp=SPEC[spec]; World.Poi p=near(sp.kind); if(p==null) return "Stand in a settlement with a "+(sp.kind==RUNE?"Sanctum":"Forge"); Game.Own o=g.owned.get(p.id); if(o.barracks<1) return "Needs a barracks in "+p.name; int fl=sp.kind==RUNE?o.sanctum:o.forge; if(fl<sp.minFac) return "Needs "+(sp.kind==RUNE?"Sanctum":"Forge")+" level "+sp.minFac; if(g.soldierCount(h)>=g.squadCap(h)) return "Squad is full"; if(g.gold<specGold(h,spec)) return "Not enough gold"; if(!g.canPay(specMats(spec))) return "Not enough materials"; return null; }
+    public Game.Unit train(Game.Unit h,int spec){ if(specBlock(h,spec)!=null) return null; Spec sp=SPEC[spec]; World.Poi p=near(sp.kind); Game.Own o=g.owned.get(p.id); int fl=sp.kind==RUNE?o.sanctum:o.forge; g.gold-=specGold(h,spec); g.pay(specMats(spec)); Game.Unit so=g.makeSoldier(sp.cls,h.level,h.x+g.rng.nextFloat()*2,h.z+g.rng.nextFloat()*2); makeSpec(so,spec,fl); g.addToTeam(h.team,so); if(h.team.real&&h.inWorld) g.addUnit(so); g.say(sp.name+" joins "+h.team.name+"."); return so; }
+    public void siegeDefenders(Game.Team t,ArrayList<Game.Unit> defs,Game.Own o,World.Poi p,int lv){ if(o==null) return; for(int k=0;k<2;k++){ int fl=k==0?o.sanctum:o.forge; if(fl<1) continue; int n=Math.min(4,fl); for(int i=0;i<n;i++){ int spec=0,seen=-1; for(int q=1;q<SPEC.length;q++) if(SPEC[q].kind==k&&SPEC[q].minFac<=fl){ seen++; spec=q; if(seen==i%Math.max(1,fl)) break; } float a=g.rng.nextFloat()*6.28f,d=3+g.rng.nextFloat()*5; Game.Unit so=g.makeSoldier(SPEC[spec].cls,lv+o.barracks,p.x+(float)Math.cos(a)*d,p.z+(float)Math.sin(a)*d); makeSpec(so,spec,fl); g.addToTeam(t,so); g.addUnit(so); defs.add(so); } } }
+    void specTick(Game.Unit u,float dt){ if(u.spec<=0||u.spec>=SPEC.length||u.dead||u.down||u.stun>0f) return; u.specT-=dt; if(u.specT>0f) return; Spec sp=SPEC[u.spec]; int id=recIndex(sp.rec); if(id<0){ u.specT=5f; return; } R r=REC[id]; u.specT=sp.cd*(0.9f+0.2f*g.rng.nextFloat());
+        float s=1f+0.35f*(2f*u.specLv); Game.Unit tg=null; boolean go=false;
+        if(r.fx==FX_HEAL){ for(Game.Unit o:g.units){ if(o.kind==2||o.dead||o.down||dist(u,o)>Math.max(6f,r.rad)) continue; if(o.hp<o.maxhp*0.6f){ go=true; break; } } }
+        else if(r.fx==FX_WARD||r.fx==FX_SLAM||r.fx==FX_MINE){ go=g.nearestHostile(u,sp.rng)!=null; }
+        else { tg=g.nearestHostile(u,sp.rng); go=tg!=null&&dist(u,tg)<=r.rng; }
+        if(!go){ u.specT=1f; return; } if(r.needsTarget()&&tg==null) return; if(tg!=null){ float dx=tg.x-u.x,dz=tg.z-u.z; u.face=(float)Math.atan2(dx,dz); } effect(u,r,tg,s); }
 
     // ---- facilities ----
     public int facLevel(int kind){ int m=0; for(Game.Own o:g.owned.values()) m=Math.max(m,kind==RUNE?o.sanctum:o.forge); return m; }
