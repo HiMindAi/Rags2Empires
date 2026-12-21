@@ -246,10 +246,11 @@ public final class Game {
             e.wares.add(itemWare(lv+1,2)); e.wares.add(itemWare(lv+2,3)); e.wares.add(itemWare(lv+2,rng.nextFloat()<0.35f?4:3));
             Ware pw=new Ware(); pw.kind=1; pw.arg=3; pw.name="Healing potions x3"; pw.desc="Heals your party in a pinch"; pw.price=(int)(potionCost()*2.6f); e.wares.add(pw);
             Ware mw=new Ware(); mw.kind=2; mw.arg=rng.nextInt(4); mw.name=new String[]{"Smoked provisions","Seasoned timber","Quarried stone","Iron ingots"}[mw.arg]; mw.desc="A heavy crate of supplies"; mw.price=40+12*lv; e.wares.add(mw);
+            { int ta=lore.pickTome(Math.max(1,Math.min(4,1+lv/8))); if(ta>=0&&rng.nextFloat()<0.6f){ Ware tw=new Ware(); tw.kind=4; tw.arg=ta; tw.name=lore.tomeName(ta); tw.desc="Teaches you to craft it at a Sanctum or Forge"; tw.price=lore.tomePrice(ta); e.wares.add(tw); } }
             Ware yw=new Ware(); yw.kind=3; yw.name="Mystery sack"; yw.desc="He swears it's worth the coin..."; yw.price=120+35*lv; e.wares.add(yw);
             events.add(e); say("A travelling merchant has pitched camp nearby (gold marker on the map)."); return; } }
     public String buyWare(Ev e,int idx){ if(e==null||e.wares==null||idx<0||idx>=e.wares.size()||active==null) return "Nothing there"; Ware w=e.wares.get(idx); if(w.sold) return "Sold"; if(gold<w.price) return "Not enough gold"; int lv=Math.max(1,active.level); gold-=w.price; w.sold=true; boughtFromMerchants++;
-        switch(w.kind){ case 0: giveItem(w.item); break; case 1: potions+=w.arg; break; case 2: { float[] a=new float[4]; a[w.arg]=w.arg==0?45f+8f*lv:w.arg==3?18f+3f*lv:32f+5f*lv; giveMat(a); break; }
+        switch(w.kind){ case 0: giveItem(w.item); break; case 4: if(!lore.readTome(w.arg)){ gold+=w.price; say("You already know that; the merchant refunds you."); } break; case 1: potions+=w.arg; break; case 2: { float[] a=new float[4]; a[w.arg]=w.arg==0?45f+8f*lv:w.arg==3?18f+3f*lv:32f+5f*lv; giveMat(a); break; }
             default: { float r=rng.nextFloat(); if(r<0.55f){ giveItem(Item.gen(rng,lv+2,rng.nextInt(5),3)); say("The sack holds a fine piece of gear!"); } else if(r<0.80f){ int g2=(int)(w.price*1.6f); gold+=g2; say("The sack clinks: "+g2+" gold!"); } else { gold+=(int)(w.price*0.3f); potions++; say("Mostly junk... and a potion."); } } }
         if(active!=null) snd(Sfx.COIN,active.x,active.z); return null; }
     public boolean robMerchant(Ev e){ if(e==null||e.wares==null||active==null) return false; int lv=Math.max(1,active.level); int n=0; for(Ware w:e.wares) if(!w.sold&&w.kind==0&&n<2+(pk(Trees.U_KINGPIN)>0?1:0)){ w.sold=true; giveItem(w.item); n++; } for(Ware w:e.wares) w.sold=true; gold+=30*lv; if(pk(Trees.U_KINGPIN)==0) deed(-4f,"Robbed a travelling merchant"); e.ttl=Math.min(e.ttl,15f); merchant=null; spawnRaiders(3,lv+1,"The merchant's hired guards attack!"); return true; }
@@ -318,7 +319,7 @@ public final class Game {
         say("Floor "+f+"/"+DELVE_FLOORS+": "+DELVE_NAME[f]);
         if(f==3){ for(Unit h:roster) if(!h.dead&&!h.down&&h.inWorld) h.hp=Math.max(1f,h.hp-h.maxhp*0.12f); say("A pressure plate clicks - darts fly! The party is hurt."); }
         for(int i=0;i<t.length;i++){ float a2=i*6.28f/Math.max(1,t.length)+0.4f; Unit u=makeFoe(t[i],lv+f/2,active.x+(float)Math.cos(a2)*12f,active.z+(float)Math.sin(a2)*12f); if(f==5&&i==0) u.boss=true; u.target=active; units.add(u); delveFoes.add(u); } }
-    void delveReward(){ if(delveFloor>=5) sea.onDelve(); int f=delveFloor; int lv=delveLv(); int gg=(int)(35*lv*f*(1+0.15f*f)); gold+=gg; addXp(active,(long)(8L*lv*f));
+    void delveReward(){ if(delveFloor>=5) sea.onDelve(); if(rng.nextFloat()<Math.min(0.4f,0.07f*delveFloor)) lore.grantTome(Math.max(1,Math.min(4,1+delveFloor/2+Math.max(1,active.level)/15)),"tome"); int f=delveFloor; int lv=delveLv(); int gg=(int)(35*lv*f*(1+0.15f*f)); gold+=gg; addXp(active,(long)(8L*lv*f));
         if(f==3||f==5||f==4){ Item it=Item.gen(rng,lv+f,rng.nextInt(5),f==5?4:f==4?3:2+rng.nextInt(2)); giveItem(it); say("Floor "+f+" cleared: "+gg+" gold and "+it.name+"."); }
         else say("Floor "+f+" cleared: "+gg+" gold.");
         if(f==4){ potions+=2; giveMat(new float[]{0,0,10+4*lv,10+4*lv}); say("The vault holds potions and ore!"); }

@@ -232,7 +232,14 @@ public final class Lore {
         if(kind==RUNE) expFailsR=0; else expFailsT=0; int t=c.get(g.rng.nextInt(c.size())); learn(kind,t,"discovers"); skillXp(u,kind,5); return t; }
     void learn(int kind,int type,String verb){ (kind==RUNE?knownR:knownT)[type]=true; g.say((verb.equals("discovers")?"Discovery! ":"")+"You learn to craft the "+(kind==RUNE?RUNE_NAME[type]+" rune":TECH_NAME[type])+"."); }
     /** slain bosses sometimes carry a tome or schematic */
-    public void bossLore(Game.Unit boss,Game.Unit killer){ if(g.rng.nextFloat()>0.4f) return; int kind=g.rng.nextBoolean()?RUNE:TECH; int tier=Math.max(1,Math.min(4,1+(killer!=null?killer.level:1)/10)); ArrayList<Integer> c=unknownTypes(kind,tier); if(c.isEmpty()){ kind=1-kind; c=unknownTypes(kind,tier); } if(c.isEmpty()) return; int t=c.get(g.rng.nextInt(c.size())); learn(kind,t,"tome"); }
+    /** teaches a random undiscovered part of at most this tier; false if nothing is left to find */
+    public boolean grantTome(int maxTier,String verb){ int kind=g.rng.nextBoolean()?RUNE:TECH; ArrayList<Integer> c=unknownTypes(kind,maxTier); if(c.isEmpty()){ kind=1-kind; c=unknownTypes(kind,maxTier); } if(c.isEmpty()) return false; learn(kind,c.get(g.rng.nextInt(c.size())),verb); return true; }
+    /** a tome offered by a merchant: kind*100+type, or -1 if nothing suitable is unknown */
+    public int pickTome(int maxTier){ int kind=g.rng.nextBoolean()?RUNE:TECH; ArrayList<Integer> c=unknownTypes(kind,maxTier); if(c.isEmpty()){ kind=1-kind; c=unknownTypes(kind,maxTier); } if(c.isEmpty()) return -1; return kind*100+c.get(g.rng.nextInt(c.size())); }
+    public String tomeName(int arg){ int kind=arg/100,t=arg%100; return "Tome: "+(kind==RUNE?RUNE_NAME[t]+" rune":TECH_NAME[t]+" schematic"); }
+    public int tomePrice(int arg){ int kind=arg/100,t=arg%100; int tier=tierOf(kind,t); return (int)(180*tier*tier*g.renownDisc()); }
+    public boolean readTome(int arg){ int kind=arg/100,t=arg%100; if(known(kind,t)) return false; learn(kind,t,"tome"); return true; }
+    public void bossLore(Game.Unit boss,Game.Unit killer){ if(g.rng.nextFloat()>0.4f) return; grantTome(Math.max(1,Math.min(4,1+(killer!=null?killer.level:1)/10)),"tome"); }
 
     public static final class Relic { public int id,kind,type,lvl; public Game.Unit holder;
         public String name(){ return (kind==RUNE?RUNE_NAME[type]+" Rune":TECH_NAME[type])+" Lv"+lvl; }
