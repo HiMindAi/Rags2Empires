@@ -276,22 +276,33 @@ public final class Lore {
 
     public void tick(Game.Unit u,float dt){ if(u.kind==1){ specTick(u,dt); return; } if(u.kind!=0||u.dead) return; float mm=maxMana(u); if(u.mana<0f) u.mana=mm; u.mana=Math.min(mm,u.mana+manaRegen(u)*dt); if(u.heat>0f) u.heat=Math.max(0f,u.heat-heatDecay(u)*dt);
         if(u.loreGcd>0) u.loreGcd-=dt; if(u.loreImbT>0) u.loreImbT-=dt; for(int i=0;i<u.lcd.length;i++) if(u.lcd[i]>0) u.lcd[i]-=dt;
-        if(u.castT>0f){ if(u.dead||u.down||u.stun>0f){ u.castT=0f; u.castTg=null; } else { u.castT-=dt; if(u.castT<=0f){ u.castT=0f; resolveRune(u,u.castId,u.castTg); u.castTg=null; } } }
+        if(u.castT>0f){ if(u.dead||u.down||u.stun>0f){ u.castT=0f; u.castTg=null; } else { u.castT-=dt; if(u.castT<=0f){ u.castT=0f; resolveRune(u,u.castId,u.castTg,u.castShip); u.castTg=null; u.castShip=null; } } }
         if(u!=g.active&&u.team!=null&&!u.team.crew&&u.castT<=0f&&!u.down){ u.loreAi-=dt; if(u.loreAi<=0f){ u.loreAi=0.9f+g.rng.nextFloat()*0.4f; aiCast(u); } } }
 
     // ---- casting ----
     Game.Unit targetFor(Game.Unit u,R r){ if(!r.needsTarget()) return null; Game.Unit t=u.target!=null&&!u.target.dead&&u.target.kind==2&&!u.target.prey()&&dist(u,u.target)<=r.rng?u.target:null; if(t==null) t=g.nearestHostile(u,r.rng); if(t!=null&&dist(u,t)>r.rng) t=null; return t; }
+    // ---- spells and devices against ships ----
+    boolean atSea(){ return g.sea!=null&&(g.sea.sailing||g.sea.arenaActive); }
+    Sea.Ship shipTargetFor(Game.Unit u,R r){ if(!atSea()||!r.needsTarget()) return null; Sea.Ship best=null; float bd=Float.MAX_VALUE; for(Sea.Ship s:g.sea.ships){ if(s.team==0||!s.alive()) continue; float dx=s.x-u.x,dz=s.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)-s.len()*0.4f; if(d<=r.rng&&d<bd){ bd=d; best=s; } } return best; }
+    Game.Unit proxyAt(Sea.Ship s){ Game.Unit p=g.makeFoe(Defs.ORC,1,s.x,s.z); p.maxhp=p.hp=1e9f; p.kind=2; return p; }
+    void shipDamage(Game.Unit u,R r,float s,float dmg,float cx,float cz,Sea.Ship st,float dx,float dz){ if(!atSea()) return; float d=dmg*0.9f; switch(r.fx){
+            case FX_BOLT: case FX_DRAIN: case FX_EXECUTE: if(st!=null) g.sea.hit(st,d,0,st.x,2f,st.z); break;
+            case FX_BARRAGE: if(st!=null){ int n=Math.min(16,(int)(r.x>0f?r.x:5f)+(int)(s/3f)); for(int i=0;i<n;i++) g.sea.hit(st,d,0,st.x+g.rng.nextFloat()*4-2f,2f,st.z+g.rng.nextFloat()*4-2f); } break;
+            case FX_CHAIN: { int n=3+(int)(s/2f); int done=0; if(st!=null){ g.sea.hit(st,d,0,st.x,2f,st.z); done=1; for(Sea.Ship o:new ArrayList<>(g.sea.ships)){ if(done>=n) break; if(o==st||o.team==0||!o.alive()) continue; float ex=o.x-st.x,ez=o.z-st.z; if(ex*ex+ez*ez<30f*30f){ d*=0.9f; g.sea.hit(o,d,0,o.x,2f,o.z); done++; } } } break; }
+            case FX_LINE: { float len=Math.min(r.rng,40f),dl=(float)Math.sqrt(dx*dx+dz*dz); if(dl<0.01f) break; dx/=dl; dz/=dl; for(Sea.Ship o:new ArrayList<>(g.sea.ships)){ if(o.team==0||!o.alive()) continue; float ox=o.x-u.x,oz=o.z-u.z,along=ox*dx+oz*dz; if(along<0||along>len+o.len()*0.5f) continue; if(Math.abs(ox*dz-oz*dx)<o.len()*0.35f+2f) g.sea.hit(o,d,0,o.x,2f,o.z); } break; }
+            case FX_BLAST: case FX_METEOR: case FX_SLAM: { float rad=r.rad; for(Sea.Ship o:new ArrayList<>(g.sea.ships)){ if(o.team==0||!o.alive()) continue; float ex=o.x-cx,ez=o.z-cz; float dd=(float)Math.sqrt(ex*ex+ez*ez); if(dd<=rad+o.len()*0.4f) g.sea.hit(o,d*(1f-0.3f*Math.min(1f,dd/Math.max(1f,rad+o.len()*0.4f))),0,o.x,2f,o.z); } break; }
+            default: break; } }
     static float dist(Game.Unit a,Game.Unit b){ float dx=a.x-b.x,dz=a.z-b.z; return (float)Math.sqrt(dx*dx+dz*dz); }
     public String castBlock(Game.Unit u,int id){ if(id<0||id>=REC.length) return "Unknown"; R r=REC[id]; if(u==null||u.dead||u.down) return "Down"; if(u.stun>0) return "Stunned"; if(u.castT>0) return "Casting"; if(power(u,r)<=0f) return "Not equipped"; if(u.lcd[id]>0) return "Recharging"; if(u.loreGcd>0) return "Wait";
-        if(r.kind==RUNE&&u.mana<r.cost*0.5f) return "Not enough mana"; if(r.needsTarget()&&targetFor(u,r)==null) return "No target in range"; return null; }
+        if(r.kind==RUNE&&u.mana<r.cost*0.5f) return "Not enough mana"; if(r.needsTarget()&&targetFor(u,r)==null&&shipTargetFor(u,r)==null) return "No target in range"; return null; }
     public boolean cast(Game.Unit u,int id){ String why=castBlock(u,id); if(why!=null){ if(u==g.active&&!why.equals("Wait")&&!why.equals("Casting")) g.say(REC[id>=0&&id<REC.length?id:0].name+": "+why+"."); return false; }
-        R r=REC[id]; Game.Unit tg=targetFor(u,r); u.loreGcd=0.45f;
-        if(r.kind==RUNE){ u.castT=0.35f+r.cost/70f; u.castId=id; u.castTg=tg; if(tg!=null){ float dx=tg.x-u.x,dz=tg.z-u.z; u.face=(float)Math.atan2(dx,dz); } g.fx(1,u.x,u.y+1f,u.z,0,0,1.2f,u.castT,RUNE_COL[r.ing[0]]); return true; }
+        R r=REC[id]; Game.Unit tg=targetFor(u,r); Sea.Ship sh=tg==null?shipTargetFor(u,r):null; u.loreGcd=0.45f; if(sh!=null) tg=null;
+        if(r.kind==RUNE){ u.castT=0.35f+r.cost/70f; u.castId=id; u.castTg=tg; u.castShip=sh; if(tg!=null||sh!=null){ float dx=(tg!=null?tg.x:sh.x)-u.x,dz=(tg!=null?tg.z:sh.z)-u.z; u.face=(float)Math.atan2(dx,dz); } g.fx(1,u.x,u.y+1f,u.z,0,0,1.2f,u.castT,RUNE_COL[r.ing[0]]); return true; }
         float add=heatCost(u,r); if(r.fx==FX_FOCUS) add=0f; if(u.heat+add>100f){ u.heat=70f; u.stun=Math.max(u.stun,1.5f); g.hurt(null,u,u.maxhp*0.05f,0xff8030,false); g.floatText(u.x,u.y+3f,u.z,"MISFIRE",0xff8030); g.snd(Sfx.HIT,u.x,u.z); u.lcd[id]=cooldownOf(u,r)*0.5f; return true; }
-        u.heat+=add; u.lcd[id]=cooldownOf(u,r); effect(u,r,tg); practice(u,r.kind); return true; }
-    void resolveRune(Game.Unit u,int id,Game.Unit tg){ R r=REC[id]; if(power(u,r)<=0f) return; if(r.needsTarget()&&(tg==null||tg.dead||dist(u,tg)>r.rng+3f)){ tg=targetFor(u,r); if(tg==null){ g.floatText(u.x,u.y+3f,u.z,"fizzle",0xa0a0c0); return; } }
+        u.heat+=add; u.lcd[id]=cooldownOf(u,r); effectAt(u,r,tg,sh); practice(u,r.kind); return true; }
+    void resolveRune(Game.Unit u,int id,Game.Unit tg,Sea.Ship sh){ R r=REC[id]; if(power(u,r)<=0f) return; if(sh!=null&&(!sh.alive()||!atSea())) sh=null; if(r.needsTarget()&&sh==null&&(tg==null||tg.dead||dist(u,tg)>r.rng+3f)){ tg=targetFor(u,r); if(tg==null) sh=shipTargetFor(u,r); if(tg==null&&sh==null){ g.floatText(u.x,u.y+3f,u.z,"fizzle",0xa0a0c0); return; } }
         float cost=r.cost; if(u.mana<cost){ float def=cost-u.mana; u.mana=0f; g.hurt(null,u,def*1.2f*(1f+0.05f*u.level),0xa060ff,false); if(def>cost*0.3f){ u.stun=Math.max(u.stun,1f); g.floatText(u.x,u.y+3f,u.z,"BACKLASH",0xc080ff); } } else u.mana-=cost;
-        u.lcd[id]=cooldownOf(u,r); effect(u,r,tg); practice(u,r.kind); }
+        u.lcd[id]=cooldownOf(u,r); effectAt(u,r,tg,sh); practice(u,r.kind); }
     void practice(Game.Unit u,int kind){ int sk=skillOf(u,kind); if(sk>=naturalCap(u,kind)) return; if(kind==RUNE){ u.arcXp+=affinity(u,kind)==2?2:1; if(u.arcXp>=8*(u.arc+1)){ u.arcXp=0; u.arc++; if(u==g.active||u.team==g.active.team) g.say(u.name+"'s Arcana grows to "+u.arc+"."); } } else { u.engXp+=affinity(u,kind)==2?2:1; if(u.engXp>=8*(u.eng+1)){ u.engXp=0; u.eng++; if(u==g.active||u.team==g.active.team) g.say(u.name+"'s Engineering grows to "+u.eng+"."); } } }
 
     // ---- ground fields, mines and delayed strikes ----
@@ -310,6 +321,8 @@ public final class Lore {
     void boom(Game.Unit ow,Zone q){ for(Game.Unit o:new ArrayList<>(g.units)){ if(o.dead||o.down||o.kind!=2||o.prey()) continue; float dx=o.x-q.x,dz=o.z-q.z,d=(float)Math.sqrt(dx*dx+dz*dz); if(d>q.r+o.radius()) continue; g.hurt(ow,o,q.dmg*(1f-0.3f*d/Math.max(1f,q.r)),q.col,false); if(o.dead) continue; if(q.st>=0) g.applyStatus(ow,o,q.st,Math.max(1f,q.dmg*0.5f)); if(q.stag){ if(o.boss) g.poiseHit(o,g.poiseMax(o)*0.4f); else { o.staggerImm=0f; g.stagger(o); } } }
         g.fx(3,q.x,g.world.height(q.x,q.z)+0.5f,q.z,0,0,q.r,0.5f,q.col); g.fx(5,q.x,g.world.height(q.x,q.z),q.z,0,0,q.r*0.9f,0.8f,q.col); g.snd(Sfx.CANNON,q.x,q.z); }
 
+    void effectAt(Game.Unit u,R r,Game.Unit tg,Sea.Ship sh){ float s=scale(u,r); float dmg=r.base*s*(1f+0.04f*u.level); if(sh!=null&&tg==null){ Game.Unit px=proxyAt(sh); effect(u,r,px,s); shipDamage(u,r,s,dmg,sh.x,sh.z,sh,sh.x-u.x,sh.z-u.z); return; }
+        effect(u,r,tg,s); if(atSea()){ float cx=tg!=null?tg.x:u.x,cz=tg!=null?tg.z:u.z; Sea.Ship near=null; if(tg!=null&&r.needsTarget()){ near=shipTargetFor(u,r); } float dx=tg!=null?tg.x-u.x:(float)Math.sin(u.face),dz=tg!=null?tg.z-u.z:(float)Math.cos(u.face); if(r.fx==FX_SLAM||r.fx==FX_BLAST||r.fx==FX_METEOR||r.fx==FX_LINE) shipDamage(u,r,s,dmg,cx,cz,null,dx,dz); } }
     void effect(Game.Unit u,R r,Game.Unit tg){ effect(u,r,tg,scale(u,r)); }
     void effect(Game.Unit u,R r,Game.Unit tg,float s){ float dmg=r.base*s*(1f+0.04f*u.level); int col=r.kind==RUNE?RUNE_COL[r.ing[0]]:TECH_COL[r.ing[0]]; if(r.dark) g.deed(-0.5f,"used "+r.name);
         float cx=tg!=null?tg.x:u.x,cz=tg!=null?tg.z:u.z;
