@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -189,6 +189,7 @@ public final class HudView extends View {
         case S_CAMP: drawCamp(c,g); break;
         case S_CREW: drawCrew(c,g); break;
         case S_LORE: drawLore(c,g); break;
+        case S_GAMES: drawGames(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -295,6 +296,21 @@ public final class HudView extends View {
         if(g.routes.size()>=g.routeCap()&&g.owned.size()>=2){ txt(c,"Route limit reached - upgrade Markets for more slots.",u(30),ly+u(14),10,0xffaaddff); extra+=u(24); }
         c.restore(); listEnd(4*rowH+extra);
     }
+    void drawGames(Canvas c,Game g){
+        final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } final Tavern t=g.tavern; panel(c,"Tavern Games — "+p2.name,false); button(c,W-u(104),u(18),u(80),u(34),"Back",0xcc7a3a3a,()->{ if(t.stage==1) showToast("Finish the game first"); else { t.reset(); open(S_HUB); } });
+        float x=u(28),y=u(66),w=W-u(56); txt(c,"Gold "+g.gold+"   ·   House purse "+(int)t.purse(p2)+"/"+(int)t.purseMax(p2)+"   ·   Played "+t.played+", won "+t.won+", net "+(t.net>=0?"+":"")+t.net+"g",x,y,12,0xffe080); y+=u(26);
+        if(t.mode==0){ y=wrap(c,"Twenty-One Dice: roll as often as you dare, but go over 21 and you bust. The house draws to 18. Rogues, Duelists, Bards and Assassins cheat best.",x,y,w,10)+u(4);
+            y=wrap(c,"Arm-Wrestling: best of three. Power beats Feint, Feint beats Patience, Patience beats Power. Your level and might decide the rest.",x,y,w,10)+u(14);
+            float bw=(w-u(18))/4f; txt(c,"Dice stake",x,y,12,0xffffd24a); y+=u(8); for(int i=0;i<4;i++){ final int b=Tavern.BETS[i]; String bl=t.betBlock(p2,b); button(c,x+i*(bw+u(6)),y,bw,u(36),b+"g",bl==null?0xcc3a6a4a:0x88444444,()->{ String r=t.betBlock(p2,b); if(r!=null) showToast(r); else t.diceStart(p2,b); }); } y+=u(54);
+            txt(c,"Arm-wrestling stake",x,y,12,0xffffd24a); y+=u(8); for(int i=0;i<4;i++){ final int b=Tavern.BETS[i]; String bl=t.betBlock(p2,b); button(c,x+i*(bw+u(6)),y,bw,u(36),b+"g",bl==null?0xcc6a4a2a:0x88444444,()->{ String r=t.betBlock(p2,b); if(r!=null) showToast(r); else t.armStart(p2,b); }); } return; }
+        if(t.mode==1){ txt(c,"Twenty-One Dice   ·   stake "+t.bet+"g",x,y,14,0xffffd24a); y+=u(30); txt(c,"You: "+t.mine+(t.stage==2&&t.house>0?"      House: "+t.house:""),x,y,22,0xffffffff); y+=u(30); ly(c,t.msg,x,y,w); y+=u(40);
+            if(t.stage==1){ float bw=(w-u(12))/3f; button(c,x,y,bw,u(44),"Roll",0xcc3a6a4a,()->t.diceRoll(p2)); button(c,x+bw+u(6),y,bw,u(44),"Hold",0xcc2a5a8a,()->t.diceHold(p2)); String cb=t.cheatBlock(); button(c,x+2*(bw+u(6)),y,bw,u(44),"Cheat ("+(int)(t.caughtChance()*100)+"% caught)",cb==null?0xcc8a3a3a:0x88444444,()->{ if(t.cheatBlock()==null) t.diceCheat(p2); }); }
+            else endButtons(c,t,p2,x,y,w,true); return; }
+        txt(c,"Arm-Wrestling   ·   stake "+t.bet+"g   ·   rounds "+t.myWins+" - "+t.oppWins+"   ·   your odds "+(int)(t.armChance()*100)+"%",x,y,14,0xffffd24a); y+=u(34); ly(c,t.msg,x,y,w); y+=u(40);
+        if(t.stage==1){ float bw=(w-u(12))/3f; for(int i=0;i<3;i++){ final int s=i; button(c,x+i*(bw+u(6)),y,bw,u(44),Tavern.STANCE[i],0xcc6a4a2a,()->t.armPush(p2,s)); } } else endButtons(c,t,p2,x,y,w,false);
+    }
+    void ly(Canvas c,String s,float x,float y,float w){ wrap(c,s,x,y,w,12); }
+    void endButtons(Canvas c,final Tavern t,final World.Poi p2,float x,float y,float w,final boolean dice){ float bw=(w-u(6))/2f; final int b=t.bet; String bl=t.betBlock(p2,b); button(c,x,y,bw,u(44),"Same stake again ("+b+"g)",bl==null?0xcc3a6a4a:0x88444444,()->{ String r=t.betBlock(p2,b); if(r!=null) showToast(r); else if(dice) t.diceStart(p2,b); else t.armStart(p2,b); }); button(c,x+bw+u(6),y,bw,u(44),"Leave the table",0xcc2a5a8a,()->{ t.reset(); }); }
     void drawBnt(Canvas c,Game g){
         final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } panel(c,"Bounty Board — "+p2.name,true); float x=u(24),y=u(52);
         txt(c,"Active "+g.bounties.size()+"/"+g.bountyCap()+"  ·  Renown: "+Game.TIER_NAME[g.renownTier()]+" ("+g.renown+")  ·  Pay +"+(int)((g.bountyBonus()-1)*100)+"%  ·  Gold "+g.gold,x,y+u(8),11,0xffe080);
@@ -524,6 +540,7 @@ public final class HudView extends View {
                 String pb=g.naumachiaBlock(p2,true); items.add(new Object[]{"Prize match: board and capture "+g.sea.prizeName()+" — "+g.prizeMatchCost(p2)+"g",pb==null?0xcc8a6a1a:0x88444444,(Runnable)()->{ String why=g.naumachiaBlock(p2,true); if(why!=null) showToast(why); else if(g.startArena(p2,true,true)) open(S_NONE); }}); } }
         if(p2.type==World.T_RUIN&&own){ String db=g.delveBlock(p2); items.add(new Object[]{"Delve the depths — 5 floors (done: "+g.delves+")",db==null?0xcc3a5a7a:0x88444444,(Runnable)()->{ String why=g.delveBlock(p2); if(why!=null) showToast(why); else if(g.startDelve(p2)) open(S_NONE); }}); }
         if(town) items.add(new Object[]{"Tavern rumour — "+g.rumorCost()+"g",g.gold>=g.rumorCost()?0xcc4a3a6a:0x88444444,(Runnable)()->{ if(!g.buyRumor()) showToast(g.gold<g.rumorCost()?"Not enough gold":"Nothing new to hear"); else showToast("Rumour marked on the Atlas"); }});
+        if(town) items.add(new Object[]{"Tavern games (dice, arm-wrestling)",0xcc6a3a5a,(Runnable)()->{ g.tavern.reset(); open(S_GAMES); }});
         if(town) items.add(new Object[]{"Bounty Board"+(g.bounties.isEmpty()?"":" ("+g.bounties.size()+" active)"),0xcc7a4a2a,(Runnable)()->open(S_BNT)});
         items.add(new Object[]{"Strategic Map (Atlas)",0xcc6a4a1a,(Runnable)()->{ open(S_ATLAS); selPoi=p2.id; atlasCx=p2.x; atlasCz=p2.z; }});
         if(own) items.add(new Object[]{"Manage Kingdom",0xcc8a6a1a,(Runnable)()->open(S_KING)});

@@ -44,7 +44,7 @@ public final class Game {
     public final ArrayList<Proj> projs=new ArrayList<>(); public final ArrayList<Fx> fxs=new ArrayList<>(); public final ArrayList<FText> texts=new ArrayList<>();
     public final ArrayList<Item> inv=new ArrayList<>();
     public final HashMap<String,Own> owned=new HashMap<>(); public final HashSet<String> cleared=new HashSet<>(), hostile=new HashSet<>();
-    public final Lore lore=new Lore(this);
+    public final Lore lore=new Lore(this); public final Tavern tavern=new Tavern(this);
     public final HashMap<String,ArrayList<Unit>> garrisons=new HashMap<>();
     public final ArrayList<String> log=new ArrayList<>(); public final ArrayList<Float> logT=new ArrayList<>();
     public Unit active; public int gold=0, potions=1, kills=0; public float time=60, playTime;
