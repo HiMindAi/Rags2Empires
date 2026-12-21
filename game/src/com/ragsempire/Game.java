@@ -450,7 +450,7 @@ public final class Game {
     void weaponProc(Unit u,Unit t,float D,boolean fin){ if(u.kind!=0||t==null||t.dead||t.hp<=0) return; Item w=u.gear[0]; if(w==null) return; if(rng.nextFloat()>=(fin?1f:(u.sk[Trees.M_MASTERY]>0?0.25f:0.14f))) return;
         switch(w.wtype){ case 0: case 3: applyStatus(u,t,ST_BLEED,D); break; case 1: applyStatus(u,t,ST_SUNDER,D); break; case 2: if(fin) applyStatus(u,t,ST_SUNDER,D); break; case 4: applyStatus(u,t,ST_BLEED,D); if(fin) applyStatus(u,t,ST_BLEED,D); break; case 6: { int r=rng.nextInt(3); applyStatus(u,t,r==0?ST_BURN:r==1?ST_CHILL:ST_SHOCK,D); break; } default: break; } }
     void combatTick(Unit u,float dt){
-        if(u.kind<=1) lore.tick(u,dt);
+        if(u.kind<=1) lore.tick(u,dt); else if(u.kind==2) lore.foeTick(u,dt);
         if(u==active){ boolean want=blockHeldIn&&!command&&u.stun<=0&&!u.down&&!u.riding&&u.windT<=0; if(want&&!u.blockHeld) u.blockT=0f; u.blockHeld=want; } else if(u.kind==0&&u.blockHeld) u.blockHeld=false; if(u.blockHeld) u.blockT+=dt; else u.blockT=0f;
         if(u==active&&tossCd>0) tossCd-=dt; if(u.smokeT>0) u.smokeT-=dt; for(int ai=0;ai<Trees.NT;ai++) if(u.abCd[ai]>0) u.abCd[ai]-=dt; if(u.surgeT>0){ u.surgeT-=dt; u.sk1=0f; u.sk2=0f; }
         if(u.kind==0){ u.treeT-=dt; if(u.treeT<=0){ u.treeT=1f; treeAura(u); } if(u.blockHeld&&u.sk[Trees.C_WALL]>0) for(Unit o:units){ if(o==u||o.dead||o.down||o.kind==2||dist2xz(o.x,o.z,u.x,u.z)>49f) continue; o.guard=Math.max(o.guard,0.6f); } }

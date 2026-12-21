@@ -311,7 +311,18 @@ public final class Lore {
     public static final class Zone { float x,z,r,life,t,dmg,arm,heal; int st,kind,col; boolean stag,clean; Game.Unit owner; }
     public final ArrayList<Zone> zones=new ArrayList<>();
     Zone zone(Game.Unit u,int kind,float x,float z,float r,float life,float dmg,int st,int col){ Zone q=new Zone(); q.owner=u; q.kind=kind; q.x=x; q.z=z; q.r=r; q.life=life; q.dmg=dmg; q.st=st; q.col=col; if(zones.size()>60) zones.remove(0); zones.add(q); return q; }
-    public void worldTick(float dt){ if(zones.isEmpty()) return; for(int i=zones.size()-1;i>=0;i--){ Zone q=zones.get(i); q.life-=dt; q.t+=dt; Game.Unit ow=q.owner; if(ow==null||ow.dead) { zones.remove(i); continue; }
+    // ---- enemy sorcery: dark mages and wraiths ground-mark a blast you can step out of ----
+    public static final class FoeBlast { public float x,z,t,rad,dmg; public int col; public Game.Unit owner; }
+    public final ArrayList<FoeBlast> foeBlasts=new ArrayList<>();
+    public static boolean caster(Game.Unit u){ return u.cls==Defs.DMAGE||(u.boss&&u.cls==Defs.WRAITH); }
+    void foeTick(Game.Unit u,float dt){ if(!caster(u)||u.dead||u.down||u.stun>0f) return; u.specT-=dt; if(u.specT>0f) return;
+        Game.Unit tg=g.nearestHostile(u,24f); if(tg==null||dist(u,tg)<4f){ u.specT=1.2f; return; }
+        u.specT=(u.boss?5f:8f)*(0.85f+0.3f*g.rng.nextFloat()); int n=u.boss?3:1; for(int i=0;i<n;i++){ if(foeBlasts.size()>=12) break; FoeBlast b=new FoeBlast(); float ox=i==0?0f:(g.rng.nextFloat()-0.5f)*10f,oz=i==0?0f:(g.rng.nextFloat()-0.5f)*10f; b.x=tg.x+tg.vx*0.6f+ox; b.z=tg.z+tg.vz*0.6f+oz; b.t=1.5f; b.rad=u.boss?5.5f:4.2f; b.dmg=g.atkDamage(u)*(u.boss?1.8f:2.4f); b.col=u.cls==Defs.WRAITH?0x60d0ff:0xff6030; b.owner=u; foeBlasts.add(b); g.fx(1,b.x,g.world.height(b.x,b.z)+0.2f,b.z,0,0,b.rad,b.t,b.col); }
+        u.face=(float)Math.atan2(tg.x-u.x,tg.z-u.z); g.snd(Sfx.ZAP,u.x,u.z); g.floatText(u.x,u.y+3f,u.z,"casting",0xc0a0ff); }
+    public void foeBlastTick(float dt){ for(int i=foeBlasts.size()-1;i>=0;i--){ FoeBlast b=foeBlasts.get(i); b.t-=dt; if(b.owner==null||b.owner.dead){ foeBlasts.remove(i); continue; } if(b.t>0f) continue; foeBlasts.remove(i);
+            g.fx(1,b.x,g.world.height(b.x,b.z)+0.3f,b.z,0,0,b.rad*1.3f,0.45f,b.col); g.fx(5,b.x,g.world.height(b.x,b.z),b.z,0,0,b.rad,0.8f,b.col); g.snd(Sfx.HIT,b.x,b.z);
+            for(Game.Unit o:new ArrayList<>(g.units)){ if(o.dead||o.down||o.kind==2||o.prey()) continue; float dx=o.x-b.x,dz=o.z-b.z; if(dx*dx+dz*dz>(b.rad+o.radius())*(b.rad+o.radius())) continue; g.hurt(b.owner,o,b.dmg,b.col,false); } } }
+    public void worldTick(float dt){ foeBlastTick(dt); if(zones.isEmpty()) return; for(int i=zones.size()-1;i>=0;i--){ Zone q=zones.get(i); q.life-=dt; q.t+=dt; Game.Unit ow=q.owner; if(ow==null||ow.dead) { zones.remove(i); continue; }
             switch(q.kind){
                 case 0: case 2: { if(q.kind==2) for(Game.Unit o:g.units){ if(o.dead||o.down||o.kind!=2||o.boss||o.prey()) continue; float dx=q.x-o.x,dz=q.z-o.z,d=(float)Math.sqrt(dx*dx+dz*dz); if(d>q.r||d<0.8f) continue; float k=Math.min(d,5f*dt)/d; o.x+=dx*k; o.z+=dz*k; o.y=g.world.height(o.x,o.z); }
                     if(q.t>=0.5f){ q.t=0f; g.fx(1,q.x,g.world.height(q.x,q.z)+0.4f,q.z,0,0,q.r*0.6f,0.5f,q.col); g.fx(q.kind==2?9:5,q.x,g.world.height(q.x,q.z),q.z,0,0,q.r*0.9f,0.6f,q.col); for(Game.Unit o:new ArrayList<>(g.units)){ if(o.dead||o.down||o.kind!=2||o.prey()) continue; float dx=o.x-q.x,dz=o.z-q.z; if(dx*dx+dz*dz>(q.r+o.radius())*(q.r+o.radius())) continue; g.hurt(ow,o,q.dmg*0.5f,q.col,false); if(!o.dead&&q.st>=0) g.applyStatus(ow,o,q.st,Math.max(1f,q.dmg)); } } break; }
