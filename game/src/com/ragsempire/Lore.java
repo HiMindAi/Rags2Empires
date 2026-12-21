@@ -282,6 +282,8 @@ public final class Lore {
     // ---- casting ----
     Game.Unit targetFor(Game.Unit u,R r){ if(!r.needsTarget()) return null; Game.Unit t=u.target!=null&&!u.target.dead&&u.target.kind==2&&!u.target.prey()&&dist(u,u.target)<=r.rng?u.target:null; if(t==null) t=g.nearestHostile(u,r.rng); if(t!=null&&dist(u,t)>r.rng) t=null; return t; }
     // ---- spells and devices against ships ----
+    /** an officer's equipped runes and tech lend the ship {gun dmg, reload cut, speed, hull, repair/s}: tech arms the guns, runes ward and drive the hull */
+    public float[] shipBonus(Game.Unit h){ float rs=0f,ts=0f; if(h!=null){ for(Relic r:h.runes) if(r!=null) rs+=r.lvl; for(Relic r:h.techs) if(r!=null) ts+=r.lvl; } return new float[]{0.003f*ts,0.0015f*ts,0.0015f*rs,0.002f*rs,0.00004f*rs}; }
     boolean atSea(){ return g.sea!=null&&(g.sea.sailing||g.sea.arenaActive); }
     Sea.Ship shipTargetFor(Game.Unit u,R r){ if(!atSea()||!r.needsTarget()) return null; Sea.Ship best=null; float bd=Float.MAX_VALUE; for(Sea.Ship s:g.sea.ships){ if(s.team==0||!s.alive()) continue; float dx=s.x-u.x,dz=s.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)-s.len()*0.4f; if(d<=r.rng&&d<bd){ bd=d; best=s; } } return best; }
     Game.Unit proxyAt(Sea.Ship s){ Game.Unit p=g.makeFoe(Defs.ORC,1,s.x,s.z); p.maxhp=p.hp=1e9f; p.kind=2; return p; }

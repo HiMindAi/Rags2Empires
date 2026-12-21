@@ -25,6 +25,7 @@ public class CrewTest { static int f=0; static void chk(boolean b,String m){ if(
   chk(sea.unassign(gun)&&gun.team==g.active.team&&gun.inWorld,"recalled hero rejoins the company"); sea.refreshCrew(fl); chk(fl.cDmg<1.001f||sea.officers(fl).size()==1,"bonus drops after recall");
   // a fleet ship lost: officers rescued, hurt
   doc.hp=doc.maxhp; brig.hp=0; for(int i=0;i<80;i++){ sea.tick(0.1f); g.update(0.05f); } chk(doc.team!=null&&!doc.team.crew,"officers pulled from a lost ship"); chk(doc.hp<=doc.maxhp*0.31f,"rescued officers are hurt");
+  { Game.Unit w=nav; float[] z=g.lore.shipBonus(w); chk(z[0]==0f&&z[3]==0f,"no gear, no bonus"); Sea.Ship tgt=slp; sea.assign(w,tgt); sea.refreshCrew(tgt); float d0=tgt.cDmg,s0=tgt.cSpd,hp0=tgt.maxhp; for(Lore.Relic r:new Lore.Relic[]{g.lore.give(1,7,10),g.lore.give(1,1,10),g.lore.give(0,0,10),g.lore.give(0,8,10)}) g.lore.equip(w,r,-1); sea.refreshCrew(tgt); chk(tgt.cDmg>d0+0.05f,"tech arms the ship guns "+d0+"->"+tgt.cDmg); chk(tgt.cSpd>s0&&tgt.maxhp>hp0,"runes drive and ward the hull"); chk(sea.crewSummary(tgt).contains("guns"),"summary shows it"); }
   // flagship lost: crew stays for the raised ship
   mar.hp=mar.maxhp; fl.hp=0; for(int i=0;i<80;i++){ sea.tick(0.1f); g.update(0.05f); } chk(mar.team!=null&&mar.team.crew,"flagship crew kept through a sinking"); chk(mar.hp<=mar.maxhp*0.41f,"flagship officers hurt");
   System.out.println("FAILS="+f); } }
