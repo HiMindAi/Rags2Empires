@@ -333,14 +333,14 @@ public final class Renderer implements GLSurfaceView.Renderer {
         if(title){ publishEmpty(); return; }
         synchronized(g){
             bind(cube);
-            for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age; drawUnit(cp.u,g); deadAge=-1f; }
+            for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) drawUnit(fu,g); for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age; drawUnit(cp.u,g); deadAge=-1f; }
             // beacons & banners
             drawPois(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawSea(g); drawArena(g); drawMerchants(g); drawLoot(g); drawBobber(g);
             // projectiles
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
             bind(disc);
-            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.kind==2?0.5f*u.fc().scale*1.1f:0.55f); }
+            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.kind==2?0.5f*u.fc().scale*1.1f:0.55f); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
             // water
             drawWater(world);
             // fx rings
@@ -543,11 +543,13 @@ public final class Renderer implements GLSurfaceView.Renderer {
         for(Game.Unit u:g.units){ if(u.dead||u.kind!=2) continue; float dx=u.x-g.active.x,dz=u.z-g.active.z; if(dx*dx+dz*dz>35*35) continue; if(u.hp>=u.maxhp&&!u.boss&&dx*dx+dz*dz>18*18) continue;
             if(project(u.x,u.y+2.3f*(u.kind==2?u.fc().scale:1f),u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=false;b.boss=u.boss;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
         for(Game.Unit u:g.units){ if(u.dead||u.kind==2||u==g.active) continue; if(u.kind==1||u.kind==3) continue; if(project(u.x,u.y+2.3f,u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=true;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
+        for(Game.Unit fu:g.folk.figures(g.active.x,g.active.z,40f)){ if(project(fu.x,fu.y+2.4f,fu.z,s)){ Folk.Npc fn=g.folk.npcOf(fu); if(fn==null) continue; int mk=g.folk.npcMark(fn); TextP tp=new TextP(); tp.x=s[0];tp.y=s[1]; tp.s=(mk==1?"! ":mk==2?"? ":"")+fn.name; tp.color=mk==1?0xffffd040:mk==2?0xff60ff80:0xffd8d8d8; d.texts.add(tp); } }
         for(Sea.Ship sh:g.sea.ships){ if(sh.sink>0||sh.hp<=0) continue; float dx=sh.x-camX,dz=sh.z-camZ; if(dx*dx+dz*dz>160f*160f) continue; if(sh.team==0&&sh==g.sea.flagship&&g.sea.sailing) continue; if(project(sh.x,7f+sh.len()*0.25f,sh.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=sh.hp/Math.max(1f,sh.maxhp);b.name=sh.name;b.ally=sh.team==0;b.boss=sh.ghost;b.level=sh.lvl; d.bars.add(b); } }
         for(Game.FText t:g.texts){ if(project(t.x,t.y,t.z,s)){ TextP p=new TextP(); p.x=s[0];p.y=s[1];p.s=t.s;p.color=t.color; d.texts.add(p); } }
         miniT-=dt; d.miniCx=g.active.x; d.miniCz=g.active.z; d.mScale=6f; d.mw=40; d.mh=40;
         if(miniT<=0||miniBuf==null){ miniT=0.6f; for(int j=0;j<40;j++)for(int i=0;i<40;i++){ float wx=g.active.x+(i-20)*6f,wz=g.active.z+(j-20)*6f; int c=world.terrainColor(wx,wz); miniBuf[j*40+i]=0xff000000|c; } miniSnapshot=miniBuf.clone(); }
         d.mini=miniSnapshot;
+        for(float[] fm:g.folk.markers()){ if(fm[2]>2.5f) continue; float dx=fm[0]-g.active.x,dz=fm[1]-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; Mark m=new Mark(); m.x=fm[0];m.y=fm[1]; m.kind=14; m.color=fm[2]==2f?0x60ff80:0xffd040; d.marks.add(m); }
         int rx=World.floorDiv(g.active.x,World.REG),rz=World.floorDiv(g.active.z,World.REG);
         for(int i=rx-1;i<=rx+1;i++)for(int j=rz-1;j<=rz+1;j++){ World.Poi p=world.poiOfRegion(i,j); if(p==null||p.name==null) continue; Mark m=new Mark(); m.x=p.x;m.y=p.z; m.kind=p.type; m.color=g.isOwned(p)?0xffd040:p.type==World.T_TOWN?0x60a0ff:p.type==World.T_VILLAGE?0x60e080:g.cleared.contains(p.id)?0x909090:p.type==World.T_CAMP?0xff5040:p.type==World.T_RUIN?0xc060ff:0xffa030; d.marks.add(m); }
         for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-g.active.x,dz=u.z-g.active.z; if(Math.abs(dx)>115||Math.abs(dz)>115) continue; if(u.kind==2&&dx*dx+dz*dz>60*60) continue; Mark m=new Mark(); m.x=u.x;m.y=u.z;m.kind=10+(u.kind==2?1:0); m.color=u.kind==2?0xff3030:u==g.active?0xffffff:0x60ff60; d.marks.add(m); }

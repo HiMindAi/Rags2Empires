@@ -9,7 +9,7 @@ public final class Folk {
     public Folk(Game g){ this.g=g; }
 
     // ---------- data ----------
-    public static final class Npc { public String id,name,title,greet; public int[] types; public int rmin,rmax; public String hero; }
+    public static final class Npc { public String id,name,title,greet; public int[] types; public int rmin,rmax; public String hero; public boolean wander; }
     public static final class Obj { public int type,arg,n; }
     public static final class Q { public String id,npc,title,offer,done,reward,whoArg=""; public int minLv,who; public String prev; public Obj[] objs; }
     public static final class Hero { public String id,name,title,blurb; public int cls,passive; public String weapon,personal; public int[][] runes,techs; }
@@ -34,7 +34,24 @@ public final class Folk {
         "theo|Theo Starwright|Astronomer|2|5|T|The sky is a ledger, and someone is moving the figures.",
         "maren|Sister Maren Vael|Wandering Cleric|1|4|T|Peace be on you. Peace is also what I will beat out of anything that disagrees.",
         "nadir|Nadir the Pale|Contract-Taker|2|5|V|You did not see me. We have not spoken. Now, listen.",
-        "hob|Old Hob|Warden of the Wood|2|5|V|Tread softly, and leave the saplings be."
+        "hob|Old Hob|Warden of the Wood|2|5|V|Tread softly, and leave the saplings be.",
+        "mirel|Mirel Quickhand|Travelling Pedlar|0|6|TV|Ribbons, remedies, rumours! All priced to move, and so am I.|W",
+        "bram|Bram Ashfield|Farmer|0|3|V|The crows have grown bold this year. So have the wolves.",
+        "corvin|Corvin Blackwell|Master Smith|1|4|T|Good steel does not care who holds it. I do.",
+        "ysolde|Ysolde Marsh|Herbalist|0|4|V|Mind the foxglove. It cures, and it kills, and it does both politely.",
+        "gorm|Gorm One-Eye|Retired Pirate|1|5|T|Aye, I had two eyes once. The sea took one for the pleasure of it.",
+        "fenn|Brother Fenn|Wandering Pilgrim|0|6|TV|Walking is prayer, friend. My knees have been praying for forty years.|W",
+        "oda|Oda the Cartographer|Mapmaker|2|6|T|Every blank corner of the map is a coin I am owed.|W",
+        "varric|Varric Stonehand|Prospector|1|5|V|Rock tells the truth if you listen. People, less so.",
+        "lenka|Lenka the Drover|Cattle Drover|0|5|V|Hup! Hup! Oh, pay no mind. The herd never does.|W",
+        "quill|Quill the Herald|Royal Herald|2|6|T|Hear ye! Hear ye! And pay attention, because I charge by the repeat.|W",
+        "mord|Mordecai Gray|Bounty Clerk|1|5|T|Names, prices and what is left of them. That is my whole trade.",
+        "wren|Wren Fletcher|Outlaw Archer|0|4|V|Did you follow me? No. Good. Do not start now.",
+        "lucan|Lucan Dreadmoor|Grave-Scholar|2|6|V|The dead are not silent. They simply lack an audience.",
+        "cael|Brother Cael|Mountain Monk|1|5|V|Be still. The mountain does not hurry, and it has never been late.",
+        "elowen|Elowen Brightwater|Druid of the Spring|1|5|V|The river told me your name before the wind carried you here.",
+        "corin|Corin Vale|Duelling Master|2|6|T|Steel is a conversation. Most people only know how to shout.",
+        "zephyra|Zephyra Quill|Storm-Sorceress|3|7|T|Lightning is simply the sky making up its mind."
     };
     static final String[] HERO_DATA={
         // id|name|title|cls|passive|weapon|blurb|personal quest id
@@ -45,7 +62,13 @@ public final class Folk {
         "ketil|Ketil Longtongue|The Skald|12|5|Saga-Singer's Lyre|A bard who turns every battle into a verse. Every kill earns extra experience.|p_ketil",
         "dagny|Dagny Ironhand|Shield-Maiden|7|2|Ironhand's Cleaver|A fearless northern berserker. Heals from the damage she deals.|p_dagny",
         "nadir|Nadir the Pale|Contract-Taker|18|6|Pale Contract|A quiet professional with a long list of names. Deals much more damage.|p_nadir",
-        "hob|Old Hob|Warden of the Wood|17|3|Hob's Thornstaff|A gruff forest warden. His hide reflects part of the damage he takes.|p_hob"
+        "hob|Old Hob|Warden of the Wood|17|3|Hob's Thornstaff|A gruff forest warden. His hide reflects part of the damage he takes.|p_hob",
+        "wren|Wren Fletcher|The Outlaw Archer|2|5|Greenwood Longbow|A hunted archer with a hundred arrows and no home. Gains extra experience from every kill.|p_wren",
+        "lucan|Lucan Dreadmoor|Grave-Scholar|6|2|Ossuary Staff|A scholar who spoke to the dead and got answers. Heals from the damage he deals.|p_lucan",
+        "cael|Brother Cael|Mountain Monk|11|7|Staff of Still Water|A monk who learned stillness on a cold peak. Takes much less damage.|p_cael",
+        "elowen|Elowen Brightwater|Druid of the Spring|14|1|Heartwood Crook|A druid whose wounds close like water. Constantly regenerates health.|p_elowen",
+        "corin|Corin Vale|Duelling Master|15|6|Vale's Needle|A duellist who has never lost a fair fight. Deals much more damage.|p_corin",
+        "zephyra|Zephyra Quill|Storm-Sorceress|16|8|Stormcaller's Rod|A sorceress with the weather in her sleeves. Rune mana returns faster.|p_zephyra"
     };
     static final String[] QUEST_DATA={
         // id|npc|title|minLv|prev|who|objectives|reward|offer|done
@@ -104,14 +127,65 @@ public final class Folk {
         "p_ketil|@ketil|The Skald's Last Verse|6||hero:Ketil Longtongue|A:2|g8 x8 i4 s|'Let me win two arena rounds with my own voice and lyre, and the last verse will write itself.'|'It is a good verse. I think it is the best I have written.'",
         "p_dagny|@dagny|Blood Price|6||hero:Dagny Ironhand|KB:2|g8 x8 i4 s|'Two great beasts must pay for my father's death. Let me bring them down myself.'|She sheathes her cleaver. 'My father can rest.'",
         "p_nadir|@nadir|The Final Contract|6||hero:Nadir the Pale|I:3|g8 x8 i4 s|'One last contract. Three garrisons, no witnesses, and only my hand will do.'|'Now I am a man with no unfinished business. Strange.'",
-        "p_hob|@hob|The Warden's Walk|6||hero:Old Hob|T:5|g8 x8 i4 s|'Let me walk five kinds of land myself, and see how the forest has changed.'|'It has changed. And it has not. Good.'"
+        "p_hob|@hob|The Warden's Walk|6||hero:Old Hob|T:5|g8 x8 i4 s|'Let me walk five kinds of land myself, and see how the forest has changed.'|'It has changed. And it has not. Good.'",
+        "mir1|mirel|Pedlar's Pelts|1||any|H:5|g2 x2|'Hides sell, if someone brings them. Five wild beasts, and I will split the profit with you.'|'Splendid! Hides to market, coin to you.'",
+        "mir2|mirel|Thieves on the Cart Road|3|mir1|any|K:BANDIT:8|g4 x4 p2|'Bandits cleaned out my last cart. Eight of them dead and I may travel without a sword.'|'Safe roads, fat purses. That is how trade should be.'",
+        "mir3|mirel|A Crate for the Capital|5|mir2|any|M:1:60;G:300|g6 x6 t|'Sixty timber and three hundred gold for a cart and guards, and I will bring you something rare in return.'|She presses a strange tome into your hands. 'Do not ask where it came from.'",
+        "bra1|bram|Crows in the Barley|1||any|KA:12|g1 x2|'Whatever is eating my barley, kill a dozen of anything that crawls out of the woods.'|'The barley breathes easier. Thank you.'",
+        "bra2|bram|Bread for the Village|2|bra1|any|M:0:40|g3 x3|'Forty portions of food would feed the village through a bad winter.'|'You have saved more than you know.'",
+        "bra3|bram|The Troll Under the Bridge|5|bra2|any|K:TROLL:2|g5 x5 i3|'A troll lives under the bridge to my far field. Two of them, they say. Please.'|'The field is open again. Take this, it was my father's.'",
+        "cor1|corvin|Iron for the Forge|2||any|M:3:30|g3 x3|'Thirty iron and I will forge you something worth carrying.'|He hammers for an hour and hands you the blade. 'There. It will outlive you.'",
+        "cor2|corvin|The Perfect Edge|4|cor1|any|K:ORC:6|g5 x5 i3|'An orc war-axe is the finest steel I have seen. Bring me six, so I may study the craft.'|'Crude, but strong. I have learned much.'",
+        "cor3|corvin|Forge of Kings|7|cor2|player|O:2;M:3:80|g8 x8 i4|'A king should own two seats and eighty iron should stand in your vault. Then I will forge your crown-blade.'|'Behold. Worthy of a throne.'",
+        "yso1|ysolde|Foxglove and Fever|1||any|F:5|g2 x2 p3|'The sick want fish broth. Five fish, if you please.'|'It will bring down the fever. Bless your hands.'",
+        "yso2|ysolde|The Poisoned Well|3|yso1|any|K:GOBLIN:10|g4 x4|'Goblins have fouled the spring. Ten of them dead and I can purify it.'|'The water runs clear again.'",
+        "yso3|ysolde|The Moonlit Herb|6|yso2|cls:14,8,9,3|S:25|g6 x6 t|'A druid, cleric, ranger or mage may cast twenty-five spells beneath the moon to wake the night-bloom.'|The night-bloom opens and she weeps with joy.",
+        "gor1|gorm|Dead Men Tell No Tales|2||any|K:SKELETON:10|g3 x3|'Ten dead men walking my old dock. Put them back where they belong.'|'Rest easy, lads. Rest easy.'",
+        "gor2|gorm|Sunk and Sorry|4|gor1|any|N:3|g5 x5 p2|'Send three ships to the bottom and I will tell you where I buried my gold.'|'Good. Davy Jones will be pleased.'",
+        "gor3|gorm|The Dread Admiral|8|gor2|any|N:8|g8 x8 i4|'Eight ships under the waves. Then I will give you a ship's map I have kept for thirty years.'|He weeps, laughs, and hands you the map. 'Go, you magnificent fool.'",
+        "fen1|fenn|A Walk to Remember|0||any|T:3|g1 x2|'Walk through three kinds of country and I will bless your boots.'|'Your feet are holy now. Do not wash them.'",
+        "fen2|fenn|The Poor Box|2|fen1|any|G:150|g3 x3 d|'A hundred and fifty gold for the poor. I will not say who gave it.'|'The needy shall hear of this. Quietly.'",
+        "fen3|fenn|The Long Road|5|fen2|any|T:6|g6 x6 s|'Six kinds of land, from sand to snow. Then you will understand what I have spent my life learning.'|'You walk like a pilgrim now. Peace.'",
+        "oda1|oda|Blank Corners|2||any|V:RUIN|g3 x3|'There is a ruin I have never mapped. Go there and tell me what is inside.'|'Marked. Thank you.'",
+        "oda2|oda|The Hollow Fort|4|oda1|any|V:FORT|g4 x4|'A fort I have drawn from rumours. Go see whether it is a real one.'|'Rumours do tend to be wrong. Splendid.'",
+        "oda3|oda|Edge of the World|7|oda2|any|V:CAMP;D:1|g7 x7 i3|'An enemy camp and the deepest hole you can find. Then the map will be complete.'|'Complete! Or nearly. There is always one more corner.'",
+        "var1|varric|Veins of Stone|1||any|M:2:30|g2 x2|'Thirty stone from the quarry, and I will teach you to read the rock.'|'You have good hands. I can use you.'",
+        "var2|varric|Trolls in the Deep|4|var1|any|K:TROLL:3|g5 x5|'Trolls claim the lower seams. Three of them and I can work again.'|'The tunnels sing once more.'",
+        "var3|varric|The Deepest Dig|6|var2|any|D:3|g7 x7 i4|'Three ruins, all the way to the bottom. Under them lies the best vein I have ever heard of.'|He laughs for a full minute. 'I was right! I was right!'",
+        "len1|lenka|Strays|0||any|K:WOLF:8|g1 x2 p2|'Wolves cut out the weak. Eight dead and the herd walks safe.'|'Good dogs, you.'",
+        "len2|lenka|Green Pastures|2|len1|any|V:VILLAGE|g3 x3|'Go to the next village and see if the pasture is still free. My herd needs somewhere to go.'|'Free pasture! The herd and I are in your debt.'",
+        "len3|lenka|Cattle Barons|5|len2|any|KB:1;K:BANDIT:12|g6 x6 i3|'A chieftain steals herds. Slay him, and twelve of his men, and I will drive you a fine herd of my own.'|'The herds are home. You are a hero to cattle everywhere.'",
+        "qui1|quill|By Royal Decree|3||any|C:0:1|g4 x4|'The crown has need of a bold strike. Take one stronghold and I will cry your name.'|'Hear ye! A stronghold falls!'",
+        "qui2|quill|Tribute and Honour|5|qui1|player|G:500;O:1|g6 x6 d|'Five hundred in tribute, and a seat of your own. Then, a title.'|'A proclamation in your honour! Rise, my lord.'",
+        "qui3|quill|The Crown's Champion|8|qui2|player|C:0:3;A:3|g8 x8 i4 s|'Three strongholds and three arena wins. The people will sing of you.'|'The heralds will sing of this for a century!'",
+        "mor1|mord|Wanted: Dead|2||any|KB:1|g4 x4|'A chieftain with a price on his head. The bounty board has been waiting.'|'Paid in full. Name crossed off.'",
+        "mor2|mord|The Paper Trail|4|mor1|player|I:1|g5 x5|'A garrison holds a ledger with names I need. Slip in unseen and fetch it.'|'Every name legible. You are a rare find.'",
+        "mor3|mord|Last Name on the List|7|mor2|any|KB:3;K:WRAITH:4|g8 x8 i4|'Three great beasts and four wraiths, and the board is clear.'|'The board is empty. First time in ten years.'",
+        "wre1|wren|A Hundred Arrows|1||any|KA:20|g2 x3|'Twenty kills. Then maybe I will believe you can fight.'|'Not bad. For a townie.'",
+        "wre2|wren|The Sheriff's Bounty|3|wre1|any|K:BANDIT:12;G:100|g5 x5 hwren|'Twelve of the sheriff's men dead, and a hundred gold for my fines. Then I might trust you.'|'You are all right. I will come along, if you will have me.'",
+        "p_wren|@wren|The Greenwood Oath|6||hero:Wren Fletcher|KA:40|g8 x8 i4 s|'Let me take forty by my own arrows, and the sheriff's price on my head is paid in full.'|'Forty. And not one innocent. My conscience is lighter.'",
+        "luc1|lucan|Bones and Whispers|3||any|K:SKELETON:12|g4 x4|'The dead are restless. Lay twelve of them to rest, so I may question the quiet ones.'|'Some of them spoke. Useful.'",
+        "luc2|lucan|The Wraith's Secret|5|luc1|any|K:WRAITH:3;S:20|g6 x6 hlucan|'Three wraiths and twenty spells, and I will tell you what the dead have said about you.'|'They said you are worth following. I will come.'",
+        "p_lucan|@lucan|The Last Question|7||hero:Lucan Dreadmoor|D:2|g8 x8 i4 s|'Let me walk two ruins to the bottom. There is one question the dead have not answered.'|'And now I know. I wish I did not. Thank you.'",
+        "cae1|cael|Stillness in Motion|2||any|T:4|g3 x3|'Walk through four different kinds of land with open eyes.'|'You walk with a calm mind. It suits you.'",
+        "cae2|cael|The Mountain Test|4|cae1|any|KB:2|g5 x5 hcael|'Two great beasts, calmly slain. Then I will walk with you.'|'Slain without hate. I am impressed. Lead on.'",
+        "p_cael|@cael|Silence Between Blows|7||hero:Brother Cael|KA:50|g8 x8 i4 s|'Let me defeat fifty enemies without a wasted blow.'|'Fifty. I counted every breath. Good.'",
+        "elo1|elowen|The Dying Spring|2||any|K:GOBLIN:10|g3 x3|'Goblins poison the spring. Ten of them dead, and the water runs clean.'|'The water remembers. Thank you.'",
+        "elo2|elowen|Wolf and Wood|4|elo1|any|H:10|g5 x5 helowen|'Hunt ten beasts, and only what the forest can spare. Then I will follow you.'|'The forest approves. I will go with you.'",
+        "p_elowen|@elowen|Rooted|7||hero:Elowen Brightwater|T:6|g8 x8 i4 s|'Let me walk six kinds of land and feel every root I have only heard of.'|'I have felt them all. The world is much bigger than the spring.'",
+        "cri1|corin|First Blood|3||any|A:2|g4 x4|'Win two rounds in the arena. Show me you can stand in front of an audience.'|'You have the nerve. Now we shall see the skill.'",
+        "cri2|corin|The Duellist's Code|6|cri1|any|KB:2;A:4|g7 x7 hcorin|'Two great beasts and four arena rounds. Then I will give you the lessons of my life.'|'You fight honestly. I will fight beside you.'",
+        "p_corin|@corin|Unbeaten|8||hero:Corin Vale|A:6|g8 x8 i4 s|'Let me win six arena rounds without a single loss.'|'Six. Not a scratch. I may retire. Or I may not.'",
+        "zep1|zephyra|Static in the Air|4||any|S:30|g5 x5|'Cast thirty Rune or Tech abilities. The storm needs a spark.'|'Do you feel that? The sky is listening.'",
+        "zep2|zephyra|Weather Eye|7|zep1|any|K:WYVERN:2;S:60|g7 x7 hzephyra|'Two wyverns and sixty spells, and I will ride the storm with you.'|'The storm approves. Let us go.'",
+        "p_zephyra|@zephyra|The Eye of the Storm|9||hero:Zephyra Quill|S:100|g8 x8 i4 s|'A hundred spells, and I will make the thunder bow.'|'The thunder bowed. Now it is simply loud.'"
     };
     public static final ArrayList<Npc> NPCS=new ArrayList<>(); public static final ArrayList<Q> QUESTS=new ArrayList<>(); public static final ArrayList<Hero> HEROES=new ArrayList<>();
     static final HashMap<String,Q> QBY=new HashMap<>(); static final HashMap<String,Npc> NBY=new HashMap<>(); static final HashMap<String,Hero> HBY=new HashMap<>();
     static int foeId(String s){ switch(s){ case "WOLF": return Defs.WOLF; case "BANDIT": return Defs.BANDIT; case "GOBLIN": return Defs.GOBLIN; case "SKELETON": return Defs.SKELETON; case "ORC": return Defs.ORC; case "TROLL": return Defs.TROLL; case "BEAR": return Defs.BEAR; case "BARCHER": return Defs.BARCHER; case "DMAGE": return Defs.DMAGE; case "WYVERN": return Defs.WYVERN; case "WRAITH": return Defs.WRAITH; default: return Defs.WOLF; } }
     static int typeOf(String s){ switch(s){ case "K": return K; case "KA": return KA; case "KB": return KB; case "V": return V; case "C": return C; case "M": return M; case "G": return GD; case "H": return H; case "F": return F; case "S": return S; case "A": return A; case "N": return N; case "D": return D; case "O": return O; case "T": return T; case "I": return I; default: return W; } }
     static {
-        for(String s:NPC_DATA){ String[] f=s.split("\\|"); Npc n=new Npc(); n.id=f[0]; n.name=f[1]; n.title=f[2]; n.rmin=Integer.parseInt(f[3]); n.rmax=Integer.parseInt(f[4]); n.types=new int[f[5].length()]; for(int i=0;i<n.types.length;i++) n.types[i]=f[5].charAt(i)=='T'?World.T_TOWN:World.T_VILLAGE; n.greet=f[6]; NPCS.add(n); NBY.put(n.id,n); }
+        for(String s:NPC_DATA){ String[] f=s.split("\\|"); Npc n=new Npc(); n.id=f[0]; n.name=f[1]; n.title=f[2]; n.rmin=Integer.parseInt(f[3]); n.rmax=Integer.parseInt(f[4]); n.types=new int[f[5].length()]; for(int i=0;i<n.types.length;i++) n.types[i]=f[5].charAt(i)=='T'?World.T_TOWN:World.T_VILLAGE; n.greet=f[6]; n.wander=f.length>7&&f[7].equals("W"); NPCS.add(n); NBY.put(n.id,n); }
         for(String s:HERO_DATA){ String[] f=s.split("\\|"); Hero h=new Hero(); h.id=f[0]; h.name=f[1]; h.title=f[2]; h.cls=Integer.parseInt(f[3]); h.passive=Integer.parseInt(f[4]); h.weapon=f[5]; h.blurb=f[6]; h.personal=f[7]; HEROES.add(h); HBY.put(h.id,h); if(NBY.containsKey(h.id)) NBY.get(h.id).hero=h.id; }
         for(String s:QUEST_DATA){ String[] f=s.split("\\|"); Q q=new Q(); q.id=f[0]; q.npc=f[1]; q.title=f[2]; q.minLv=Integer.parseInt(f[3]); q.prev=f[4].isEmpty()?null:f[4];
             String w=f[5]; if(w.equals("player")) q.who=WHO_PLAYER; else if(w.startsWith("hero:")){ q.who=WHO_HERO; q.whoArg=w.substring(5); } else if(w.startsWith("cls:")){ q.who=WHO_CLASS; q.whoArg=w.substring(4); } else q.who=WHO_ANY;
@@ -124,9 +198,29 @@ public final class Folk {
     final HashMap<String,World.Poi> homes=new HashMap<>(); float pollT;
 
     // ---------- placement ----------
-    public World.Poi home(Npc n){ World.Poi p=homes.get(n.id); if(p!=null) return p; ArrayList<World.Poi> c=new ArrayList<>(); for(int rx=-n.rmax;rx<=n.rmax;rx++) for(int rz=-n.rmax;rz<=n.rmax;rz++){ int r=Math.max(Math.abs(rx),Math.abs(rz)); if(r<n.rmin||r>n.rmax) continue; World.Poi q=g.world.poiOfRegion(rx,rz); if(q==null||q.id==null) continue; boolean ok=false; for(int t:n.types) if(q.type==t) ok=true; if(ok) c.add(q); }
+    ArrayList<World.Poi> cands(Npc n){ ArrayList<World.Poi> c=new ArrayList<>(); for(int rx=-n.rmax;rx<=n.rmax;rx++) for(int rz=-n.rmax;rz<=n.rmax;rz++){ int r=Math.max(Math.abs(rx),Math.abs(rz)); if(r<n.rmin||r>n.rmax) continue; World.Poi q=g.world.poiOfRegion(rx,rz); if(q==null||q.id==null) continue; boolean ok=false; for(int t:n.types) if(q.type==t) ok=true; if(ok) c.add(q); } return c; }
+    final HashMap<String,Integer> hbk=new HashMap<>();
+    boolean hasActive(Npc n){ for(Active a:act.values()) if(a.q.npc.equals(n.id)) return true; return false; }
+    public World.Poi home(Npc n){ World.Poi p=homes.get(n.id);
+        if(n.wander){ int b=(int)(g.time/960f); Integer ob=hbk.get(n.id); if(p!=null&&((ob!=null&&ob==b)||hasActive(n))) return p; ArrayList<World.Poi> c=cands(n); if(!c.isEmpty()){ int idx=(int)Math.floorMod(n.id.hashCode()*31L+b*7919L+g.world.seed,(long)c.size()); World.Poi q=c.get(idx); if(q==p&&c.size()>1) q=c.get((idx+1)%c.size()); p=q; homes.put(n.id,p); hbk.put(n.id,b); } return p; }
+        if(p!=null) return p; ArrayList<World.Poi> c=cands(n);
         if(c.isEmpty()){ p=g.world.nearestPoi(0,0,4000); } else { int best=Integer.MAX_VALUE; int start=Math.abs((int)((n.id.hashCode()*31L+g.world.seed)%c.size())); for(int k=0;k<c.size();k++){ World.Poi q=c.get((start+k)%c.size()); int cnt=0; for(World.Poi o:homes.values()) if(o==q) cnt++; if(cnt<best){ best=cnt; p=q; if(cnt==0) break; } } }
         if(p!=null) homes.put(n.id,p); return p; }
+    // ---------- 3D figures and map markers ----------
+    static final String CLS_MAP="pip:0,brenna:8,aldric:13,vesna:10,oswin:3,ketil:12,dagny:7,salla:9,gravedigger:6,isolde:5,nettle:14,tam:0,theo:3,maren:8,nadir:18,hob:17,mirel:4,bram:1,corvin:1,ysolde:14,gorm:7,fenn:11,oda:9,varric:1,lenka:9,quill:12,mord:4";
+    final HashMap<String,Game.Unit> figs=new HashMap<>();
+    public int figCls(Npc n){ if(n.hero!=null) return HBY.get(n.hero).cls; for(String t:CLS_MAP.split(",")){ String[] k=t.split(":"); if(k[0].equals(n.id)) return Integer.parseInt(k[1]); } return 1; }
+    /** standing townsfolk near (x,z), as unit-like figures that live outside g.units */
+    public ArrayList<Game.Unit> figures(float x,float z,float r){ ArrayList<Game.Unit> l=new ArrayList<>(); for(Npc n:NPCS){ if(n.hero!=null&&joined.contains(n.hero)) continue; World.Poi p=home(n); if(p==null) continue; float dx=p.x-x,dz=p.z-z; if(dx*dx+dz*dz>r*r) continue; Game.Unit u=figs.get(n.id); if(u==null){ u=g.makeHero(n.name,figCls(n),1); figs.put(n.id,u); }
+            int h=Math.abs(n.id.hashCode()); float a=(h%628)/100f, rad=7f+(h/7%60)/10f; u.x=p.x+(float)Math.cos(a)*rad; u.z=p.z+(float)Math.sin(a)*rad; u.y=g.world.height(u.x,u.z); u.mv=0; u.dead=false;
+            float ax=g.active==null?0:g.active.x-u.x, az=g.active==null?0:g.active.z-u.z; u.face=(ax*ax+az*az<14*14)?(float)Math.atan2(ax,az):a+1.57f; l.add(u); } return l; }
+    public Npc npcOf(Game.Unit u){ for(Npc n:NPCS) if(figs.get(n.id)==u) return n; return null; }
+    /** 0 none, 1 has a quest to offer, 2 something ready to hand in */
+    public int npcMark(Npc n){ int m=0; for(Q q:QUESTS){ if(!q.npc.equals(n.id)) continue; Active a=act.get(q.id); if(a!=null&&complete(a)) return 2; if(state(q)==0&&acceptBlock(q)==null) m=1; } if(n.hero!=null&&canAsk(HBY.get(n.hero))) m=1; return m; }
+    float mkT; ArrayList<float[]> mk=new ArrayList<>();
+    /** Atlas markers: {x,z,kind} kind 1 offer, 2 hand in, 3 destination */
+    public ArrayList<float[]> markers(){ return mk; }
+    void rebuildMarkers(){ ArrayList<float[]> l=new ArrayList<>(); for(Npc n:NPCS){ if(n.hero!=null&&joined.contains(n.hero)) continue; World.Poi p=home(n); if(p==null) continue; int m=npcMark(n); if(m>0) l.add(new float[]{p.x,p.z,m}); } for(Active a:act.values()) if(a.tid!=null) l.add(new float[]{a.tx,a.tz,3}); mk=l; }
     public ArrayList<Npc> npcsAt(World.Poi p){ ArrayList<Npc> l=new ArrayList<>(); if(p==null) return l; for(Npc n:NPCS){ if(n.hero!=null&&joined.contains(n.hero)) continue; if(home(n)==p||(home(n)!=null&&home(n).id.equals(p.id))) l.add(n); } return l; }
     /** something here is ready: a quest to turn in or accept, or a companion to invite */
     public boolean attention(World.Poi p){ for(Npc n:npcsAt(p)){ for(Q q:QUESTS){ if(!q.npc.equals(n.id)) continue; Active a=act.get(q.id); if(a!=null&&complete(a)) return true; if(state(q)==0&&acceptBlock(q)==null) return true; } if(n.hero!=null&&canAsk(HBY.get(n.hero))) return true; } return false; }
@@ -183,7 +277,7 @@ public final class Folk {
     void bump(Active a,int i,int n){ a.prog[i]=Math.min(a.q.objs[i].n,a.prog[i]+n); if(complete(a)) g.say(a.q.title+": ready to turn in!"); else if(a.prog[i]>=a.q.objs[i].n||a.prog[i]%3==0) g.say(a.q.title+": "+objLine(a,i)); }
     /** polled twice a second: stat deltas, destinations, regeneration */
     public void tick(float dt){ if(g.active==null) return; for(Game.Unit u:g.roster){ if(u.uniq==P_REGEN&&!u.dead&&!u.down&&u.hp<u.maxhp) u.hp=Math.min(u.maxhp,u.hp+u.maxhp*0.012f*dt); }
-        pollT-=dt; if(pollT>0f) return; pollT=0.5f; for(Active a:new ArrayList<>(act.values())){ boolean el=eligible(a.q); for(int i=0;i<a.q.objs.length;i++){ Obj o=a.q.objs[i]; int t=o.type; if(t==H||t==F||t==A||t==N||t==D){ int s=stat(o); if(el&&s>a.last[i]&&a.prog[i]<o.n) bump(a,i,s-a.last[i]); a.last[i]=s; } else if(t==V&&el&&a.tid!=null&&a.prog[i]<o.n&&Game.dist2xz(g.active.x,g.active.z,a.tx,a.tz)<30f*30f) bump(a,i,1); } } }
+        mkT-=dt; if(mkT<=0f){ mkT=1.5f; rebuildMarkers(); } pollT-=dt; if(pollT>0f) return; pollT=0.5f; for(Active a:new ArrayList<>(act.values())){ boolean el=eligible(a.q); for(int i=0;i<a.q.objs.length;i++){ Obj o=a.q.objs[i]; int t=o.type; if(t==H||t==F||t==A||t==N||t==D){ int s=stat(o); if(el&&s>a.last[i]&&a.prog[i]<o.n) bump(a,i,s-a.last[i]); a.last[i]=s; } else if(t==V&&el&&a.tid!=null&&a.prog[i]<o.n&&Game.dist2xz(g.active.x,g.active.z,a.tx,a.tz)<30f*30f) bump(a,i,1); } } }
     // ---------- save ----------
     public JSONObject save(){ JSONObject o=new JSONObject(); try{ o.put("done",new JSONArray(done)); o.put("unl",new JSONArray(unlocked)); o.put("join",new JSONArray(joined)); JSONArray aa=new JSONArray(); for(Active a:act.values()){ JSONObject j=new JSONObject(); j.put("id",a.q.id); j.put("p",new JSONArray(a.prog)); j.put("l",new JSONArray(a.last)); if(a.tid!=null){ j.put("t",a.tid); j.put("x",(double)a.tx); j.put("z",(double)a.tz); } aa.put(j); } o.put("act",aa); }catch(Exception e){} return o; }
     public void load(JSONObject o){ done.clear(); unlocked.clear(); joined.clear(); act.clear(); if(o==null) return; try{ JSONArray d=o.optJSONArray("done"); if(d!=null) for(int i=0;i<d.length();i++) done.add(d.getString(i)); d=o.optJSONArray("unl"); if(d!=null) for(int i=0;i<d.length();i++) unlocked.add(d.getString(i)); d=o.optJSONArray("join"); if(d!=null) for(int i=0;i<d.length();i++) joined.add(d.getString(i));
