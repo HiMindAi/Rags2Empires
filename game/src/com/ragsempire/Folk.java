@@ -70,6 +70,29 @@ public final class Folk {
         "corin|Corin Vale|Duelling Master|15|6|Vale's Needle|A duellist who has never lost a fair fight. Deals much more damage.|p_corin",
         "zephyra|Zephyra Quill|Storm-Sorceress|16|8|Stormcaller's Rod|A sorceress with the weather in her sleeves. Rune mana returns faster.|p_zephyra"
     };
+    // qid|labelA|effA|textA|labelB|effB|textB (effects: D honour/shame, G gold, X xp, P potions)
+    static final String[] CHOICE_DATA={
+        "pip2|Let them keep it free|D4|Pip hugs you and the gutter kids sleep warm all winter.|Charge a modest rent|G150,D-2|The rent is paid in grumbles and coppers. The kids remember who asked.",
+        "bren3|Refuse payment|D3|'Nonsense, you are family now.' She will not take a coin.|Take the full fee|G120|You pocket the fee. Fair is fair.",
+        "ald1|Spare the last bandit|D4|The bandit flees weeping. Aldric nods slowly. 'Mercy is also an edge.'|Leave none alive|X2,D-2|Aldric says nothing. The road is quiet, and so are the ditches.",
+        "mir2|Share the recovered goods with the poor|D4,G-60|The village eats well because of you.|Sell the recovered goods|G180|The goods sell fast. Mirel takes her cut cheerfully.",
+        "bra3|Ask no reward|D3|Bram insists on pressing a loaf into your hands.|Ask for the field's first harvest|P2,G90|Bram grumbles, but a deal is a deal.",
+        "cor2|Give him the best axes|G-80,X2|Corvin forges for a day and gifts you an edge you cannot name.|Keep the best axe for yourself|G110|You keep the finest axe and sell the rest.",
+        "yso2|Purify the spring for everyone|D3|The village drinks clean water, and does not ask who did it.|Sell the cleansed water as tonic|G160,D-2|It sells. Whether it cures anything is another matter.",
+        "gor2|Keep the map to yourself|G200|Gorm's map leads to a modest chest. All yours.|Share the treasure with the crew|D4,G60|The old crew cheer, and Gorm weeps into his rum.",
+        "fen2|Give it all to the poor|D5,G-50|Fenn blesses you three times and does not stop smiling.|Give half and keep half|D1|It is generous enough. Mostly.",
+        "mor1|Turn the chieftain's body in to the law|D3,G40|The sheriff nods. Justice is served, and quietly.|Collect the private bounty|G200,D-1|The private purse is fatter. Mordecai looks away.",
+        "len3|Free the stolen herds|D4|The herds return home bellowing. Lenka wipes her eyes.|Keep a few for yourself|P3,G100,D-2|A few stray cattle find their way to your cart.",
+        "var2|Share the trolls' hoard|G-100,D3|Varric leaves most of it for the miners.|Claim the hoard|G220,D-2|A tidy fortune, and a few miners go hungry.",
+        "qui2|Allow a public holiday|D4,G-100|The heralds cry your name, and the town makes merry at your expense.|Allow a tax instead|G250,D-3|The coffers swell. The crowd is quieter than usual.",
+        "wre2|Pay the fine from your own purse|D3,G-100|Wren stares at you. 'No one has ever done that for me.'|Let her keep her money|X2|She grins and pockets her coin. 'Good. Let us ride.'",
+        "luc2|Ask the dead to rest|D3|The wraiths fade, whispering your name.|Bind the wraiths' knowledge|X3,D-3|Lucan binds their secrets. The air around you is a little colder.",
+        "cae2|Meditate over the fallen|D3|You say a quiet word over the beasts. Cael bows.|Sell the trophies|G180|The pelts and fangs fetch a good price.",
+        "oda3|Share the map with everyone|D3|Copies sell cheap. Travellers sing your name.|Sell the map to the highest bidder|G300,D-1|A rich merchant buys it. The poor go without.",
+        "mor2|Burn the ledger after reading|D2|You burn it. Some names will sleep easy tonight.|Keep it for leverage|G140,D-2|The ledger will serve you again. Names are currency."
+    };
+    public static final HashMap<String,String[]> CHOICE=new HashMap<>(); static{ for(String c:CHOICE_DATA){ String[] f=c.split("\\|"); CHOICE.put(f[0],f); } }
+    static final String[] QUEST_DATA_MARK={};
     static final String[] QUEST_DATA={
         // id|npc|title|minLv|prev|who|objectives|reward|offer|done
         "pip1|pip|A Crust for Pip|1||player|M:0:15|g1 x1|A gap-toothed urchin who reminds you of yourself eyes your pack. 'Spare some food, mate? Fifteen portions feeds the whole gang. I'll remember it.'|He wolfs it down and grins. 'You're all right. You know what it's like out here.'",
@@ -249,10 +272,12 @@ public final class Folk {
     public String trackLine(){ for(Active a:act.values()){ for(int i=0;i<a.q.objs.length;i++) if(progress(a,i)<a.q.objs[i].n) return a.q.title+": "+objLine(a,i); return a.q.title+": return to turn it in"; } return ""; }
     public int rewardGold(Q q,int lv){ for(String t:q.reward.split(" ")) if(t.startsWith("g")&&t.length()>1&&Character.isDigit(t.charAt(1))) return Integer.parseInt(t.substring(1))*(40+10*lv); return 0; }
     public String rewardText(Q q){ StringBuilder b=new StringBuilder(); int lv=g.active==null?1:g.active.level; for(String t:q.reward.split(" ")){ char c=t.charAt(0); String r=null; if(c=='g'&&t.length()>1) r=rewardGold(q,lv)+" gold"; else if(c=='x') r=Integer.parseInt(t.substring(1))*(20+8*lv)+" xp"; else if(c=='i') r=(Integer.parseInt(t.substring(1))>=4?"epic":"fine")+" gear"; else if(c=='m') r=t.substring(1).split(":")[1]+" "+Game.MAT_NAME[Integer.parseInt(t.substring(1).split(":")[0])].toLowerCase(); else if(c=='t') r="a Rune/Tech tome"; else if(c=='s'&&t.length()==1) r="a skill point"; else if(c=='p') r=t.substring(1)+" potions"; else if(c=='h'){ Hero h=HBY.get(t.substring(1)); if(h!=null) r=h.name+" will join you"; } else if(c=='d') r="honour"; if(r!=null){ if(b.length()>0) b.append(", "); b.append(r); } } return b.toString(); }
-    public boolean turnIn(String id){ Active a=act.get(id); if(a==null||!complete(a)) return false; Q q=a.q; for(Obj o:q.objs){ if(o.type==M) g.mat[o.arg]=Math.max(0,g.mat[o.arg]-o.n); else if(o.type==GD) g.gold-=o.n; }
+    public boolean turnIn(String id){ return turnIn(id,-1); }
+    void applyChoice(String q,int c){ String[] f=CHOICE.get(q); if(f==null||c<0||c>1) return; String eff=f[2+c*3], txt=f[3+c*3]; for(String t:eff.split(",")){ int v=Integer.parseInt(t.substring(1)); switch(t.charAt(0)){ case 'D': g.deed(v,(v>0?"Chose kindly: ":"Chose coldly: ")+QBY.get(q).title); break; case 'G': g.gold=Math.max(0,g.gold+v); break; case 'X': g.addXpPublic(g.active,(long)v*(20+8*g.active.level)); break; case 'P': g.potions+=v; break; } } g.say(txt); }
+    public boolean turnIn(String id,int choice){ Active a=act.get(id); if(a==null||!complete(a)) return false; Q q=a.q; for(Obj o:q.objs){ if(o.type==M) g.mat[o.arg]=Math.max(0,g.mat[o.arg]-o.n); else if(o.type==GD) g.gold-=o.n; }
         act.remove(id); done.add(id); int lv=g.active.level; Game.Unit who=g.active;
         for(String t:q.reward.split(" ")){ char c=t.charAt(0); try{ if(c=='g'&&t.length()>1) g.gold+=rewardGold(q,lv); else if(c=='x') g.addXpPublic(who,(long)Integer.parseInt(t.substring(1))*(20+8*lv)); else if(c=='i'){ g.giveItem(Item.gen(g.rng,lv+2,g.rng.nextInt(5),Integer.parseInt(t.substring(1)))); } else if(c=='m'){ String[] p=t.substring(1).split(":"); g.mat[Integer.parseInt(p[0])]+=Integer.parseInt(p[1]); } else if(c=='t') g.lore.grantTome(Math.min(4,1+lv/8),"tome"); else if(c=='s'&&t.length()==1) g.awardSkillPoint(who,"quest: "+q.title); else if(c=='p') g.potions+=Integer.parseInt(t.substring(1)); else if(c=='h'){ unlocked.add(t.substring(1)); } else if(c=='d') g.deed(Integer.parseInt(t.substring(1)),"Kept a promise"); }catch(Exception e){} }
-        g.fx(1,who.x,who.y,who.z,0,0,5f,1.4f,0xffd040); g.snd(Sfx.FANFARE,who.x,who.y); g.say("Quest complete: "+q.title+"! "+q.done); return true; }
+        g.fx(1,who.x,who.y,who.z,0,0,5f,1.4f,0xffd040); g.snd(Sfx.FANFARE,who.x,who.y); g.say("Quest complete: "+q.title+"! "+q.done); applyChoice(q.id,choice); return true; }
     // ---------- heroes ----------
     public boolean canAsk(Hero h){ return unlocked.contains(h.id)&&!joined.contains(h.id); }
     public String joinBlock(Hero h){ if(!canAsk(h)) return "Not ready"; if(g.roster.size()>=8) return "Your roster is full"; return null; }
