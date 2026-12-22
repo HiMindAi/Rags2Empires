@@ -78,12 +78,18 @@ public final class World {
     static final float STARTER=320f;
     /** lava pools in Ashlands: impassable */
     public boolean lava(float x,float z){
-        if(x*x+z*z<STARTER*STARTER||vol(x,z)<=0.69f) return false; if(vnoise(x/14f,z/14f,91)<=0.74f) return false;
+        if(x*x+z*z<STARTER*STARTER||vol(x,z)<=0.69f) return false; { int tb=terraAt(x,z); if(tb>=0&&tb!=B_VOLCANIC) return false; } if(vnoise(x/14f,z/14f,91)<=0.74f) return false;
         if(height(x,z)<=2f) return false; Poi p=poiNear(x,z); return p==null||p.dist(x,z)>46f;
     }
+    /** regions remade by a Terraform Tower: region key -> biome */
+    public final java.util.concurrent.ConcurrentHashMap<Long,Integer> terra=new java.util.concurrent.ConcurrentHashMap<>();
+    public static long rkey(int rx,int rz){ return ((long)rx<<32)^(rz&0xffffffffL); }
+    public void setTerra(int rx,int rz,int b){ long k=rkey(rx,rz); if(b<0) terra.remove(k); else terra.put(k,b); Poi p=pois.get(k); if(p!=null&&p!=NONE) p.biome=biomeAt(p.x,p.z,p.y); }
+    int terraAt(float x,float z){ if(terra.isEmpty()) return -1; Integer b=terra.get(rkey(floorDiv(x,REG),floorDiv(z,REG))); return b==null?-1:b; }
     public int biome(float x,float z){ return biomeAt(x,z,height(x,z)); }
     public int biomeAt(float x,float z,float h){
         if(h<-0.2f) return B_WATER; if(h<0.9f) return B_SAND;
+        { int tb=terraAt(x,z); if(tb>=0) return tb; }
         float t=temp(x,z);
         if(x*x+z*z>=STARTER*STARTER){ float m=moist(x,z);
             if(h>2f&&vol(x,z)>0.69f) return B_VOLCANIC;

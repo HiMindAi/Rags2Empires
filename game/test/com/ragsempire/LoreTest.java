@@ -5,7 +5,7 @@ public class LoreTest { static int f=0; static void chk(boolean b,String m){ if(
  static void run(Game g,float t){ for(float x=0;x<t;x+=0.05f){ g.active.hp=g.active.maxhp; g.update(0.05f); } }
  static void clear(Game g){ for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind!=0&&u.kind!=1) u.dead=true; }
  static boolean has(Game g,Game.Unit u,String n){ for(int id:g.lore.abilities(u)) if(Lore.REC[id].name.equals(n)) return true; return false; }
- public static void main(String[] x){ Game g=Game.newGame(8); g.gold=1000000; Lore L=g.lore; Game.Unit a=g.active; g.active.x=500; g.active.z=500; clear(g);
+ public static void main(String[] x){ Game g=Game.newGame(8); g.gold=1000000; Lore L=g.lore; Game.Unit a=g.active; g.active.x=500; g.active.z=500; clear(g); g.weather.set(Weather.CLEAR,1e9f); g.weather.level=0f;
   // starter set
   chk(has(g,a,"Firebolt")&&has(g,a,"Alchemist's Fire")&&L.abilities(a).size()==2,"starter abilities "+L.abilities(a));
   Lore.R fb=Lore.REC[0]; chk(Math.abs(L.power(a,fb)-1f)<0.01f,"power at level 1");
@@ -31,9 +31,9 @@ public class LoreTest { static int f=0; static void chk(boolean b,String m){ if(
   // heat cools
   a.heat=60f; for(int i=0;i<80;i++) g.update(0.05f); chk(a.heat<40f,"heat dissipates "+a.heat);
   // heals, ward, chain, summon, turret, slam
-  clear(g); Game.Unit al=g.makeHero("Ally",1,4); g.units.add(al); al.x=a.x+2; al.z=a.z; al.hp=al.maxhp*0.2f; for(Lore.Relic r:new Lore.Relic[]{L.give(0,4,6),L.give(0,3,6),L.give(0,10,6),L.give(0,2,6),L.give(0,11,6),L.give(0,1,6),L.give(0,6,6),L.give(0,5,1)}) L.equip(a,r,-1); 
+  clear(g); a.stun=0f; Game.Unit al=g.makeHero("Ally",1,4); g.units.add(al); al.x=a.x+2; al.z=a.z; al.hp=al.maxhp*0.2f; for(Lore.Relic r:new Lore.Relic[]{L.give(0,4,6),L.give(0,3,6),L.give(0,10,6),L.give(0,2,6),L.give(0,11,6),L.give(0,1,6),L.give(0,6,6),L.give(0,5,1)}) L.equip(a,r,-1); 
   chk(has(g,a,"Stone Ward"),"ward recipe"); a.runes[0]=null; // free a slot
-  a.mana=500; a.lcd[4]=0; a.loreGcd=0; chk(L.cast(a,4),"ward"); run(g,1.2f); chk(al.guard>1f,"ward guards allies "+al.guard);
+  a.mana=500; a.lcd[4]=0; a.loreGcd=0; { String wb=L.castBlock(a,4); chk(L.cast(a,4),"ward block="+wb+" stun="+a.stun+" castT="+a.castT+" heat="+a.heat+" mana="+a.mana+" dead="+a.dead+" down="+a.down); } run(g,1.2f); chk(al.guard>1f,"ward guards allies "+al.guard);
   L.equip(a,L.give(0,9,6),-1); chk(has(g,a,"Mending Light"),"heal recipe"); a.mana=500; a.lcd[5]=0; a.loreGcd=0; L.cast(a,5); run(g,1.2f); chk(al.hp>al.maxhp*0.2f+1f,"heal works");
   clear(g); Game.Unit e1=foe(g,a,8f,3),e2=foe(g,a,10f,3),e3=foe(g,a,12f,3); a.mana=500; a.lcd[3]=0; a.loreGcd=0; float t1=e1.hp+e2.hp+e3.hp; chk(has(g,a,"Chain Lightning"),"chain recipe"); L.cast(a,3); run(g,1.5f); int hit=(e1.hp<5000?1:0)+(e2.hp<5000?1:0)+(e3.hp<5000?1:0); chk(hit>=2,"chain jumps "+hit);
   a.mana=500; a.lcd[2]=0; a.loreGcd=0; Game.Unit e4=foe(g,a,4f,3); chk(has(g,a,"Frost Nova"),"nova recipe"); L.cast(a,2); run(g,1.5f); chk(e4.hp<5000f,"nova hits");

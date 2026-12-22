@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -190,6 +190,7 @@ public final class HudView extends View {
         case S_CREW: drawCrew(c,g); break;
         case S_LORE: drawLore(c,g); break;
         case S_GAMES: drawGames(c,g); break;
+        case S_WONDER: drawWonders(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -311,6 +312,24 @@ public final class HudView extends View {
     }
     void ly(Canvas c,String s,float x,float y,float w){ wrap(c,s,x,y,w,12); }
     void endButtons(Canvas c,final Tavern t,final World.Poi p2,float x,float y,float w,final boolean dice){ float bw=(w-u(6))/2f; final int b=t.bet; String bl=t.betBlock(p2,b); button(c,x,y,bw,u(44),"Same stake again ("+b+"g)",bl==null?0xcc3a6a4a:0x88444444,()->{ String r=t.betBlock(p2,b); if(r!=null) showToast(r); else if(dice) t.diceStart(p2,b); else t.armStart(p2,b); }); button(c,x+bw+u(6),y,bw,u(44),"Leave the table",0xcc2a5a8a,()->{ t.reset(); }); }
+    void drawWonders(Canvas c,Game g){
+        final World.Poi p2=hubPoi; if(p2==null||!g.owned.containsKey(p2.id)){ open(S_NONE); return; } final Wonders wd=g.wonders; final Game.Own o=g.owned.get(p2.id); panel(c,"Great Towers — "+p2.name,false); button(c,W-u(104),u(18),u(80),u(34),"Back",0xcc7a3a3a,()->open(S_HUB));
+        listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        txt(c,"Gold "+g.gold+"   ·   "+matLine(g),x,y+u(10),11,0xffe080); y+=u(26);
+        // ---- HARP
+        txt(c,"HARP Tower — rules the weather of this region (Science capstone)",x,y+u(12),14,0xff7fd8ff); y+=u(22);
+        if(o.harp<=0){ y=wrap(c,"Needs: a hero with Engineering "+Lore.SKILL_MAX+", a level 5 Forge here, "+wd.cost(Wonders.HARP)+" gold and "+g.matText(wd.mats(Wonders.HARP))+". Once built you choose this region's weather for five minutes at a time, and storms you raise strike only your enemies.",x,y,w,10)+u(6); final String hb=wd.buildBlock(p2,Wonders.HARP); if(vis(y,u(40))) button(c,x,y,u(260),u(38),hb==null?"Build the HARP Tower":hb,hb==null?0xcc3a6a4a:0x88444444,()->{ String r=wd.buildBlock(p2,Wonders.HARP); if(r!=null) showToast(r); else wd.build(p2,Wonders.HARP); }); y+=u(48); }
+        else { String k=Wonders.key(p2); int cur=g.weather.regionType(k); y=wrap(c,"Weather here now: "+(cur>=0?Weather.NAME[cur]+" (held "+(int)g.weather.regionLeft(k)+"s)":"natural")+"   ·   array "+(wd.cooldown(p2)>0f?"recharging "+(int)wd.cooldown(p2)+"s":"ready")+"   ·   storms raised here spare your own troops",x,y,w,10)+u(6);
+            float bw=(w-u(24))/5f; for(int i=0;i<5;i++){ final int tp=Wonders.WEATHERS[i]; String bl=wd.harpBlock(p2,tp); if(vis(y,u(40))) button(c,x+i*(bw+u(6)),y,bw,u(38),Weather.NAME[tp]+" "+wd.harpCost(tp)+"g",bl==null?0xcc2a5a8a:0x88444444,()->{ String r=wd.harpBlock(p2,tp); if(r!=null) showToast(r); else wd.harpSet(p2,tp); }); } y+=u(46);
+            if(vis(y,u(34))) button(c,x,y,u(200),u(32),"Release to nature",0xcc7a5a3a,()->wd.harpRelease(p2)); y+=u(44); }
+        // ---- Terraform
+        txt(c,"Terraform Tower — remakes the land of this region (Magic capstone)",x,y+u(12),14,0xffe0a0ff); y+=u(22);
+        if(o.terra<=0){ y=wrap(c,"Needs: a hero with Arcana "+Lore.SKILL_MAX+", a level 5 Sanctum here, "+wd.cost(Wonders.TERRA)+" gold and "+g.matText(wd.mats(Wonders.TERRA))+". Once built you can turn the whole region into any biome; settlement yields, scenery and hazards follow.",x,y,w,10)+u(6); final String tb=wd.buildBlock(p2,Wonders.TERRA); if(vis(y,u(40))) button(c,x,y,u(260),u(38),tb==null?"Build the Terraform Tower":tb,tb==null?0xcc3a6a4a:0x88444444,()->{ String r=wd.buildBlock(p2,Wonders.TERRA); if(r!=null) showToast(r); else wd.build(p2,Wonders.TERRA); }); y+=u(48); }
+        else { int cb=wd.current(p2); y=wrap(c,"This region is now "+Terrain.NAME[cb]+(g.world.terra.containsKey(World.rkey(Wonders.rx(p2),Wonders.rz(p2)))?" (terraformed)":" (natural)")+". Each change costs "+wd.terraCost(0)+" gold, 80 stone and 20 iron.",x,y,w,10)+u(6);
+            int per=4; float bw=(w-u(6)*(per-1))/per; for(int i=0;i<Wonders.BIOMES.length;i++){ final int b=Wonders.BIOMES[i]; float bx=x+(i%per)*(bw+u(6)),by=y+(i/per)*u(40); String bl=wd.terraBlock(p2,b); if(vis(by,u(38))) button(c,bx,by,bw,u(36),Terrain.NAME[b],bl==null?0xcc6a3a8a:0x88444444,()->{ String r=wd.terraBlock(p2,b); if(r!=null) showToast(r); else wd.terraform(p2,b); }); } y+=u(40)*((Wonders.BIOMES.length+per-1)/per)+u(6);
+            if(vis(y,u(34))) button(c,x,y,u(240),u(32),"Restore natural land (500g)",0xcc7a5a3a,()->{ String r=wd.terraBlock(p2,-1); if(r!=null) showToast(r); else wd.terraform(p2,-1); }); y+=u(44); }
+        c.restore(); listEnd(y+scroll-listRect.top);
+    }
     void drawBnt(Canvas c,Game g){
         final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } panel(c,"Bounty Board — "+p2.name,true); float x=u(24),y=u(52);
         txt(c,"Active "+g.bounties.size()+"/"+g.bountyCap()+"  ·  Renown: "+Game.TIER_NAME[g.renownTier()]+" ("+g.renown+")  ·  Pay +"+(int)((g.bountyBonus()-1)*100)+"%  ·  Gold "+g.gold,x,y+u(8),11,0xffe080);
@@ -540,6 +559,7 @@ public final class HudView extends View {
                 String pb=g.naumachiaBlock(p2,true); items.add(new Object[]{"Prize match: board and capture "+g.sea.prizeName()+" — "+g.prizeMatchCost(p2)+"g",pb==null?0xcc8a6a1a:0x88444444,(Runnable)()->{ String why=g.naumachiaBlock(p2,true); if(why!=null) showToast(why); else if(g.startArena(p2,true,true)) open(S_NONE); }}); } }
         if(p2.type==World.T_RUIN&&own){ String db=g.delveBlock(p2); items.add(new Object[]{"Delve the depths — 5 floors (done: "+g.delves+")",db==null?0xcc3a5a7a:0x88444444,(Runnable)()->{ String why=g.delveBlock(p2); if(why!=null) showToast(why); else if(g.startDelve(p2)) open(S_NONE); }}); }
         if(town) items.add(new Object[]{"Tavern rumour — "+g.rumorCost()+"g",g.gold>=g.rumorCost()?0xcc4a3a6a:0x88444444,(Runnable)()->{ if(!g.buyRumor()) showToast(g.gold<g.rumorCost()?"Not enough gold":"Nothing new to hear"); else showToast("Rumour marked on the Atlas"); }});
+        if(own) items.add(new Object[]{"Great Towers (HARP / Terraform)",0xcc4a3a7a,(Runnable)()->open(S_WONDER)});
         if(town) items.add(new Object[]{"Tavern games (dice, arm-wrestling)",0xcc6a3a5a,(Runnable)()->{ g.tavern.reset(); open(S_GAMES); }});
         if(town) items.add(new Object[]{"Bounty Board"+(g.bounties.isEmpty()?"":" ("+g.bounties.size()+" active)"),0xcc7a4a2a,(Runnable)()->open(S_BNT)});
         items.add(new Object[]{"Strategic Map (Atlas)",0xcc6a4a1a,(Runnable)()->{ open(S_ATLAS); selPoi=p2.id; atlasCx=p2.x; atlasCz=p2.z; }});

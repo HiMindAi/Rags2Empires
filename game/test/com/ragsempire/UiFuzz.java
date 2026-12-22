@@ -30,8 +30,8 @@ public class UiFuzz {
       hv.game=null; mOpen.invoke(hv,HudView.S_TITLE); hv.game=null; try{ mOnDraw.invoke(hv,cv); mOpen.invoke(hv,HudView.S_HELP); mOnDraw.invoke(hv,cv); }catch(InvocationTargetException e){ err("title",e.getCause()); }
       hv.game=g; mOpen.invoke(hv,HudView.S_NONE);
       // exhaustive: every screen, click every region once
-      for(int screen=0;screen<=25;screen++){ if(screen==HudView.S_TITLE||screen==HudView.S_HELP) continue;
-        { java.lang.reflect.Field fh=HudView.class.getDeclaredField("hubPoi"); fh.setAccessible(true); fh.set(hv,g.world.poiOfRegion(0,0)); if(screen==HudView.S_GAMES){ g.tavern.reset(); g.gold=5000; World.Poi pp=g.world.poiOfRegion(0,0); int md=round%3; if(md==1) g.tavern.diceStart(pp,10); else if(md==2) g.tavern.armStart(pp,10); } }
+      for(int screen=0;screen<=26;screen++){ if(screen==HudView.S_TITLE||screen==HudView.S_HELP) continue;
+        { java.lang.reflect.Field fh=HudView.class.getDeclaredField("hubPoi"); fh.setAccessible(true); fh.set(hv,g.world.poiOfRegion(0,0)); if(screen==HudView.S_WONDER){ World.Poi pw=g.world.poiOfRegion(0,0); Game.Own ow=new Game.Own(); ow.harp=round%2; ow.terra=(round/2)%2; ow.forge=5; ow.sanctum=5; g.owned.put(pw.id,ow); g.active.eng=g.active.arc=(round%3==0)?Lore.SKILL_MAX:3; if(round%4==1) g.world.setTerra(0,0,World.B_SNOW); } if(screen==HudView.S_GAMES){ g.tavern.reset(); g.gold=5000; World.Poi pp=g.world.poiOfRegion(0,0); int md=round%3; if(md==1) g.tavern.diceStart(pp,10); else if(md==2) g.tavern.armStart(pp,10); } }
         synchronized(g){ mOpen.invoke(hv,screen); } 
         // HUD data needed for minimap/bars: publish a plausible one
         Renderer.HudData hd=new Renderer.HudData(); hd.mini=new int[1600]; hd.mw=40;hd.mh=40; hd.mScale=6; hd.miniCx=g.active.x; hd.miniCz=g.active.z; Renderer.Bar b=new Renderer.Bar(); b.x=100;b.y=100;b.frac=0.5f;b.name="Orc";b.level=3; hd.bars.add(b); Renderer.TextP tp=new Renderer.TextP(); tp.x=50;tp.y=50;tp.s="12";tp.color=0xffffff; hd.texts.add(tp); Renderer.Mark mk=new Renderer.Mark(); mk.x=g.active.x+10;mk.y=g.active.z;mk.kind=2;mk.color=0xff0000; hd.marks.add(mk); fHud.set(rend,hd);
