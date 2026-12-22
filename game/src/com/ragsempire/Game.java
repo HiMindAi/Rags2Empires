@@ -28,7 +28,7 @@ public final class Game {
     public static final class Proj { public float x,y,z,vx,vz,dmg,aoe,life; public boolean friendly; public int color,type; public Unit src; }
     public static final class Fx { public int type; public float x,y,z,x2,z2,life,max,r; public int color; }
     public static final class FText { public float x,y,z,life; public String s; public int color; }
-    public static final class Own { public int walls,barracks,market,keep,workshop,special,sanctum,forge,harp,terra; public float loy=60f,riotT,volT; public float acc,prod; public int[] troops=new int[4]; public int total(){ return walls+barracks+market+keep+workshop; }
+    public static final class Own { public int walls,barracks,market,keep,workshop,special,sanctum,forge,harp,terra,homes; public float loy=60f,riotT,volT; public float acc,prod; public int[] troops=new int[4]; public int total(){ return walls+barracks+market+keep+workshop; }
         public int stock(){ return troops[1]+troops[2]+troops[3]; } }
     public static final int O_HOLD=0,O_MOVE=1,O_ATTACK=2,O_GARRISON=3,O_JOIN=4,O_JOINTEAM=5,O_CAMP=6;
     public static final String[] ORDER_NAME={"Holding","Marching","Attacking","Garrisoning","Joining you","Reinforcing","Camped (hunting)"};
@@ -202,6 +202,9 @@ public final class Game {
     static int bLevel(Own o,int kind){ return kind==0?o.walls:kind==1?o.barracks:kind==2?o.market:kind==3?o.keep:o.workshop; }
     public boolean upgrade(World.Poi p,int kind){ Own o=owned.get(p.id); if(o==null) return false; int c=upgradeCost(p,kind); int[] mc=matCost(kind,bLevel(o,kind)); if(gold<c||!canPay(mc)) return false; gold-=c; pay(mc);
         if(kind==0) o.walls++; else if(kind==1) o.barracks++; else if(kind==2) o.market++; else if(kind==3) o.keep++; else o.workshop++; say(p.name+" improved."); return true; }
+    public int homesCost(World.Poi p){ Own o=owned.get(p.id); if(o==null) return 0; return (int)(90*Math.pow(1.55,o.homes)*(1+p.level*0.2f)*(1f-0.05f*pk(Trees.T_FOREMAN))); }
+    public int[] homesMat(World.Poi p){ Own o=owned.get(p.id); int l=o==null?0:o.homes; return new int[]{0,12+8*l,6+5*l,0}; }
+    public boolean buildHomes(World.Poi p){ Own o=owned.get(p.id); if(o==null||o.homes>=6) return false; int c=homesCost(p); int[] mc=homesMat(p); if(gold<c||!canPay(mc)) return false; gold-=c; pay(mc); o.homes++; say(p.name+": new homes built ("+o.homes+"). More townsfolk may move in."); return true; }
     public int hasKeep(){ int n=0; for(Own o:owned.values()) if(o.keep>0) n++; return n; }
     public int crownCost(){ return 1500+ownedCount()*100; }
     public boolean canCrown(){ return !crowned&&ownedCount()>=6&&hasKeep()>0&&gold>=crownCost()&&canPay(crownMat()); }
@@ -1620,7 +1623,7 @@ public final class Game {
             JSONArray ts=new JSONArray(); for(Team t:teams){ JSONObject j=new JSONObject(); j.put("id",t.id);j.put("name",t.name);j.put("lead",t.leader!=null?roster.indexOf(t.leader):-1);j.put("order",t.order);j.put("stance",t.stance);j.put("tx",t.tx);j.put("tz",t.tz);j.put("x",t.x);j.put("z",t.z);j.put("tp",t.targetPoi==null?"":t.targetPoi);j.put("tt",t.targetTeam); j.put("cw",t.crew);
                 JSONArray hm=new JSONArray(),sm=new JSONArray(); for(Unit m:t.members){ if(m.kind==0) hm.put(roster.indexOf(m)); else { JSONArray a=new JSONArray(); a.put(m.cls);a.put(m.level);a.put((double)m.hp); a.put(m.spec); a.put(m.specLv); sm.put(a); } } j.put("h",hm); j.put("s",sm); ts.put(j); } o.put("teams",ts);
             JSONArray iv=new JSONArray(); for(Item it:inv) iv.put(it.toJson()); o.put("inv",iv);
-            JSONObject ow=new JSONObject(); for(Map.Entry<String,Own> e:owned.entrySet()){ Own w=e.getValue(); ow.put(e.getKey(),new JSONArray(new int[]{w.walls,w.barracks,w.market,w.keep,w.troops[1],w.troops[2],w.troops[3],w.workshop,w.special,Math.round(w.loy),w.sanctum,w.forge,w.harp,w.terra})); } o.put("owned",ow);
+            JSONObject ow=new JSONObject(); for(Map.Entry<String,Own> e:owned.entrySet()){ Own w=e.getValue(); ow.put(e.getKey(),new JSONArray(new int[]{w.walls,w.barracks,w.market,w.keep,w.troops[1],w.troops[2],w.troops[3],w.workshop,w.special,Math.round(w.loy),w.sanctum,w.forge,w.harp,w.terra,w.homes})); } o.put("owned",ow);
             StringBuilder ex=new StringBuilder(); for(Long k:explored){ ex.append(Long.toString(k>>32,36)).append(':').append(Long.toString((int)(long)k,36)).append(','); } o.put("explored",ex.toString());
             o.put("sb",new JSONObject(sabotaged)); o.put("lore",lore.save()); o.put("wx",weather.save()); o.put("wonders",wonders.save()); o.put("folk",folk.save()); o.put("lorek",lore.saveKnown()); o.put("cleared",new JSONArray(cleared)); o.put("hostile",new JSONArray(hostile)); return o.toString();
         }catch(Exception e){ return null; } }
@@ -1644,7 +1647,7 @@ public final class Game {
             for(Unit h:g.roster) if(h.team==null){ Team t=g.newTeam(h.name.split(" ")[0]+"'s Company"); g.addToTeam(t,h); t.leader=h; t.x=g.restX; t.z=g.restZ; }
             g.active=g.roster.get(Math.max(0,Math.min(g.roster.size()-1,o.optInt("act",0)))); if(g.active.team.leader==null) g.active.team.leader=g.active;
             JSONArray iv=o.getJSONArray("inv"); for(int i=0;i<iv.length();i++) g.inv.add(Item.fromJson(iv.getJSONObject(i)));
-            JSONObject ow=o.getJSONObject("owned"); for(Iterator<String> it=ow.keys();it.hasNext();){ String k=it.next(); JSONArray a=ow.getJSONArray(k); Own w=new Own(); w.walls=a.getInt(0);w.barracks=a.getInt(1);w.market=a.getInt(2);w.keep=a.getInt(3); if(a.length()>=7){ w.troops[1]=a.getInt(4);w.troops[2]=a.getInt(5);w.troops[3]=a.getInt(6);} if(a.length()>=8) w.workshop=a.getInt(7); if(a.length()>=9) w.special=a.getInt(8); if(a.length()>=10) w.loy=a.getInt(9); if(a.length()>=12){ w.sanctum=a.getInt(10); w.forge=a.getInt(11); } if(a.length()>=14){ w.harp=a.getInt(12); w.terra=a.getInt(13); } g.owned.put(k,w); }
+            JSONObject ow=o.getJSONObject("owned"); for(Iterator<String> it=ow.keys();it.hasNext();){ String k=it.next(); JSONArray a=ow.getJSONArray(k); Own w=new Own(); w.walls=a.getInt(0);w.barracks=a.getInt(1);w.market=a.getInt(2);w.keep=a.getInt(3); if(a.length()>=7){ w.troops[1]=a.getInt(4);w.troops[2]=a.getInt(5);w.troops[3]=a.getInt(6);} if(a.length()>=8) w.workshop=a.getInt(7); if(a.length()>=9) w.special=a.getInt(8); if(a.length()>=10) w.loy=a.getInt(9); if(a.length()>=12){ w.sanctum=a.getInt(10); w.forge=a.getInt(11); } if(a.length()>=14){ w.harp=a.getInt(12); w.terra=a.getInt(13); } if(a.length()>=15) w.homes=a.getInt(14); g.owned.put(k,w); }
             String ex=o.optString("explored",""); if(!ex.isEmpty()) for(String part:ex.split(",")){ if(part.isEmpty()) continue; String[] kv=part.split(":"); g.explored.add((Long.parseLong(kv[0],36)<<32)^(Integer.parseInt(kv[1],36)&0xffffffffL)); }
             JSONObject sbj=o.optJSONObject("sb"); if(sbj!=null){ Iterator<String> ki=sbj.keys(); while(ki.hasNext()){ String kk=ki.next(); g.sabotaged.put(kk,sbj.getInt(kk)); } } JSONArray cl=o.getJSONArray("cleared"); for(int i=0;i<cl.length();i++) g.cleared.add(cl.getString(i)); JSONArray ho=o.optJSONArray("hostile"); if(ho!=null) for(int i=0;i<ho.length();i++) g.hostile.add(ho.getString(i));
             Team at=g.active.team; if(at.x==0&&at.z==0){ at.x=g.restX; at.z=g.restZ; } g.materialize(at);
