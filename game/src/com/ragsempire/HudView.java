@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -97,6 +97,7 @@ public final class HudView extends View {
         // top centre
         float cx=W/2-u(60); rrect(c,cx-u(70),u(6),u(340),u(24),0x99101018,0x55ffffff);
         txt(c,g.title()+" · "+g.gold+"g · ♥"+g.potions+(g.starving?" · FAMINE":" · F"+(int)g.mat[0]+" T"+(int)g.mat[1]+" S"+(int)g.mat[2]+" I"+(int)g.mat[3]),cx-u(62),u(23),12,g.starving?0xffff6060:0xffe080); if(a!=null){ txt(c,Terrain.name(a.terr)+" · "+Terrain.TIP[a.terr].split("[.,:] ")[0]+(g.blessT>0?" · BLESSED "+(int)g.blessT+"s":"")+(g.weather.type!=Weather.CLEAR?" · "+g.weather.label():""),cx-u(62),u(37),11,g.blessT>0?0xffc080ff:Terrain.COLOR[a.terr]|0xff000000);
+        { String tl=g.folk.trackLine(); if(tl.length()>0) txt(c,"\u25b6 "+tl,cx-u(62),u(52),10,0xffa8d8ff); }
             Game.Ev ne=null; float nd=1e9f; for(Game.Ev e:g.events){ float dx=e.x-a.x,dz=e.z-a.z,d2=dx*dx+dz*dz; if(d2<nd){ nd=d2; ne=e; } } if(ne!=null){ float dx=ne.x-a.x,dz=ne.z-a.z; String[] dirs={"E","SE","S","SW","W","NW","N","NE"}; int di=((int)Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8; txt(c,"◆ "+Game.EV_NAME[ne.type]+" · "+(int)Math.sqrt(nd)+" m "+dirs[di]+(ne.type==Game.EV_RAID?(ne.sieging?"  SIEGE raiders "+ne.raidAlive+" / defenders "+ne.defAlive:(ne.march!=null?"  WARBAND: "+ne.raidAlive+" marching":"  ("+(int)ne.ttl+"s)")):""),cx-u(62),u(49),11,0xff000000|Game.EV_COLOR[ne.type]); } }
         { Game.Bounty tb=null; for(Game.Bounty b:g.bounties){ if(tb==null||(!b.done&&tb.done)) tb=b; } if(tb!=null&&screen==S_NONE){ String s=tb.done?"Bounty done: claim at a town board":(tb.type==0?tb.title+" "+tb.prog+"/"+tb.need:tb.title+" — "+dirText(g,tb.wx,tb.wz)); txt(c,s,W/2-u(60)+u(55),u(62),10,tb.done?0xffffd060:0xffc0ff90,Paint.Align.CENTER,true); } }
         String hint=g.hint(); txt(c,hint,W/2-u(60)+u(55),u(46),11,0xffffff,Paint.Align.CENTER,true);
@@ -191,6 +192,8 @@ public final class HudView extends View {
         case S_LORE: drawLore(c,g); break;
         case S_GAMES: drawGames(c,g); break;
         case S_WONDER: drawWonders(c,g); break;
+        case S_FOLK: drawFolk(c,g); break;
+        case S_JOURNAL: drawJournal(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -228,7 +231,7 @@ public final class HudView extends View {
     void drawParty(Canvas c,Game g){
         panel(c,"Party & Squads",true); float x=u(24),y=u(52);
         final Game.Team ptm=g.playerTeam(); for(int i=0;i<5;i++){ final int k=i; boolean ok=g.stanceOk(i); button(c,x+i*u(76),y,u(72),u(32),Game.STANCE_NAME[i].replace("Shield Wall","Wall"),!ok?0x66333333:ptm!=null&&ptm.stance==i?0xcc2a8a4a:0xcc3a4a6a,()->{ if(ptm==null) return; if(!g.stanceOk(k)) showToast(k==3?"Learn Silent Company (Shadow tree) to unlock":"Learn Shield Wall (Warcraft tree) to unlock"); else ptm.stance=k; }); }
-        txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x+u(390),y+u(21),13,0xffe080); button(c,W-u(170),y,u(146),u(32),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); });
+        txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x+u(390),y+u(21),13,0xffe080); button(c,W-u(170),y,u(146),u(32),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); }); button(c,W-u(170),y+u(36),u(146),u(32),"Quest Journal"+(g.folk.act.isEmpty()?"":" ("+g.folk.act.size()+")"),0xcc7a5a2a,()->open(S_JOURNAL));
         listBegin(u(92)); float ly=listRect.top-scroll,rowH=u(108); c.save(); c.clipRect(listRect);
         for(int i=0;i<g.roster.size();i++){ final Game.Unit h=g.roster.get(i); final int idx=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
             rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls];
@@ -330,6 +333,36 @@ public final class HudView extends View {
             if(vis(y,u(34))) button(c,x,y,u(240),u(32),"Restore natural land (500g)",0xcc7a5a3a,()->{ String r=wd.terraBlock(p2,-1); if(r!=null) showToast(r); else wd.terraform(p2,-1); }); y+=u(44); }
         c.restore(); listEnd(y+scroll-listRect.top);
     }
+    // ---- v108 people, quests and companions ----
+    float questCard(Canvas c,final Game g,final Folk.Q q,float x,float y,float w,final boolean anywhere){
+        final Folk f=g.folk; int st=f.state(q);
+        if(st==2){ txt(c,"\u2713 "+q.title,x+u(8),y+u(12),11,0xff7a8a7a); return y+u(18); }
+        final Folk.Active a=f.act.get(q.id); y+=u(4);
+        txt(c,q.title+(q.who!=Folk.WHO_ANY?"   ["+f.whoText(q)+"]":"")+"   (Lv "+q.minLv+")",x+u(8),y+u(12),13,st==1?0xff9ad0ff:0xffffd24a); y+=u(20);
+        if(st==0){ y=wrap(c,q.offer,x+u(8),y,w-u(16),10)+u(2); y=wrap(c,"Reward: "+f.rewardText(q),x+u(8),y,w-u(16),10)+u(4); final String bl=f.acceptBlock(q); if(vis(y,u(36))) button(c,x+u(8),y,u(150),u(32),bl==null?"Accept":bl.length()>22?bl.substring(0,22)+"..":bl,bl==null?0xcc3a6a4a:0x88444444,()->{ String r=f.acceptBlock(q); if(r!=null) showToast(r); else f.accept(q); }); y+=u(38); }
+        else { for(int i=0;i<q.objs.length;i++){ boolean ok=f.progress(a,i)>=q.objs[i].n; txt(c,(ok?"\u2713 ":"\u2022 ")+f.objLine(a,i),x+u(14),y+u(11),10,ok?0xff90e090:0xffddddee); y+=u(15); }
+            boolean ready=f.complete(a); if(vis(y,u(36))){ button(c,x+u(8),y,u(150),u(32),ready?"Turn in":"Not finished",ready?0xcc3a6a4a:0x88444444,()->{ if(!f.complete(a)) showToast("Not finished yet"); else f.turnIn(q.id); }); button(c,x+u(166),y,u(110),u(32),"Abandon",0xcc7a3a3a,()->f.abandon(q.id)); } y+=u(38); }
+        return y+u(6); }
+    void drawFolk(Canvas c,Game g){
+        final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } final Folk f=g.folk; panel(c,"People of "+p2.name,false); button(c,W-u(104),u(18),u(80),u(34),"Back",0xcc7a3a3a,()->open(S_HUB));
+        listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        for(final Folk.Npc n:f.npcsAt(p2)){ txt(c,n.name+" — "+n.title,x,y+u(14),15,0xffffd24a); y+=u(24); y=wrap(c,"\""+n.greet+"\"",x+u(6),y,w-u(12),10)+u(6);
+            boolean any=false; for(Folk.Q q:Folk.QUESTS){ if(!q.npc.equals(n.id)) continue; if(f.state(q)==0&&q.prev!=null&&!f.done.contains(q.prev)) continue; y=questCard(c,g,q,x,y,w,false); any=true; }
+            if(n.hero!=null){ final Folk.Hero hd=Folk.HBY.get(n.hero); if(f.canAsk(hd)){ y=wrap(c,hd.name+" is ready to join you. "+hd.blurb,x+u(6),y,w-u(12),10)+u(2); final String jb=f.joinBlock(hd); if(vis(y,u(36))) button(c,x+u(6),y,u(220),u(32),jb==null?"Invite "+hd.name.split(" ")[0]+" to join":jb,jb==null?0xcc3a6a4a:0x88444444,()->{ String r=f.joinBlock(hd); if(r!=null) showToast(r); else f.join(hd); }); y+=u(38); any=true; }
+                else { y=wrap(c,"Finish "+n.name.split(" ")[0]+"'s tasks and "+hd.name.split(" ")[0]+" may walk with you.  "+Folk.PASSIVE[hd.passive],x+u(6),y,w-u(12),9)+u(4); } }
+            if(!any) { txt(c,"Nothing more to ask of you for now.",x+u(6),y+u(10),10,0xff888888); y+=u(16); } y+=u(14); }
+        c.restore(); listEnd(y+scroll-listRect.top); }
+    void drawJournal(Canvas c,Game g){
+        final Folk f=g.folk; panel(c,"Quest Journal",true); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        txt(c,"Active "+f.act.size()+"/8   ·   Completed "+f.done.size()+"/"+Folk.QUESTS.size()+"   ·   Companions "+f.joined.size()+"/"+Folk.HEROES.size(),x,y+u(12),12,0xffe0e0ff); y+=u(26);
+        if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }
+        for(Folk.Active a:new ArrayList<>(f.act.values())) y=questCard(c,g,a.q,x,y,w,true);
+        txt(c,"Companion quests (only that companion can finish them)",x,y+u(14),13,0xffffd24a); y+=u(24); boolean any=false;
+        for(Folk.Q q:Folk.QUESTS){ if(!q.npc.startsWith("@")||f.state(q)!=0) continue; if(f.acceptBlock(q)!=null&&!f.joinedHero(q.npc.substring(1))) continue; y=questCard(c,g,q,x,y,w,true); any=true; }
+        if(!any){ txt(c,"Recruit the unique companions to unlock their personal quests.",x,y+u(10),10,0xff999999); y+=u(20); }
+        y+=u(8); txt(c,"Unique companions",x,y+u(14),13,0xffffd24a); y+=u(24);
+        for(Folk.Hero hd:Folk.HEROES){ boolean j=f.joined.contains(hd.id); boolean r=f.unlocked.contains(hd.id); txt(c,(j?"\u2713 ":r?"! ":"\u2022 ")+hd.name+" ("+Defs.CLASS[hd.cls].name+") — "+(j?"with you":r?"ready to join (find "+hd.name.split(" ")[0]+")":"find them in "+(f.home(Folk.NBY.get(hd.id))==null?"the realm":f.home(Folk.NBY.get(hd.id)).name)),x,y+u(10),10,j?0xff90e090:r?0xffffd24a:0xffbbbbbb); y+=u(15); }
+        c.restore(); listEnd(y+scroll-listRect.top); }
     void drawBnt(Canvas c,Game g){
         final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } panel(c,"Bounty Board — "+p2.name,true); float x=u(24),y=u(52);
         txt(c,"Active "+g.bounties.size()+"/"+g.bountyCap()+"  ·  Renown: "+Game.TIER_NAME[g.renownTier()]+" ("+g.renown+")  ·  Pay +"+(int)((g.bountyBonus()-1)*100)+"%  ·  Gold "+g.gold,x,y+u(8),11,0xffe080);
@@ -559,6 +592,7 @@ public final class HudView extends View {
                 String pb=g.naumachiaBlock(p2,true); items.add(new Object[]{"Prize match: board and capture "+g.sea.prizeName()+" — "+g.prizeMatchCost(p2)+"g",pb==null?0xcc8a6a1a:0x88444444,(Runnable)()->{ String why=g.naumachiaBlock(p2,true); if(why!=null) showToast(why); else if(g.startArena(p2,true,true)) open(S_NONE); }}); } }
         if(p2.type==World.T_RUIN&&own){ String db=g.delveBlock(p2); items.add(new Object[]{"Delve the depths — 5 floors (done: "+g.delves+")",db==null?0xcc3a5a7a:0x88444444,(Runnable)()->{ String why=g.delveBlock(p2); if(why!=null) showToast(why); else if(g.startDelve(p2)) open(S_NONE); }}); }
         if(town) items.add(new Object[]{"Tavern rumour — "+g.rumorCost()+"g",g.gold>=g.rumorCost()?0xcc4a3a6a:0x88444444,(Runnable)()->{ if(!g.buyRumor()) showToast(g.gold<g.rumorCost()?"Not enough gold":"Nothing new to hear"); else showToast("Rumour marked on the Atlas"); }});
+        { int fn=g.folk.npcsAt(p2).size(); if(fn>0) items.add(new Object[]{"People of "+p2.name+" ("+fn+")"+(g.folk.attention(p2)?" !":""),0xcc7a5a2a,(Runnable)()->open(S_FOLK)}); }
         if(own) items.add(new Object[]{"Great Towers (HARP / Terraform)",0xcc4a3a7a,(Runnable)()->open(S_WONDER)});
         if(town) items.add(new Object[]{"Tavern games (dice, arm-wrestling)",0xcc6a3a5a,(Runnable)()->{ g.tavern.reset(); open(S_GAMES); }});
         if(town) items.add(new Object[]{"Bounty Board"+(g.bounties.isEmpty()?"":" ("+g.bounties.size()+" active)"),0xcc7a4a2a,(Runnable)()->open(S_BNT)});
