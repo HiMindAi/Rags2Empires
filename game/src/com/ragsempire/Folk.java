@@ -57,7 +57,19 @@ public final class Folk {
         "cael|Brother Cael|Mountain Monk|1|5|V|Be still. The mountain does not hurry, and it has never been late.",
         "elowen|Elowen Brightwater|Druid of the Spring|1|5|V|The river told me your name before the wind carried you here.",
         "corin|Corin Vale|Duelling Master|2|6|T|Steel is a conversation. Most people only know how to shout.",
-        "zephyra|Zephyra Quill|Storm-Sorceress|3|7|T|Lightning is simply the sky making up its mind."
+        "zephyra|Zephyra Quill|Storm-Sorceress|3|7|T|Lightning is simply the sky making up its mind.",
+        "marta|Widow Marta Quill|Lighthouse-Keeper's Widow|1|5|TV|The lamp has been dark since the night he did not come home.",
+        "silas|Silas Penny|Fugitive Coiner|1|5|T|Quiet. If anyone asks, I make spoons.",
+        "ottilie|Ottilie Gray|Plague Nurse|0|4|V|Wash your hands. Then wash them again. Then we can talk.",
+        "kaspar|Kaspar of the Fallen House|Last Heir of a Melted Crown|2|6|T|I carry a name that nobody alive is allowed to say aloud.",
+        "agnes|Abbess Agnes|Troubled Abbess|1|5|V|The bells ring at midnight. We have no bell-ringer. We have not had one for forty years.",
+        "thorn|Thorn Reedwhistle|Reluctant Poacher|0|4|V|I do not poach. I... borrow, from the forest. Without asking.",
+        "ilsa|Ilsa Frostbrook|Daughter of the Ice-Witch|2|6|V|It has been winter in my house for nine years. I would like it to stop.",
+        "gunnar|Gunnar Two-Axes|Rival of the Arena|1|5|T|Face me in the sand, friend, and we will see who is the legend.",
+        "perrin|Perrin Dovecote|Royal Messenger|2|6|TV|I have one letter left to deliver, and a very good reason to keep it.",
+        "wulfric|Old Wulfric|Last of the Border Guard|2|6|V|Sit. The war ended forty years ago. Nobody told my knees.",
+        "sabine|Sabine Lacewing|Runaway Bride|1|5|TV|If a tall man in a green coat asks, you never met me. I will make it worth it.",
+        "tobias|Tobias Thimble|Travelling Puppeteer|0|6|TV|Gather round! Gather round! A show in three acts, and a dragon with real teeth!|W"
     };
     static final String[] HERO_DATA={
         // id|name|title|cls|passive|weapon|blurb|personal quest id
@@ -74,7 +86,9 @@ public final class Folk {
         "cael|Brother Cael|Mountain Monk|11|7|Staff of Still Water|A monk who learned stillness on a cold peak. Takes much less damage.|p_cael",
         "elowen|Elowen Brightwater|Druid of the Spring|14|1|Heartwood Crook|A druid whose wounds close like water. Constantly regenerates health.|p_elowen",
         "corin|Corin Vale|Duelling Master|15|6|Vale's Needle|A duellist who has never lost a fair fight. Deals much more damage.|p_corin",
-        "zephyra|Zephyra Quill|Storm-Sorceress|16|8|Stormcaller's Rod|A sorceress with the weather in her sleeves. Rune mana returns faster.|p_zephyra"
+        "zephyra|Zephyra Quill|Storm-Sorceress|16|8|Stormcaller's Rod|A sorceress with the weather in her sleeves. Rune mana returns faster.|p_zephyra",
+        "kaspar|Kaspar of the Fallen House|Last Heir|5|3|Crownless Blade|A paladin-prince with no kingdom and a heavy name. His hide reflects part of the damage he takes.|p_kaspar",
+        "sabine|Sabine Lacewing|Runaway Bride|4|6|Wedding-Day Stiletto|A rogue in a ruined wedding dress who stabs first. Deals much more damage.|p_sabine"
     };
     // qid|labelA|effA|textA|labelB|effB|textB (effects: D honour/shame, G gold, X xp, P potions)
     static final String[] CHOICE_DATA={
@@ -95,7 +109,19 @@ public final class Folk {
         "luc2|Ask the dead to rest|D3|The wraiths fade, whispering your name.|Bind the wraiths' knowledge|X3,D-3|Lucan binds their secrets. The air around you is a little colder.",
         "cae2|Meditate over the fallen|D3|You say a quiet word over the beasts. Cael bows.|Sell the trophies|G180|The pelts and fangs fetch a good price.",
         "oda3|Share the map with everyone|D3|Copies sell cheap. Travellers sing your name.|Sell the map to the highest bidder|G300,D-1|A rich merchant buys it. The poor go without.",
-        "mor2|Burn the ledger after reading|D2|You burn it. Some names will sleep easy tonight.|Keep it for leverage|G140,D-2|The ledger will serve you again. Names are currency."
+        "mor2|Burn the ledger after reading|D2|You burn it. Some names will sleep easy tonight.|Keep it for leverage|G140,D-2|The ledger will serve you again. Names are currency.",
+        "mta3|Tell her he died a hero|D3,Fmarta_kind|She weeps and smiles together. 'That is how I will remember him.'|Tell her the truth|X3,Fmarta_truth|She is silent a long time. 'Then I will know him better than I did.'",
+        "sil3|Help him flee the realm|G-100,D2,Fsilas_free|Silas presses a bag of coins into your hand. 'Not enough. Never enough.'|Turn him in for the reward|G250,D-3,Fsilas_turned|The bailiffs take him quietly. He does not look back.",
+        "ott3|Share the cure freely|G-120,D5,Fott_free|Ottilie spreads the cure through the valley without a word about money.|Sell the cure dear|G300,D-4,Fott_sold|The coin is heavy. So is the silence in the street.",
+        "kas3|Crown Kaspar as your steward|D4,Fkaspar_steward|Kaspar kneels on the stronghold's steps. 'A crown to serve, not to wear.'|Keep the stronghold's crown for yourself|G300,D-3,Fkaspar_taken|You take the crown. Kaspar turns away, without a word.",
+        "agn3|Lay the ghost to rest|D4,Fagnes_rest|The abbot's ghost whispers a thank you and fades into the dawn.|Bind the ghost to the abbey|X3,G150,D-2,Fagnes_bound|The ghost stands at the gate, silent and obedient. Agnes does not meet your eyes.",
+        "tho3|Give the meat to the poor|D2,Ftho_poor|The parish eats well. No one asks whose stag it was.|Give the antlers to the lord|G220,D-2,Ftho_lord|The lord pays well, and forgets he ever had a poacher.",
+        "ils3|Break the curse|D4,Filsa_break|The ice shatters. Ilsa's magic is gone, and she is free.|Bind the winter to serve|X4,Filsa_bind|The winter kneels. Ilsa wears a crown of frost she did not ask for.",
+        "gun3|Throw the last round|D3,G-100,Fgun_spare|Gunnar wears the belt. He knows what you did. He says nothing.|Win it fair|X3,G150,Fgun_win|The belt is yours. Gunnar's grin does not reach his eyes.",
+        "per3|Deliver the letter sealed|D3,Fperrin_seal|Perrin breathes out slowly. 'Thank you. Some secrets keep a world together.'|Read it and sell the secret|G320,D-3,Fperrin_read|The secret sells at a very good price. Perrin does not ask what you did.",
+        "wul3|Give him a hero's burial|G-150,D4,Fwulfric_burial|The banner is laid with the fallen. Wulfric salutes it, and you.|Sell the banner to a collector|G260,D-3,Fwulfric_sold|A rich man hangs it over his hearth. Wulfric never speaks of it again.",
+        "sab3|Burn the contract|D3,Fsabine_burn|The contract burns green and curls to ash. Sabine laughs until she cries.|Keep it as leverage|G200,D-2,Fsabine_keep|She folds it into her bodice. 'A knife in a drawer is still a knife.'",
+        "tob3|Perform for the poor|D3,Ftobias_free|The poor quarter has never had a better night.|Perform for the king's purse|G250,D-1,Ftobias_paid|The purse is heavy. The poor quarter hears about it."
     };
     public static final HashMap<String,String[]> CHOICE=new HashMap<>(); static{ for(String c:CHOICE_DATA){ String[] f=c.split("\\|"); CHOICE.put(f[0],f); } }
     static final String[] QUEST_DATA_MARK={};
@@ -207,7 +233,69 @@ public final class Folk {
         "p_corin|@corin|Unbeaten|8||hero:Corin Vale|A:6|g8 x8 i4 s|'Let me win six arena rounds without a single loss.'|'Six. Not a scratch. I may retire. Or I may not.'",
         "zep1|zephyra|Static in the Air|4||any|S:30|g5 x5|'Cast thirty Rune or Tech abilities. The storm needs a spark.'|'Do you feel that? The sky is listening.'",
         "zep2|zephyra|Weather Eye|7|zep1|any|K:WYVERN:2;S:60|g7 x7 hzephyra|'Two wyverns and sixty spells, and I will ride the storm with you.'|'The storm approves. Let us go.'",
-        "p_zephyra|@zephyra|The Eye of the Storm|9||hero:Zephyra Quill|S:100|g8 x8 i4 s|'A hundred spells, and I will make the thunder bow.'|'The thunder bowed. Now it is simply loud.'"
+        "p_zephyra|@zephyra|The Eye of the Storm|9||hero:Zephyra Quill|S:100|g8 x8 i4 s|'A hundred spells, and I will make the thunder bow.'|'The thunder bowed. Now it is simply loud.'",
+        "mta1|marta|The Last Lamp|2||any|K:SKELETON:6|g3 x3|'My Anders kept the harbour light for thirty years. Now the drowned walk the shore beneath it and the lamp has gone dark. Lay six of them to rest, so I can climb the tower again.'|'The shore is quiet. I can hear the sea without flinching. Thank you.'",
+        "mta2|marta|The Wreckers|3|mta1|any|N:2|g4 x4 p2|'The night Anders vanished, a false light was shown on the rocks. Wreckers, I am sure of it. Sink two ships that fly their colours and I will show you what I found in his things.'|She unfolds a stained map. 'He was hunting them. He never told me.'",
+        "mta3|marta|The Captain's Ring|5|mta2|any|KB:1|g5 x5 i3|'Their captain wears my husband's ring. Bring it to me, and the truth of what happened out there.'|She turns the ring over and over. 'Tell me what you learned. All of it.'",
+        "mta4a|marta|A Light for Anders|6|flag:marta_kind|any|M:1:40|g6 x6 i3 d3|'Then let his lamp burn bright. Forty timber for a new lantern frame, and the sea will know a hero kept this light.'|The lamp blazes across the water. Sailors will call it Anders' Light for a hundred years.",
+        "mta4b|marta|The Debt of Anders|6|flag:marta_truth|any|G:200;K:BANDIT:10|g7 x7 i4|'He was a wrecker once, and he tried to stop. I will not hide it. Pay two hundred in damages to the families and silence the last of his old crew.'|'The families will know he tried to make it right. It is enough. It has to be.'",
+        "sil1|silas|Dies and Dye|2||any|M:3:10|g2 x2|'A man in my trade needs good iron and a better excuse. Ten iron, no questions, and I will make it worth your while.'|He grins with half his teeth. 'Good iron. Almost as good as the real thing.'",
+        "sil2|silas|The Crown's Collectors|3|sil1|any|K:BANDIT:8|g4 x4|'The king's collectors hunt me with hired blades. Eight of them dead and I can breathe again.'|'Eight fewer sets of boots outside my window. A fine night.'",
+        "sil3|silas|A Perfect Penny|5|sil2|any|V:FORT|g5 x5 i2|'My last batch must be spent in a place that will not look twice. Carry it to a fort and see whether the soldiers' wine is paid for with my silver.'|'They took it without a glance! I am an artist!'",
+        "sil4a|silas|The Long Road|6|flag:silas_free|any|T:4|g5 x5 i3 d3|'Walk the roads with me through four lands, and see me safely across the border.'|'Free. Free! I am going to open a bakery.'",
+        "sil4b|silas|Blood Money|6|flag:silas_turned|any|KA:25|g6 x6 i3|'His friends want blood for the arrest. Twenty-five of them will find you before you leave this town.'|'The last of them is down. The reward is yours, and so is whatever comes after.'",
+        "ott1|ottilie|Linen and Broth|1||any|M:0:25|g2 x2 p2|'Twenty-five portions of food for the sickroom. The fever does not care that the larder is bare.'|'They will eat tonight. Thank you.'",
+        "ott2|ottilie|The Fever Beasts|3|ott1|any|K:WOLF:8|g3 x3|'The sick draw wolves in from the hills. Eight of them dead, and I can leave the door open for the air.'|'Open windows. At last.'",
+        "ott3|ottilie|The Sickroom Herb|4|ott2|any|V:RUIN|g4 x4 i2|'An old herbal grows in a ruin I cannot reach. Go and find the ruin; I will tell you the herb when you are there.'|'You have found it! The cure is ours.'",
+        "ott4a|ottilie|The Whole Valley|5|flag:ott_free|any|H:6|g5 x5 i3 p4 d3|'Now the whole valley is mending, and hungry. Six beasts, so the cured may eat.'|'You gave the valley its life back twice.'",
+        "ott4b|ottilie|Bought Silence|5|flag:ott_sold|any|KA:20|g6 x6 i3|'The poor know you sold the cure. Twenty of their angriest fighters will find you before long.'|'The streets are quiet. I do not like how quiet.'",
+        "kas1|kaspar|A Name Without a Land|3||any|V:FORT|g3 x3|'I was heir to a crown they melted down. Scout a fort for me; I want to see whose banner flies there now.'|'Not mine. It never is. Thank you for looking.'",
+        "kas2|kaspar|Old Loyalties|5|kas1|any|K:BANDIT:12|g4 x4 i2|'My father's guards turned to banditry when the crown fell. Twelve of them dead, and let it be quick for them.'|'They were good men once. May they rest.'",
+        "kas3|kaspar|The Pretender's Banner|7|kas2|any|C:0:1|g6 x6 i3|'Take one stronghold in the old crown's name. Prove it can be done.'|'A stronghold, and a crown within reach. I never dared to hope.'",
+        "kas4a|kaspar|The Steward's Oath|8|flag:kaspar_steward|any|O:2|g8 x8 i4 hkaspar d3|'Hold two holdings, and I will kneel to you as steward and sword. I would rather serve a good crown than wear a bad one.'|He kneels in the dust. 'My blade is yours, my liege.'",
+        "kas4b|kaspar|Exile's Wrath|8|flag:kaspar_taken|any|KB:2|g7 x7 i4|'He has gone, in the night, with half the garrison. Two great beasts at the gates are all that remain of his oath.'|'No one to guard the walls but you. I hope the crown was worth it.'",
+        "agn1|agnes|Midnight Bells|2||any|K:SKELETON:8|g3 x3|'The bells ring at midnight and the dead come down from the hill to listen. Eight of them, laid back in their graves, and the nuns may sleep.'|'The bells are silent. Sleep, at last.'",
+        "agn2|agnes|The Bell-Ringer's Grave|4|agn1|any|D:1|g4 x4 i2|'Our bell-ringer was buried in the ruin below the hill. Delve it, all the way, and learn what he wanted.'|'He wanted to be remembered. And to be forgiven.'",
+        "agn3|agnes|The Abbot's Ghost|6|agn2|any|K:WRAITH:3|g5 x5 i3|'The abbot's ghost rings the bell. He walks with three others, and they will not be reasoned with. Three of them, if you can.'|'The last one whispered a name. Mine.'",
+        "agn4a|agnes|A Blessing for the Wood|7|flag:agnes_rest|any|T:3|g6 x6 i3 d3|'Walk three different lands with this blessing, and let the dead go quietly.'|'The land is quieter. So is the abbey.'",
+        "agn4b|agnes|The Warden's Chains|7|flag:agnes_bound|any|S:20|g7 x7 i4|'A bound ghost must be fed with working. Twenty spells will do.'|'He guards the gate now, in silence. I do not ask what it costs him.'",
+        "tho1|thorn|Empty Pots|1||any|H:6|g2 x2 p2|'My children have not seen meat in a month. Six beasts, and not a word to the warden.'|'They ate like lords. Thank you.'",
+        "tho2|thorn|The Landlord's Dogs|3|tho1|any|KA:12|g3 x3|'The landlord's men set dogs on poachers. Twelve of them, and I might sleep.'|'The dogs ran off. So did their masters.'",
+        "tho3|thorn|The Lord's White Stag|5|tho2|any|KB:1|g5 x5 i3|'There is a white stag the lord keeps for himself. Bring it down, and the whole parish will feast.'|'It is magnificent. And enormous. And already cooking.'",
+        "tho4a|thorn|Feast Day|6|flag:tho_poor|any|F:10|g4 x4 i2 d3|'We will need fish for the feast. Ten of them, and the whole parish eats.'|'The best feast in living memory.'",
+        "tho4b|thorn|A Place at the Table|6|flag:tho_lord|any|G:150|g5 x5 i3|'The lord has forgiven me, for a fee. A hundred and fifty gold would make my pardon legal.'|'Legal! I am a legal man! I will not know what to do.'",
+        "ils1|ilsa|Frost on the Hearth|3||any|T:2|g3 x3|'The curse began at the edge of the world. Walk two kinds of land and bring back what you find.'|'Frost in your boots. It matches the frost in my kitchen.'",
+        "ils2|ilsa|The White Wyrm|6|ils1|any|K:WYVERN:1|g6 x6 i3|'My mother's familiar still hunts the pass. Slay the wyrm and the winter weakens.'|'It fell, and the snow stopped for a whole minute. I wept.'",
+        "ils3|ilsa|The Heart of Winter|8|ils2|any|S:30|g7 x7 i4|'Thirty spells at the heart of the curse, to weaken it. Then you must choose what becomes of the winter.'|'The ice is cracking. It is waiting for your answer.'",
+        "ils4a|ilsa|Thaw|9|flag:ilsa_break|any|M:1:60|g8 x8 i4 d3|'Sixty timber for the first fire this house has had in nine years.'|'The hearth is warm. I did not think I would live to feel it.'",
+        "ils4b|ilsa|Winter's Price|9|flag:ilsa_bind|any|K:WRAITH:6|g8 x8 i4|'A bound winter demands payment. Six wraiths, drawn out of the cold, will keep it content.'|'The winter obeys. I am not sure that is better.'",
+        "gun1|gunnar|Sand and Sorrow|2||any|A:1|g3 x3|'Win a round in the arena, and we will talk about a rematch. I do not duel nobodies.'|'You can fight. That will do for a start.'",
+        "gun2|gunnar|The Rematch|4|gun1|any|A:2|g4 x4 i2|'Two more rounds. Make them count. The crowd is watching, and so am I.'|'Now THAT was a fight.'",
+        "gun3|gunnar|The Champion's Belt|7|gun2|any|A:4|g6 x6 i3|'Four rounds, one belt, and a final bout against me. Come. Prove it.'|He grins through a split lip. 'Yours. Fairly. Or was it?'",
+        "gun4a|gunnar|Brother at Arms|8|flag:gun_spare|any|KA:30|g7 x7 i4 d3|'A man who lets his rival keep his pride is a rare thing. Fight beside me against thirty of anything that crawls.'|'We make a fine pair, you and I.'",
+        "gun4b|gunnar|A Grudge Settled|8|flag:gun_win|any|KB:2|g7 x7 i4|'I am not done. Two great beasts, and I will say I was beaten by the best.'|'Beaten, and by the best. I will live with it.'",
+        "per1|perrin|Undelivered|3||any|V:CAMP|g3 x3|'My last letter is for a man in an enemy camp. Find the camp, and let me know whether he lives.'|'Alive! In the worst possible place, but alive.'",
+        "per2|perrin|The Sealed Letter|5|per1|any|V:FORT|g4 x4 i2|'He has moved to a fort. Ride there and ask whether the letter is still wanted.'|'Still wanted, and urgent. Of course it is.'",
+        "per3|perrin|What the Letter Said|7|per2|any|I:1|g6 x6 i3|'The garrison has the letter. Slip in, find it, and bring it back unread. Or not.'|He turns it over, not looking at the seal. 'And now the question.'",
+        "per4a|perrin|A Reply|8|flag:perrin_seal|any|T:4|g7 x7 i3 d3|'Carry the reply across four lands, and the debt is wiped.'|'Delivered. For the first time in thirty years I have nothing left in my bag.'",
+        "per4b|perrin|Hush Money|8|flag:perrin_read|any|K:BANDIT:12|g8 x8 i4|'The letter's owner has hired twelve to find whoever read it. Make sure none of them can say so.'|'No one knows. No one. Good.'",
+        "wul1|wulfric|The Ford at Dunmere|3||any|K:ORC:8|g3 x3|'Eight orcs, to remember the ford. I have not killed one in forty years, and I miss it.'|'A good day. Better than I had hoped.'",
+        "wul2|wulfric|Brothers Under the Hill|5|wul1|any|C:1:1|g5 x5 i2|'My regiment died in a lair under the hill. Clear it, so they can be buried properly.'|'Quiet now. Quiet at last.'",
+        "wul3|wulfric|The Bannerman's Grave|7|wul2|any|O:1|g6 x6 i3|'Hold a holding of your own, and I will give you the banner. A flag is only worth carrying if there is land beneath it.'|He lays the faded banner in your hands. 'What will you do with it?'",
+        "wul4a|wulfric|Last Muster|8|flag:wulfric_burial|any|KA:40|g7 x7 i4 d3|'Forty enemies, in the old regiment's name. Let the dead see the line hold.'|'The line holds. Rest, boys.'",
+        "wul4b|wulfric|Empty Hands|8|flag:wulfric_sold|any|G:100|g6 x6 i3|'I have nothing left to give. A hundred gold for an old man's rent, and we are even.'|'Even. I suppose that is something.'",
+        "sab1|sabine|Wedding Bells|2||any|K:BANDIT:6|g3 x3|'My betrothed hires men to drag me back to the altar. Six of them dead, and I will run again, quicker.'|'You are better than any bodyguard I ever bought.'",
+        "sab2|sabine|A Borrowed Name|4|sab1|any|G:150|g4 x4 i2|'A hundred and fifty gold buys a new name and a forger who will not talk.'|'Sabine Lacewing. It suits me. It is even mostly legal.'",
+        "sab3|sabine|The Betrothed|6|sab2|any|I:1|g6 x6 i3|'He keeps our marriage contract in his keep. Slip into his garrison and bring it to me.'|She weighs the paper in her hand. 'Burn it, or keep it? Tell me.'",
+        "sab4a|sabine|A Free Woman|7|flag:sabine_burn|any|T:3|g7 x7 i4 hsabine d3|'Walk three lands with me, and see what it means to have no master. And I would be honoured to walk beside you.'|'No one owns me. Not him, not you. But I choose you.'",
+        "sab4b|sabine|Blackmail Pays|7|flag:sabine_keep|any|K:DMAGE:3|g8 x8 i4|'His court mages want the contract back. Three of them will not trouble me again.'|'Leverage is a lovely thing. Cold, but lovely.'",
+        "p_kaspar|@kaspar|The Line Restored|8||hero:Kaspar of the Fallen House|C:0:2|g8 x8 i4 s|'Let me lead two assaults in my father's name, so the line is worthy of its sword.'|'The line stands. For the first time in a generation, I can say it without lowering my voice.'",
+        "p_sabine|@sabine|No One's Bride|7||hero:Sabine Lacewing|I:5|g8 x8 i4 s|'Let me slip into five garrisons alone, so I know I can do it without you.'|'Five keeps and not one alarm. I am enjoying this.'",
+        "tob1|tobias|The Dragon Puppet|1||any|M:1:20|g2 x2|'The dragon needs a frame of good timber. Twenty timber, a dab of paint, and there will be a show.'|'It breathes! Well, a bellows breathes. Close enough.'",
+        "tob2|tobias|A Tough Crowd|3|tob1|any|K:GOBLIN:10|g3 x3|'Goblins heckle from the back and throw rotten fruit. Ten of them dead and I can finish act two.'|'Applause! Without fruit!'",
+        "tob3|tobias|The Royal Command|5|tob2|any|A:2|g5 x5 i2|'The Arena Master wants a show between bouts. Win two rounds yourself, and I will have my audience.'|'The crowd is delighted. So is the Master. So is my purse.'",
+        "tob4a|tobias|A Free Show|6|flag:tobias_free|any|S:12|g4 x4 i2 d3|'Cast twelve spells in the village square, so the children have fireworks.'|'The children are screaming with joy. It is the best sound in the world.'",
+        "tob4b|tobias|Encore|6|flag:tobias_paid|any|W:3|g5 x5 i3|'The king demands an encore with real wonders. Craft three Runes or Techs for the finale.'|'The king clapped. Once. That is practically a standing ovation.'"
     };
     public static final ArrayList<Npc> NPCS=new ArrayList<>(); public static final ArrayList<Q> QUESTS=new ArrayList<>(); public static final ArrayList<Hero> HEROES=new ArrayList<>();
     static final HashMap<String,Q> QBY=new HashMap<>(); static final HashMap<String,Npc> NBY=new HashMap<>(); static final HashMap<String,Hero> HBY=new HashMap<>();
@@ -237,7 +325,7 @@ public final class Folk {
         if(c.isEmpty()){ p=g.world.nearestPoi(0,0,4000); } else { int best=Integer.MAX_VALUE; int start=Math.abs((int)((n.id.hashCode()*31L+g.world.seed)%c.size())); for(int k=0;k<c.size();k++){ World.Poi q=c.get((start+k)%c.size()); int cnt=0; for(World.Poi o:homes.values()) if(o==q) cnt++; if(cnt<best){ best=cnt; p=q; if(cnt==0) break; } } }
         if(p!=null) homes.put(n.id,p); return p; }
     // ---------- 3D figures and map markers ----------
-    static final String CLS_MAP="pip:0,brenna:8,aldric:13,vesna:10,oswin:3,ketil:12,dagny:7,salla:9,gravedigger:6,isolde:5,nettle:14,tam:0,theo:3,maren:8,nadir:18,hob:17,mirel:4,bram:1,corvin:1,ysolde:14,gorm:7,fenn:11,oda:9,varric:1,lenka:9,quill:12,mord:4";
+    static final String CLS_MAP="marta:8,silas:4,ottilie:8,agnes:8,thorn:9,ilsa:3,gunnar:7,perrin:4,wulfric:13,tobias:12,pip:0,brenna:8,aldric:13,vesna:10,oswin:3,ketil:12,dagny:7,salla:9,gravedigger:6,isolde:5,nettle:14,tam:0,theo:3,maren:8,nadir:18,hob:17,mirel:4,bram:1,corvin:1,ysolde:14,gorm:7,fenn:11,oda:9,varric:1,lenka:9,quill:12,mord:4";
     final HashMap<String,Game.Unit> figs=new HashMap<>();
     public int figCls(Npc n){ if(n.res){ Townsfolk.Arch a=Townsfolk.ABY.get(n.arch); return a==null?1:Integer.parseInt(Townsfolk.GROUP[a.group].split(",")[0]); } if(n.hero!=null) return HBY.get(n.hero).cls; for(String t:CLS_MAP.split(",")){ String[] k=t.split(":"); if(k[0].equals(n.id)) return Integer.parseInt(k[1]); } return 1; }
     /** standing townsfolk near (x,z), as unit-like figures that live outside g.units */
@@ -263,6 +351,7 @@ public final class Folk {
     public String whoText(Q q){ switch(q.who){ case WHO_PLAYER: return "Player only"; case WHO_HERO: return q.whoArg+" only"; case WHO_CLASS: { StringBuilder b=new StringBuilder(); for(String s:q.whoArg.split(",")){ if(b.length()>0) b.append("/"); b.append(Defs.CLASS[Integer.parseInt(s.trim())].name); } return "Class: "+b; } default: return "Anyone in your party"; } }
     String partyBlock(Q q){ if(q.who==WHO_HERO){ for(Game.Unit h:g.roster) if(h.name.equals(q.whoArg)) return null; return q.whoArg+" must be in your party"; } if(q.who==WHO_CLASS){ for(Game.Unit h:g.roster) if(classOk(q.whoArg,h.cls)) return null; return "Needs a "+whoText(q).substring(7).replace("/"," or ")+" in your party"; } return null; }
     // ---------- quest flow ----------
+    public int doneCount(){ int n=0; for(String d:done) if(!d.startsWith("flag:")) n++; return n; }
     public int state(Q q){ return done.contains(q.id)?2:act.containsKey(q.id)?1:0; }
     public String acceptBlock(Q q){ if(state(q)!=0) return "Already "+(state(q)==2?"done":"under way"); if(q.prev!=null&&!done.contains(q.prev)) return "Finish the earlier task first"; if(g.active==null||g.active.level<q.minLv) return "Needs level "+q.minLv; if(act.size()>=8) return "Your journal is full (8)"; if(q.npc.startsWith("@")&&!joinedHero(q.npc.substring(1))) return "Companion not with you"; return partyBlock(q); }
     boolean joinedHero(String id){ Hero h=HBY.get(id); if(h==null) return false; for(Game.Unit u:g.roster) if(u.name.equals(h.name)) return true; return false; }
@@ -282,7 +371,7 @@ public final class Folk {
     public int rewardGold(Q q,int lv){ for(String t:q.reward.split(" ")) if(t.startsWith("g")&&t.length()>1&&Character.isDigit(t.charAt(1))) return Integer.parseInt(t.substring(1))*(40+10*lv); return 0; }
     public String rewardText(Q q){ StringBuilder b=new StringBuilder(); int lv=g.active==null?1:g.active.level; for(String t:q.reward.split(" ")){ char c=t.charAt(0); String r=null; if(c=='g'&&t.length()>1) r=rewardGold(q,lv)+" gold"; else if(c=='x') r=Integer.parseInt(t.substring(1))*(20+8*lv)+" xp"; else if(c=='i') r=(Integer.parseInt(t.substring(1))>=4?"epic":"fine")+" gear"; else if(c=='m') r=t.substring(1).split(":")[1]+" "+Game.MAT_NAME[Integer.parseInt(t.substring(1).split(":")[0])].toLowerCase(); else if(c=='t') r="a Rune/Tech tome"; else if(c=='s'&&t.length()==1) r="a skill point"; else if(c=='p') r=t.substring(1)+" potions"; else if(c=='h'){ Hero h=HBY.get(t.substring(1)); if(h!=null) r=h.name+" will join you"; } else if(c=='d') r="honour"; if(r!=null){ if(b.length()>0) b.append(", "); b.append(r); } } return b.toString(); }
     public boolean turnIn(String id){ return turnIn(id,-1); }
-    void applyChoice(String q,int c){ String[] f=choiceOf(q); if(f==null||c<0||c>1) return; String eff=f[2+c*3], txt=f[3+c*3]; for(String t:eff.split(",")){ int v=Integer.parseInt(t.substring(1)); switch(t.charAt(0)){ case 'D': g.deed(v,(v>0?"Chose kindly: ":"Chose coldly: ")+qby(q).title); break; case 'G': g.gold=Math.max(0,g.gold+v); break; case 'X': g.addXpPublic(g.active,(long)v*(20+8*g.active.level)); break; case 'P': g.potions+=v; break; } } g.say(txt); }
+    void applyChoice(String q,int c){ String[] f=choiceOf(q); if(f==null||c<0||c>1) return; String eff=f[2+c*3], txt=f[3+c*3]; for(String t:eff.split(",")){ if(t.charAt(0)=='F'){ done.add("flag:"+t.substring(1)); continue; } int v=Integer.parseInt(t.substring(1)); switch(t.charAt(0)){ case 'D': g.deed(v,(v>0?"Chose kindly: ":"Chose coldly: ")+qby(q).title); break; case 'G': g.gold=Math.max(0,g.gold+v); break; case 'X': g.addXpPublic(g.active,(long)v*(20+8*g.active.level)); break; case 'P': g.potions+=v; break; } } g.say(txt); }
     public boolean turnIn(String id,int choice){ Active a=act.get(id); if(a==null||!complete(a)) return false; Q q=a.q; for(Obj o:q.objs){ if(o.type==M) g.mat[o.arg]=Math.max(0,g.mat[o.arg]-o.n); else if(o.type==GD) g.gold-=o.n; }
         act.remove(id); done.add(id); int lv=g.active.level; Game.Unit who=g.active;
         for(String t:q.reward.split(" ")){ char c=t.charAt(0); try{ if(c=='g'&&t.length()>1) g.gold+=rewardGold(q,lv); else if(c=='x') g.addXpPublic(who,(long)Integer.parseInt(t.substring(1))*(20+8*lv)); else if(c=='i'){ g.giveItem(Item.gen(g.rng,lv+2,g.rng.nextInt(5),Integer.parseInt(t.substring(1)))); } else if(c=='m'){ String[] p=t.substring(1).split(":"); g.mat[Integer.parseInt(p[0])]+=Integer.parseInt(p[1]); } else if(c=='t') g.lore.grantTome(Math.min(4,1+lv/8),"tome"); else if(c=='s'&&t.length()==1) g.awardSkillPoint(who,"quest: "+q.title); else if(c=='p') g.potions+=Integer.parseInt(t.substring(1)); else if(c=='h'){ unlocked.add(t.substring(1)); } else if(c=='d') g.deed(Integer.parseInt(t.substring(1)),"Kept a promise"); }catch(Exception e){} }

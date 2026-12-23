@@ -18,6 +18,56 @@ public final class Townsfolk {
         "I:{n}|1|Quiet Work|Infiltrate {n} garrisons unseen","T:{n}|3|Far Roads|Walk through {n} different kinds of land","O:{n}|1|Hold Land|Hold {n} settlements","W:{n}|3|Craftwork|Craft {n} Runes or Techs",
         "K:DMAGE:{n}|3|Dark Mages|Slay {n} dark mages","K:WRAITH:{n}|3|Wraiths|Destroy {n} wraiths","K:WYVERN:{n}|1|Wyvern Hunt|Slay {n} wyverns","K:BARCHER:{n}|6|Bandit Archers|Take down {n} bandit archers","KA:{n}|20|Fight Back|Defeat {n} enemies"};
     // groups of classes allowed on the class-restricted step: 0 warriors, 1 archers, 2 casters, 3 rogues, 4 holy
+    static final String[] STORY={
+        "archmage|0|The Unfinished Spell|S:40|Forty workings, cast in my sight, and I shall see whether you have the patience for this.|Adequate. Barely.",
+        "archmage|1|A Tome Beneath the Barrow|D:1|A ruin holds my second-best notebook. Dig to the bottom.|Ah. My handwriting was dreadful even then.",
+        "archmage|2|The Shadow Apprentice|K:DMAGE:4|My former student turned to the dark. Four of his disciples, if you please.|He will not forgive me. Good.",
+        "archmage|3|The Last Word|W:6|Craft six Runes or Techs of the finest quality for a ritual older than the realm.|The ritual was a success. I am not certain which of us survives it.",
+        "archmage|4|The Binding|S:80|Eighty workings, and the binding holds.|Done. The ward will outlast us both.",
+        "archmage|5|Ilvara's Bargain|K:WRAITH:6|Six wraiths that have fed on my old mistakes. They are the last of them.|I am an old woman again. A free one.",
+        "artificer|0|The Great Engine|M:3:60|Sixty iron for the first stage of the Great Engine.|It hums. It should not hum, but it does.",
+        "artificer|1|Springs and Sparks|W:5|Five Runes or Techs to calibrate the spring.|Perfect. Almost perfect.",
+        "artificer|2|The Lost Schematic|D:2|Two ruins hold fragments of my master's plans. Delve them all the way down.|The fragments fit. My master was a genius, and a madman.",
+        "artificer|3|The Test of Steel|K:TROLL:4|Four trolls make a very good load test. Please.|Excellent data. Terrible for the trolls.",
+        "artificer|4|The Gearwright's Mark|C:0:2|Take two strongholds so the Engine has somewhere to stand.|A great engine needs a great base.",
+        "artificer|5|Gundolf's Masterpiece|KB:3|Three great beasts to power the finale. Dead ones, naturally.|It runs! It RUNS!",
+        "marshal|0|Hold the Wall|K:ORC:15|Fifteen orcs at the gate, and no man behind the wall flinches.|The wall held. As it always does.",
+        "marshal|1|Raise the Banner|C:0:1|Take a stronghold, and the banner of the realm flies where it should.|Good. A banner is only a rag until it is carried.",
+        "marshal|2|The Marshal's Test|KA:50|Fifty fallen enemies. I measure a commander by what is left behind them.|Fifty. I will remember it.",
+        "marshal|3|The Wolf at the Gate|KB:2|Two great beasts have been sniffing at our granaries. End them.|The gate is safe.",
+        "marshal|4|Drill and Discipline|A:3|Three arena rounds, for the practice and for the crowd.|The men watched. They were inspired.",
+        "marshal|5|The Marshal's Last Charge|C:0:3|Three strongholds, and I will lay my sword at your feet.|A fitting end to a career. And a fitting beginning.",
+        "chronicler|0|A Fair Record|V:RUIN|Go to a ruin I have never seen, and tell me what is carved on its walls.|Inscriptions! I have been wanting those for years.",
+        "chronicler|1|The Fort Walls Remember|V:FORT|A fort's history is written in its scars. Go and read them for me.|Wonderful. I shall make a chapter of it.",
+        "chronicler|2|The Enemy's Account|V:CAMP|Every war has two stories. Bring me the other.|It is... different from mine. Good.",
+        "chronicler|3|Far Roads, Far Tales|T:5|Five different lands, five different stories. Walk them all.|I can hear the roads in your voice.",
+        "chronicler|4|The Delvers' Chapter|D:2|A chapter that has no survivors yet. Delve two ruins to the bottom.|You are the first survivor.",
+        "chronicler|5|The Final Page|O:2|Hold two settlements, and I shall write you into the chronicle as more than a footnote.|Your name is written. Do try to deserve it.",
+        "guildmaster|0|The Opening Bid|G:300|Three hundred, as a gesture of good faith.|Good faith, recorded in silver.",
+        "guildmaster|1|The Pirate Toll|N:3|Three ships that tax honest merchants. Make their ledgers go quiet.|The trade routes are safe. For now.",
+        "guildmaster|2|A Quiet Acquisition|I:2|Two garrisons hold ledgers I want. Quietly.|Wonderful. Hardly a ripple.",
+        "guildmaster|3|The Merchants' Assembly|G:600|Six hundred, to open the assembly. A seat at the table is not cheap.|The table has a new chair.",
+        "guildmaster|4|The Hostile Takeover|C:0:2|Take two strongholds and the market is yours. By the usual means.|Business as usual.",
+        "guildmaster|5|Crane's Monopoly|O:3|Three holdings of your own, and I will see you made rich.|You are a force in the market now. Be careful with it.",
+        "highpriest|0|The Funeral Pyre|K:SKELETON:20|Twenty of the dead, laid to rest properly.|The pyre burns clean.",
+        "highpriest|1|The Wraith's Lament|K:WRAITH:5|Five wraiths who cannot move on. Help them.|They are at peace.",
+        "highpriest|2|The Dark Sermon|K:DMAGE:5|Five dark mages preach a darker faith. Silence them.|The sermon is over.",
+        "highpriest|3|The Deepest Crypt|D:2|Two ruins, to the bottom. There is a sealed door I fear.|The door is open. The air is not.",
+        "highpriest|4|Rite of Passage|C:1:2|Clear two lairs of the unquiet.|The land is quieter.",
+        "highpriest|5|Anselm's Last Mass|KB:4|Four great beasts that prey on the faithful. Then I shall rest.|The mass is said.",
+        "shipmaster|0|The First Voyage|N:2|Two ships sunk, to see how you handle yourself on the water.|Not bad. Not bad at all.",
+        "shipmaster|1|Timber for the Fleet|M:1:80|Eighty timber for the new hulls.|The hulls are laid.",
+        "shipmaster|2|The Admiral's Test|N:4|Four ships, sunk cleanly.|Clean work.",
+        "shipmaster|3|Iron Hulls|M:3:50|Fifty iron, for plating the prows.|They will ram a mountain.",
+        "shipmaster|4|Storm and Sail|N:6|Six ships, in a single season.|The sea has a new master.",
+        "shipmaster|5|The Admiral's Flag|KB:3|Three great beasts, on shore and sea, to prove the flag.|The flag flies.",
+        "beastmaster|0|The Quiet Wood|K:BEAR:5|Five bears, culled gently.|The wood is quieter.",
+        "beastmaster|1|The Great Elk|KB:1|A great beast has gone mad. Put it out of its misery.|It is done. It did not suffer.",
+        "beastmaster|2|Wolf-Run|K:WOLF:15|Fifteen wolves that have lost the pack's discipline.|The pack is in order again.",
+        "beastmaster|3|The Wyvern Question|K:WYVERN:2|Two wyverns nest above the pass. Remove them.|The pass is open.",
+        "beastmaster|4|The Hunt of the Year|H:15|Fifteen beasts, hunted fairly and with respect.|The hunt was clean.",
+        "beastmaster|5|Hrolf's Last Wood|C:1:3|Three lairs, cleared. The forest will heal.|The wood is whole."};
+    static final HashMap<String,String[]> STORY_BY=new HashMap<>(); static{ for(String l:STORY){ String[] f=l.split("\\|"); STORY_BY.put(f[0]+"|"+f[1],f); } }
     static final String[] GROUP={"1,13,5,7,17","2,9,14","3,16,10,6","4,18,15","5,8,11,14"};
     // id|Title|requirements (h homes, m market, k keep, w workshop, f forge, s sanctum, b barracks, a walls)|tier|group|voice|six patterns
     static final String[] ARCH_DATA={
@@ -132,7 +182,7 @@ public final class Townsfolk {
     public ArrayList<Folk.Q> questsOf(Folk.Npc n){ ArrayList<Folk.Q> l=qcache.get(n.id); if(l!=null) return l; l=new ArrayList<>(); Arch a=ABY.get(n.arch); if(a!=null) for(int s=0;s<SLOTS;s++) l.add(quest(a,s,n.id)); qcache.put(n.id,l); return l; }
     public Folk.Q lazyQ(String qid){ if(!qid.startsWith("q~")) return null; String[] f=qid.split("~",4); if(f.length<4) return null; Arch a=ABY.get(f[1]); if(a==null) return null; int s; try{ s=Integer.parseInt(f[2]); }catch(Exception e){ return null; } if(s<0||s>=SLOTS) return null; Folk.Q q=Folk.QBY.get(qid); if(q!=null) return q; return quest(a,s,f[3]); }
     Folk.Q quest(Arch a,int s,String resid){ String qid="q~"+a.id+"~"+s+"~"+resid; Folk.Q q=Folk.QBY.get(qid); if(q!=null) return q;
-        World.Poi p=null; int i=resid.indexOf('~'); if(i>0) p=g.findPoi(resid.substring(0,i)); int lv=p==null?1:Math.max(1,p.level);
+        World.Poi p=null; int i=resid.indexOf('~'); if(i>0){ try{ p=g.findPoi(resid.substring(0,i)); }catch(Exception e){ p=null; } } int lv=p==null?1:Math.max(1,p.level);
         String[] pt=PAT[a.pats[s]].split("\\|"); int base=Integer.parseInt(pt[1]); String obj=pt[0]; int n=Math.max(1,Math.round(base*(1f+0.2f*s)*(1f+0.08f*(lv-1)))); char t0=obj.charAt(0);
         if(obj.startsWith("T:")) n=Math.min(7,n); else if(obj.startsWith("D:")) n=Math.min(3,Math.max(1,s/2)); else if(obj.startsWith("C:0")||obj.startsWith("O:")) n=Math.min(3,Math.max(1,s/2)); else if(obj.startsWith("KB:")||obj.startsWith("I:")||obj.startsWith("N:")||obj.startsWith("A:")||obj.startsWith("C:1")) n=Math.min(4,Math.max(1,(s+1)/2)); else if(obj.startsWith("K:TROLL")||obj.startsWith("K:WYVERN")||obj.startsWith("K:DMAGE")||obj.startsWith("K:WRAITH")) n=Math.min(6,n); else if(obj.startsWith("S:")) n=Math.min(150,n); else if(obj.startsWith("W:")) n=Math.min(10,n);
         q=new Folk.Q(); q.id=qid; q.npc=resid; q.title=pt[2]+" ("+a.title+")"; q.minLv=1+s*3+a.tier+(a.unique?3:0)+Math.max(0,(lv-1)/2); q.prev=s==0?null:"q~"+a.id+"~"+(s-1)+"~"+resid;
@@ -141,6 +191,7 @@ public final class Townsfolk {
         String[] rw=a.unique?new String[]{"g3 x3 i3","g4 x4 i3 p3","g6 x6 i4 d3","g7 x7 i4 p3","g8 x8 i4 t","g9 x9 i4 t s"}:new String[]{"g1 x1","g2 x2 p1","g3 x3 d2","g4 x4 i2","g5 x5 i3 p2","g7 x7 i4 t s"}; q.reward=rw[s];
         q.offer="'"+a.voice+" "+pt[3].replace("{n}",""+n)+(s==2?" Only you, as master of the household, will do.":s==4?" This one wants a trained hand.":"")+".' ";
         q.done=s==5?"'You have done more for this place than a crown ever did.'":s==3?"'That was above and beyond. Truly.'":"'Thank you. That is one worry less.'";
+        String[] st=STORY_BY.get(a.id+"|"+s); if(st!=null){ q.title=st[2]; q.objs=Folk.parseObjs(st[3]); q.offer="'"+st[4]+"' "; q.done="'"+st[5]+"'"; }
         Folk.QBY.put(qid,q); return q; }
     /** generic fork for the fourth task of every resident chain */
     public static String[] genericChoice(String qid){ if(!qid.startsWith("q~")) return null; String[] f=qid.split("~",4); if(f.length<4||!f[2].equals("3")) return null; return GEN; }
