@@ -72,7 +72,7 @@ public final class Legacy {
     final Game g; final Folk fk; int lastN=-1; final HashMap<String,Float> sums=new HashMap<>(); final ArrayList<String[]> active=new ArrayList<>();
     Legacy(Game g,Folk fk){ this.g=g; this.fk=fk; }
     void refresh(){ if(lastN==fk.done.size()) return; lastN=fk.done.size(); sums.clear(); active.clear(); for(String[] f:BY.values()){ if(!fk.done.contains("flag:"+f[0])) continue; active.add(f); for(String kv:f[3].split(",")){ String[] p=kv.split(":"); Float o=sums.get(p[0]); sums.put(p[0],(o==null?0f:o)+Float.parseFloat(p[1])); } } }
-    public float sum(String key){ refresh(); Float v=sums.get(key); return v==null?0f:v; }
+    public float sum(String key){ refresh(); Float v=sums.get(key); return (v==null?0f:v)+g.creed.sum(key); }
     public float mul(String key){ return Math.max(0.05f,1f+sum(key)); }
     public ArrayList<String[]> list(){ refresh(); return active; }
 }

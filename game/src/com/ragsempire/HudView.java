@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -195,6 +195,7 @@ public final class HudView extends View {
         case S_FOLK: drawFolk(c,g); break;
         case S_JOURNAL: drawJournal(c,g); break;
         case S_POP: drawPop(c,g); break;
+        case S_CREED: drawCreed(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -236,7 +237,7 @@ public final class HudView extends View {
         listBegin(u(92)); float ly=listRect.top-scroll,rowH=u(108); c.save(); c.clipRect(listRect);
         for(int i=0;i<g.roster.size();i++){ final Game.Unit h=g.roster.get(i); final int idx=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
             rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls];
-            txt(c,h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":""),u(34),ly+u(18),14,0xffffff); txt(c,cl.desc,u(34),ly+u(34),11,0xaaaaaa);
+            txt(c,h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":"")+(i>0?"   ["+Creed.MOOD[Creed.tier(h.appr)]+"]":""),u(34),ly+u(18),14,0xffffff); txt(c,cl.desc,u(34),ly+u(34),11,0xaaaaaa);
             txt(c,"Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   HP "+(int)h.hp+"/"+(int)h.maxhp+"   Squad "+g.soldierCount(h)+"/"+g.squadCap(h),u(34),ly+u(50),11,0xaaddff);
             bar(c,u(34),ly+u(58),u(160),u(7),h.hp/h.maxhp,0x40d060); { String ql=g.questLine(h); if(ql.length()>0){ if(ql.length()>64) ql=ql.substring(0,63)+"…"; txt(c,ql,u(34),ly+u(86),10,h.qStage>=3?0xffd24a:0xc8e8a0); } }
             float bx=W-u(24)-u(300); button(c,bx,ly+u(8),u(92),u(30),"Control",0xcc2a6a4a,()->{ if(!h.down) g.active=h; });
@@ -352,6 +353,20 @@ public final class HudView extends View {
             if(n.hero!=null){ final Folk.Hero hd=Folk.HBY.get(n.hero); if(f.canAsk(hd)){ y=wrap(c,hd.name+" is ready to join you. "+hd.blurb,x+u(6),y,w-u(12),10)+u(2); final String jb=f.joinBlock(hd); if(vis(y,u(36))) button(c,x+u(6),y,u(220),u(32),jb==null?"Invite "+hd.name.split(" ")[0]+" to join":jb,jb==null?0xcc3a6a4a:0x88444444,()->{ String r=f.joinBlock(hd); if(r!=null) showToast(r); else f.join(hd); }); y+=u(38); any=true; }
                 else { y=wrap(c,"Finish "+n.name.split(" ")[0]+"'s tasks and "+hd.name.split(" ")[0]+" may walk with you.  "+Folk.PASSIVE[hd.passive],x+u(6),y,w-u(12),9)+u(4); } }
             if(!any) { txt(c,"Nothing more to ask of you for now.",x+u(6),y+u(10),10,0xff888888); y+=u(16); } y+=u(14); }
+        c.restore(); listEnd(y+scroll-listRect.top); }
+    void drawCreed(Canvas c,Game g){
+        final Creed cr=g.creed; panel(c,"Creed & Edicts",true); button(c,W-u(280),u(14),u(150),u(32),"Conscience",0xcc3a4a6a,()->open(S_MORAL));
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        txt(c,"Sworn vows "+cr.vowCount()+"/"+cr.maxVows()+(cr.obT>0f?"   ·   OATHBREAKER "+(int)cr.obT+"s (-10% damage, merchants +8%)":""),x,y+u(12),13,cr.obT>0f?0xffff6040:0xffe0e0ff); y+=u(24);
+        for(int v=0;v<4;v++){ final int vv=v; boolean on=cr.vow[v]; rrect(c,x,y,w,u(70),on?0x66306030:0x66202a3a,on?0xff80e080:0x44ffffff); txt(c,Creed.VOW_NAME[v]+(on?"  (sworn)":""),x+u(8),y+u(16),13,on?0xffa0ffa0:0xffffffff); float y2=wrap(c,"Rule: "+Creed.VOW_RULE[v],x+u(8),y+u(20),w-u(130),9); y2=wrap(c,"Boon: "+Creed.VOW_BOON[v],x+u(8),y2,w-u(130),9);
+            String bl=on?null:cr.swearBlock(v); button(c,x+w-u(112),y+u(14),u(104),u(34),on?"Renounce":"Swear",on?0xcc7a3a3a:bl==null?0xcc2a8a4a:0x88444444,()->{ if(cr.vow[vv]) cr.renounce(vv); else if(!cr.swear(vv)) showToast(cr.swearBlock(vv)==null?"Cannot swear":cr.swearBlock(vv)); }); if(bl!=null&&!on) txt(c,bl,x+w-u(112),y+u(60),8,0xffe09090); y+=u(76); }
+        y+=u(6); txt(c,"Crown Edicts "+cr.edictCount()+"/"+Creed.MAXED+"   ·   next edict costs "+cr.edictCost()+" gold",x,y+u(12),13,0xffffd24a); y+=u(24);
+        for(int i=0;i<Creed.ED.length;i++){ final int ii=i; String[] e=Creed.EDF[i]; boolean on=cr.ed[i]; int wgt=Integer.parseInt(e[3]); rrect(c,x,y,w,u(60),on?0x66306030:0x66202a3a,on?0xff80e080:0x44ffffff); txt(c,e[1]+(wgt>0?"  (kind)":wgt<0?"  (harsh)":""),x+u(8),y+u(15),12,on?0xffa0ffa0:0xffffffff); wrap(c,e[2],x+u(8),y+u(19),w-u(130),9);
+            String bl=on?null:cr.enactBlock(i); button(c,x+w-u(112),y+u(12),u(104),u(34),on?"Repeal":"Enact",on?0xcc7a3a3a:bl==null?0xcc2a6a8a:0x88444444,()->{ if(cr.ed[ii]) cr.repeal(ii); else if(!cr.enact(ii)) showToast(cr.enactBlock(ii)==null?"Cannot enact":cr.enactBlock(ii)); }); y+=u(66); }
+        y+=u(6); txt(c,"Your companions' hearts",x,y+u(12),13,0xffffd24a); y+=u(22);
+        boolean anyC=false; for(int i=1;i<g.roster.size();i++){ final Game.Unit h=g.roster.get(i); anyC=true; int t=Creed.tier(h.appr); txt(c,h.name+"  ·  "+Creed.MOOD[t]+"  ("+(int)h.appr+")  ·  "+cr.temperName(h),x,y+u(12),11,0xff000000|Creed.MOOD_COLOR[t]); bar(c,x,y+u(18),w-u(210),u(6),(h.appr+100f)/200f,0xff000000|Creed.MOOD_COLOR[t]);
+            final String q=cr.talk(h); y=wrap(c,"\""+q+"\"",x+u(4),y+u(28),w-u(220),9)+u(2); String gb=cr.giftBlock(h); button(c,x+w-u(200),y-u(36),u(96),u(30),"Gift "+cr.giftCost(h)+"g",gb==null?0xcc8a6a1a:0x88444444,()->{ if(!cr.gift(h)) showToast(cr.giftBlock(h)==null?"Cannot":cr.giftBlock(h)); }); y+=u(14); }
+        if(!anyC){ txt(c,"Recruit companions to see how they judge your deeds.",x,y+u(10),10,0xff999999); y+=u(20); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawPop(Canvas c,Game g){
         final World.Poi p2=hubPoi; if(p2==null||!g.isOwned(p2)){ open(S_NONE); return; } final Folk f=g.folk; final Townsfolk t=f.town; final Game.Own o=g.owned.get(p2.id);
@@ -634,7 +649,7 @@ public final class HudView extends View {
         c.restore(); listEnd(count*rowH);
     }
     void drawMoral(Canvas c,Game g){
-        panel(c,"Conscience",true); listBegin(u(50)); float ly=listRect.top-scroll,x=u(26),w=W-u(52),y0=ly; c.save(); c.clipRect(listRect);
+        panel(c,"Conscience",true); button(c,W-u(280),u(14),u(170),u(32),"Creed & Edicts",0xcc7a5a2a,()->open(S_CREED)); listBegin(u(50)); float ly=listRect.top-scroll,x=u(26),w=W-u(52),y0=ly; c.save(); c.clipRect(listRect);
         int mt=g.moralTier(); int col=0xff000000|Morality.COLOR[mt];
         txt(c,Morality.TIER[mt]+(g.epithet().isEmpty()?"":"  ("+g.active.name.split(" ")[0]+" "+g.epithet()+")")+"   "+String.format("%+.1f",g.align),x,ly+u(18),16,col);
         float bx=x,by=ly+u(28),bw=w,bh=u(12); int[] edges={-100,-70,-40,-15,15,40,70,100}; for(int i=0;i<7;i++){ p.setColor(0x96000000|Morality.COLOR[i]); float x1=bx+bw*(edges[i]+100)/200f,x2=bx+bw*(edges[i+1]+100)/200f; c.drawRect(x1,by,x2-1,by+bh,p); }

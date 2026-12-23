@@ -29,7 +29,7 @@ public final class Tavern {
     public float caughtChance(){ int c=g.active.cls; boolean slick=c==4||c==18||c==12||c==15; return Math.max(0.05f,(slick?0.18f:0.4f)-0.015f*g.active.level); }
     public String cheatBlock(){ return mode!=1||stage!=1||cheatUsed||lastDie<=0||mine>21?"No":null; }
     /** swap the last die for a fresh roll, trying for a better one; risky */
-    public boolean diceCheat(World.Poi p){ if(cheatBlock()!=null) return false; cheatUsed=true;
+    public boolean diceCheat(World.Poi p){ if(cheatBlock()!=null) return false; cheatUsed=true; g.creed.onDishonour("Loaded the dice");
         if(g.rng.nextFloat()<caughtChance()){ g.deed(-0.5f,"Caught loading the dice"); g.floatText(g.active.x,g.active.y+3f,g.active.z,"CAUGHT!",0xff6040); finish(p,-1,"A hand clamps your wrist: loaded dice! You forfeit your stake."); brawl(p); return true; }
         g.deed(-0.1f,"Loaded the dice"); cheated=true; int old=lastDie; mine-=old; int best=old; for(int i=0;i<2;i++) best=Math.max(best,d6()); if(mine+best>21) best=Math.max(1,21-mine); if(best<old&&mine+old<=21) best=old; lastDie=best; mine+=best; msg="A quick hand: your last die becomes a "+best+". You stand on "+mine+"."; return true; }
     void brawl(World.Poi p){ int lv=Math.max(1,p==null?g.active.level:p.level); for(int i=0;i<3;i++){ float a=i*2.1f; Game.Unit u=g.makeFoe(Defs.BANDIT,lv,g.active.x+(float)Math.cos(a)*3f,g.active.z+(float)Math.sin(a)*3f); u.name="Angry Gambler"; g.units.add(u); } g.say("The gamblers leap up: a tavern brawl!"); }
