@@ -172,7 +172,7 @@ public final class Townsfolk {
     static final String[] G_PLAIN={"Good day to you, traveller. It is a quiet one.","The road has been quiet. I will not complain.","Another day, another loaf, another worry."};
     static final String[] G_BUILD={"Folk keep saying this place could use more homes.","I hear the master of the keep is thinking of building. About time.","If someone built a few more houses, more of my trade would settle here."};
     /** a line that reflects how the settlement is doing right now */
-    public String gossip(Folk.Npc n){ World.Poi p=homeOfAny(n); int h=Math.abs((n.id+(int)(g.time/240f)).hashCode()); Game.Own o=p==null?null:g.owned.get(p.id);
+    public String gossip(Folk.Npc n){ World.Poi p=homeOfAny(n); int h=Math.abs((n.id+(int)(g.time/240f)).hashCode()); Game.Own o=p==null?null:g.owned.get(p.id); if(h%3==0){ String rm=fk.legacy.remark(h); if(rm!=null) return rm; }
         if(g.starving&&o!=null) return pick(G_HUNGRY,h); if(o!=null&&o.loy<35f) return pick(G_UNREST,h); if(o!=null&&o.loy>75f&&o.market>0) return pick(G_HAPPY,h);
         if(g.weather!=null&&g.weather.snow()) return pick(G_SNOW,h); if(g.weather!=null&&g.weather.wet()) return pick(G_RAIN,h);
         if(g.align>40f) return pick(G_GOOD,h); if(g.align<-40f) return pick(G_CRUEL,h); if(o!=null&&o.homes<2&&h%3==0) return pick(G_BUILD,h); return pick(G_PLAIN,h); }
