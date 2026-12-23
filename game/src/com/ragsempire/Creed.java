@@ -28,10 +28,10 @@ public final class Creed {
         "martial|Martial Law|Soldiers on every corner. You deal 5% more damage, income -5%, cruelty grows slightly.|-1|dealt:0.05,income:-0.05,ad:-0.1",
         "scholars|Patronage of Learning|Fund the scribes. Experience +8%, income -4%, kindness grows slightly.|1|xp:0.08,income:-0.04,ad:0.1",
         "tithe|The Heavy Tithe|Taxes from every hearth. Income +10%, contentment falls, cruelty grows.|-1|income:0.10,loy:-0.03,ad:-0.2",
-        "amnesty|Amnesty|Forgive petty crimes. Kindness grows, contentment rises.|1|loy:0.03,ad:0.25",
+        "amnesty|Amnesty|Forgive petty crimes. Notoriety fades three times faster, kindness grows, contentment rises.|1|loy:0.03,ad:0.25,forgive:2",
         "bounty|Bounty on Beasts|Pay for every pelt. Bonus coin per kill, income -4%.|0|gpk:0.4,income:-0.04,ad:-0.05",
         "pilgrim|Pilgrim Roads|Shrines along the road. Party regains 0.2% health per second, income -3%, kindness grows.|1|regen:0.002,income:-0.03,ad:0.15",
-        "spymaster|Royal Spymaster|Whispers in every court. Enemies notice you 8% less, rumours cost 25% less, cruelty grows slightly.|-1|detect:-0.08,rumor:-0.25,ad:-0.1",
+        "spymaster|Royal Spymaster|Whispers in every court. Enemies notice you 8% less, rumours cost 25% less, thieves' work is easier, cruelty grows slightly.|-1|detect:-0.08,rumor:-0.25,ad:-0.1",
         "cult|Cult of Personality|Statues, songs, and informers. Contentment rises, income -6%, cruelty grows quickly.|-1|loy:0.06,income:-0.06,ad:-0.35"};
     public static final int MAXED=3;
     public final boolean[] ed=new boolean[ED.length]; static final String[][] EDF=new String[ED.length][]; static{ for(int i=0;i<ED.length;i++) EDF[i]=ED[i].split("\\|"); }
@@ -41,7 +41,7 @@ public final class Creed {
     public boolean enact(int i){ if(enactBlock(i)!=null) return false; g.gold-=edictCost(); ed[i]=true; g.say("Edict proclaimed: "+EDF[i][1]+"."); g.folk.legacy.lastN=-1; return true; }
     public void repeal(int i){ if(!ed[i]) return; ed[i]=false; g.say("Edict repealed: "+EDF[i][1]+"."); }
     // ---------------- numeric effects ----------------
-    public float sum(String key){ float s=0f; for(int v=0;v<4;v++) if(vow[v]) s+=part(VOW_KEYS[v],key); for(int i=0;i<ED.length;i++) if(ed[i]) s+=part(EDF[i][4],key); if(obT>0f){ if(key.equals("dealt")) s-=0.10f; else if(key.equals("price")) s+=0.08f; } return s; }
+    public float sum(String key){ float s=0f; for(int v=0;v<4;v++) if(vow[v]) s+=part(VOW_KEYS[v],key); for(int i=0;i<ED.length;i++) if(ed[i]) s+=part(EDF[i][4],key); if(obT>0f){ if(key.equals("dealt")) s-=0.10f; else if(key.equals("price")) s+=0.08f; } if(key.equals("price")) s+=g.justice.priceAdd(); return s; }
     static float part(String keys,String key){ for(String kv:keys.split(",")){ String[] p=kv.split(":"); if(p[0].equals(key)) return Float.parseFloat(p[1]); } return 0f; }
     float moralWeight(){ float w=0; for(int i=0;i<ED.length;i++) if(ed[i]) w+=Integer.parseInt(EDF[i][3]); return w; }
     // ---------------- companions ----------------
