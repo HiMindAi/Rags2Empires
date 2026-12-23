@@ -108,7 +108,7 @@ public final class Game {
         Unit u=new Unit(); u.kind=1; u.cls=cls<=0?1:cls; u.level=Math.max(1,level); u.name=u.cls==2?"Archer":u.cls==3?"Battle Mage":u.cls==1?"Footman":"Soldier";
         u.x=x;u.z=z;u.y=world.height(x,z); u.speed=4.8f; u.maxhp=computeMaxHp(u);u.hp=u.maxhp; return u; }
     public int squadCap(Unit h){ return Math.min(30,2+h.level/3+2*h.sk[Trees.L_WARBAND]); }
-    public float renownDisc(){ return (1f-0.03f*renownTier())*Morality.itemPriceMul(align)*(1f-0.04f*pk(Trees.D_HAGGLE)); }
+    public float renownDisc(){ return (1f-0.03f*renownTier())*Morality.itemPriceMul(align)*(1f-0.04f*pk(Trees.D_HAGGLE))*folk.legacy.mul("price"); }
     /** Rank of a perk on the player's lead hero (for kingdom-wide perks). */
     public int pk(int perk){ return roster.isEmpty()?0:roster.get(0).sk[perk]; }
     public int hireCost(Unit h){ return (int)((35+10*h.level)*renownDisc()*(1f-0.05f*pk(Trees.L_QUARTER))); }
@@ -138,7 +138,7 @@ public final class Game {
         Unit ref=killer!=null?killer:active; for(Unit h:roster){ if(h.dead||h.down||!h.inWorld) continue; boolean close=ref!=null&&dist2xz(h.x,h.z,ref.x,ref.z)<70*70; if(!close&&h!=active) continue; long gain=(h==killer||h==active)?xp:(long)(xp*0.6); addXp(h,gain); } }
     public void addXpPublic(Unit h,long gain){ addXp(h,gain); }
     void addXp(Unit h,long gain){
-        if(Aug.has(h,Aug.SAGE)) gain=(long)(gain*1.5f); gain=(long)(gain*(1f+0.06f*h.tal[5])); gain=(long)(gain*(1f+h.am[Aug.A_XP])); if(h.kind==0&&xpShrineNear(h)) gain=(long)(gain*1.2f); h.xp+=gain; while(h.xp>=xpNeed(h.level)){ h.xp-=xpNeed(h.level); h.level++; float f=h.hp/h.maxhp; h.maxhp=computeMaxHp(h); h.hp=h.maxhp;
+        if(Aug.has(h,Aug.SAGE)) gain=(long)(gain*1.5f); gain=(long)(gain*(1f+0.06f*h.tal[5])); gain=(long)(gain*(1f+h.am[Aug.A_XP])); if(h.kind==0) gain=(long)(gain*folk.legacy.mul("xp")); if(h.kind==0&&xpShrineNear(h)) gain=(long)(gain*1.2f); h.xp+=gain; while(h.xp>=xpNeed(h.level)){ h.xp-=xpNeed(h.level); h.level++; float f=h.hp/h.maxhp; h.maxhp=computeMaxHp(h); h.hp=h.maxhp;
             floatText(h.x,h.y+2.6f,h.z,"LEVEL "+h.level+"!",0xffe060); fx(1,h.x,h.y,h.z,0,0,3.5f,1.0f,0xffe060); snd(Sfx.LEVEL,h.x,h.z);
             say(h.name+" reached level "+h.level+"!"); if(h.level==3&&h==roster.get(0)&&h.cls==0) say("Visit a tavern to choose your fighting style (class)."); }
     }
@@ -387,7 +387,7 @@ public final class Game {
     // ---------- stealth ----------
     float sneakMul(Unit foe,Unit o){ if(!o.sneak) return 1f; float m=(o.mv>0f?0.5f:0.3f)*(1f-silentOf(o)); float ang=Math.abs(angDiff((float)Math.atan2(o.x-foe.x,o.z-foe.z),foe.face)); if(ang>1.6f) m*=0.4f; return m; }
     /** Returns true when the foe has fully noticed a sneaking hero; otherwise builds suspicion. */
-    boolean noticeTick(Unit u,Unit c,float aggro,float dt){ float lim=aggro*weather.detectMul()*Terrain.STEALTH[c.terr]*sneakMul(u,c); float d=(float)Math.sqrt(dist2xz(u.x,u.z,c.x,c.z)); float near=Math.max(0f,1f-d/Math.max(1f,lim));
+    boolean noticeTick(Unit u,Unit c,float aggro,float dt){ float lim=aggro*weather.detectMul()*folk.legacy.mul("detect")*Terrain.STEALTH[c.terr]*sneakMul(u,c); float d=(float)Math.sqrt(dist2xz(u.x,u.z,c.x,c.z)); float near=Math.max(0f,1f-d/Math.max(1f,lim));
         float before=u.alert; u.alert+=dt*(1.0f+2.5f*near)*Math.max(0.2f,1f-c.am[Aug.A_SUSP]); if(u.alert>=1f){ u.alert=1f; floatText(u.x,u.y+3.2f,u.z,"!",0xff4030); for(Unit o:units){ if(o==u||o.dead||o.kind!=2||o.prey()||o.target!=null) continue; if(dist2xz(o.x,o.z,u.x,u.z)<100f) o.alert=Math.min(0.95f,o.alert+0.5f); } return true; }
         if(before<0.35f&&u.alert>=0.35f) floatText(u.x,u.y+3.2f,u.z,"?",0xffe060); return false; }
     void stealthNoise(Unit src,Unit t,boolean unaware0){ if(src==null||src==t||t.kind!=2||src.kind==2||t.prey()) return;
@@ -409,7 +409,7 @@ public final class Game {
     boolean immuneTo(Unit t,int st){ if(t.kind!=2) return false; int c=t.cls; if((c==Defs.SKELETON||c==Defs.WRAITH||c==Defs.GOLEM)&&(st==ST_BLEED||st==ST_POISON)) return true; if((c==Defs.GOLEM||c==Defs.WRAITH)&&st==ST_CHILL) return true; if(c==Defs.WYVERN&&st==ST_BURN) return true; return false; }
     public boolean applyStatus(Unit src,Unit t,int st,float pw){
         if(t==null||t.dead||t.down||pw<=0) return false;
-        if(weather.wet()){ if(st==ST_BURN) pw*=0.5f; else if(st==ST_SHOCK) pw*=1.4f; else if(st==ST_CHILL) pw*=1.15f; }
+        if(t.kind!=2&&(st==ST_BURN||st==ST_CHILL)) pw*=folk.legacy.mul("chill"); if(weather.wet()){ if(st==ST_BURN) pw*=0.5f; else if(st==ST_SHOCK) pw*=1.4f; else if(st==ST_CHILL) pw*=1.15f; }
         else if(weather.snow()){ if(st==ST_BURN) pw*=0.8f; else if(st==ST_CHILL) pw*=1.3f; }
         if(immuneTo(t,st)){ if(t.stMsgT<=0){ t.stMsgT=1.5f; floatText(t.x,t.y+2.9f,t.z,"immune",0xa0a0a0); } return false; }
         boolean fresh=false;
@@ -786,7 +786,7 @@ public final class Game {
         else { if(starving){ starving=false; hungerT=desertT=0; say("The army is fed again."); } }
     }
     float incomeOf(World.Poi p,Own o){ float base=p.type==World.T_TOWN?9:p.type==World.T_VILLAGE?5:p.type==World.T_FORT?7:p.type==World.T_CAMP?3:2;
-        return base*(1+0.35f*o.market+0.12f*o.sanctum+0.12f*o.forge)*(1+0.02f*p.level)*(1+(Terrain.GOLD[p.biome]-1f)*0.8f)*(o.special==3?1.55f:1f)*Morality.TAX_GOLD[taxPolicy]*(0.7f+0.5f*o.loy/100f)*modIncomeMul()*(1f+0.05f*pk(Trees.D_TAX)+0.10f*pk(Trees.D_PRINCE)); }
+        return base*(1+0.35f*o.market+0.12f*o.sanctum+0.12f*o.forge)*(1+0.02f*p.level)*(1+(Terrain.GOLD[p.biome]-1f)*0.8f)*(o.special==3?1.55f:1f)*Morality.TAX_GOLD[taxPolicy]*(0.7f+0.5f*o.loy/100f)*modIncomeMul()*(1f+0.05f*pk(Trees.D_TAX)+0.10f*pk(Trees.D_PRINCE))*folk.legacy.mul("income"); }
     public World.Poi findPoi(String id){ String[] s=id.split(","); return world.poiOfRegion(Integer.parseInt(s[0]),Integer.parseInt(s[1])); }
     public float defenseOf(World.Poi p,Own o){ float d=defenseOf0(p,o); d*=1f+0.08f*pk(Trees.T_MASON); d+=o.barracks*28f*0.25f*pk(Trees.T_DRILL); if(mods.containsKey("fortify")) d*=1.5f; return d; }
     public float defenseOf0(World.Poi p,Own o){ float d=25+o.walls*35+o.barracks*28+o.keep*45+p.level*5+o.stock()*(3+p.level)+(o.special==1?70:o.special==2?45:o.special==6?15:0);
@@ -987,7 +987,7 @@ public final class Game {
     public boolean canRoute(World.Poi a,World.Poi b){ return a!=null&&b!=null&&!a.id.equals(b.id)&&owned.containsKey(a.id)&&owned.containsKey(b.id)&&routeDist(a,b)<=900f&&routeOf(a.id,b.id)==null&&routes.size()<routeCap(); }
     public boolean openRoute(World.Poi a,World.Poi b){ if(!canRoute(a,b)) return false; int c=routeCost(a,b); if(gold<c) return false; gold-=c; Route r=new Route(); r.a=a.id; r.b=b.id; r.dist=routeDist(a,b); r.ambT=90f+rng.nextFloat()*90f; routes.add(r); say("Trade route opened between "+a.name+" and "+b.name+"."); return true; }
     public void closeRoute(Route r){ routes.remove(r); if(r.ev!=null){ events.remove(r.ev); for(Unit u:r.ev.guards) u.home=null; } }
-    public float routeGoldPerMin(Route r){ if(r.susp>0) return 0; Own oa=owned.get(r.a),ob=owned.get(r.b); if(oa==null||ob==null) return 0; return 5f+0.012f*r.dist+2f*(oa.market+ob.market); }
+    public float routeGoldPerMin(Route r){ if(r.susp>0) return 0; Own oa=owned.get(r.a),ob=owned.get(r.b); if(oa==null||ob==null) return 0; return (5f+0.012f*r.dist+2f*(oa.market+ob.market))*folk.legacy.mul("route"); }
     public float routeBonus(String poiId){ float b=0; for(Route r:routes) if(r.susp<=0&&(r.a.equals(poiId)||r.b.equals(poiId))) b+=0.12f; return Math.min(0.4f,b); }
     public float routesGoldPerMin(){ float s=0; for(Route r:routes) s+=routeGoldPerMin(r); return s; }
     void routesTick(float dt){
@@ -1046,7 +1046,7 @@ public final class Game {
     // ---------- tavern rumours ----------
     public static final class Rumor { public String text; public float x,z; public int kind; }
     public final ArrayList<Rumor> rumors=new ArrayList<>();
-    public int rumorCost(){ return (int)(40*renownDisc()*(1+active.level/10)*(flags.contains("informants")?0.6f:1f)*(1f-0.2f*pk(Trees.D_INFORM))); }
+    public int rumorCost(){ return (int)(40*renownDisc()*(1+active.level/10)*(flags.contains("informants")?0.6f:1f)*(1f-0.2f*pk(Trees.D_INFORM))*folk.legacy.mul("rumor")); }
     static String compass(float dx,float dz){ String[] dirs={"east","south-east","south","south-west","west","north-west","north","north-east"}; return dirs[((int)Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8]; }
     /** Buy a rumour: reveals the location of an unclaimed augment Bearer, a lair, or a rich unclaimed town. */
     public boolean buyRumor(){ if(active==null||gold<rumorCost()) return false; ArrayList<Rumor> pool=new ArrayList<>();
@@ -1508,7 +1508,7 @@ public final class Game {
     public boolean recruitTroop(World.Poi p,int cls){
         Own o=owned.get(p.id); if(o==null) return false; int cost=troopCost(p); int[] mc=troopMat(cls); if(gold<cost||!canPay(mc)||o.stock()>=6+6*o.barracks+(o.special==1?4:0)) return false; gold-=cost; pay(mc); o.troops[cls]++; return true; }
     public static int resCap(Own o){ return 3+4*o.barracks+(o.special==1?4:0); }
-    public int troopCost(World.Poi p){ Own o=owned.get(p.id); return (int)((25+8*p.level)*(o!=null&&o.special==2?0.7f:1f)*Morality.troopCostMul(align)*(1f-0.05f*pk(Trees.L_QUARTER))); }
+    public int troopCost(World.Poi p){ Own o=owned.get(p.id); return (int)((25+8*p.level)*(o!=null&&o.special==2?0.7f:1f)*Morality.troopCostMul(align)*(1f-0.05f*pk(Trees.L_QUARTER))*folk.legacy.mul("troop")); }
     public void orderHold(Team t){ if(t.temp) return; t.path=null; t.order=O_HOLD; t.targetPoi=null; for(Unit m:t.members) m.target=null; }
     public void orderMove(Team t,float x,float z){ if(t.temp) return; t.order=O_MOVE; t.tx=x; t.tz=z; t.targetPoi=null; for(Unit m:t.members) m.target=null; planPath(t); }
     public void orderAttack(Team t,World.Poi p){ if(t.temp) return; if(isOwned(p)){ orderGarrison(t,p); return; } t.order=O_ATTACK; t.targetPoi=p.id; t.tx=p.x; t.tz=p.z; if((p.type==World.T_TOWN||p.type==World.T_VILLAGE)) startConquest(p); say(t.name+" marches on "+p.name+"."); planPath(t); }

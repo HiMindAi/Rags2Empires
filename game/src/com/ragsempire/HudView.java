@@ -368,6 +368,7 @@ public final class HudView extends View {
         txt(c,"Active "+f.act.size()+"/8   ·   Completed "+f.doneCount()+"/"+Folk.QUESTS.size()+"   ·   Companions "+f.joined.size()+"/"+Folk.HEROES.size(),x,y+u(12),12,0xffe0e0ff); y+=u(26);
         if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }
         for(Folk.Active a:new ArrayList<>(f.act.values())) y=questCard(c,g,a.q,x,y,w,true);
+        { ArrayList<String[]> lg=f.legacy.list(); y+=u(4); txt(c,"Legacy of your choices ("+lg.size()+"/"+Legacy.BY.size()+")",x,y+u(14),13,0xffffd24a); y+=u(24); if(lg.isEmpty()){ txt(c,"Decisions you make in story quests leave lasting marks on the world.",x,y+u(10),10,0xff999999); y+=u(20); } for(String[] e:lg){ txt(c,e[1],x+u(4),y+u(11),11,0xffffe08a); y+=u(16); y=wrap(c,e[2],x+u(10),y,w-u(14),9)+u(4); } }
         txt(c,"Companion quests (only that companion can finish them)",x,y+u(14),13,0xffffd24a); y+=u(24); boolean any=false;
         for(Folk.Q q:Folk.QUESTS){ if(!q.npc.startsWith("@")||f.state(q)!=0) continue; if(f.acceptBlock(q)!=null&&!f.joinedHero(q.npc.substring(1))) continue; y=questCard(c,g,q,x,y,w,true); any=true; }
         if(!any){ txt(c,"Recruit the unique companions to unlock their personal quests.",x,y+u(10),10,0xff999999); y+=u(20); }
