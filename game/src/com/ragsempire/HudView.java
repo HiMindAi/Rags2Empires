@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -196,6 +196,7 @@ public final class HudView extends View {
         case S_JOURNAL: drawJournal(c,g); break;
         case S_POP: drawPop(c,g); break;
         case S_CREED: drawCreed(c,g); break;
+        case S_NEM: drawWar(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -375,6 +376,25 @@ public final class HudView extends View {
             y+=u(36);
         }
         return y+u(6); }
+    void drawWar(Canvas c,Game g){
+        final Nemesis nm=g.nemesis; panel(c,"War Room",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL));
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        int[] rc=nm.rankCounts(); txt(c,"Troops: "+rc[0]+" recruits, "+rc[1]+" regulars, "+rc[2]+" veterans, "+rc[3]+" elite, "+rc[4]+" champions   -   Nemeses slain "+nm.slain+"   -   Heroes born "+nm.ascended,x,y+u(12),11,0xffe0e0ff); y+=u(28);
+        txt(c,"Nemeses",x,y+u(12),13,0xffffd24a); y+=u(22);
+        if(nm.list.isEmpty()){ y=wrap(c,"No foe has risen against you yet. Those who strike down your heroes or slaughter your soldiers grow in power, earn names and come back for you.",x,y,w,10)+u(6); }
+        for(int i=nm.list.size()-1;i>=0;i--){ final Nemesis.Nem n=nm.list.get(i); boolean al=n.state==Nemesis.ALIVE; float h=u(84); if(vis(y,h)){ rrect(c,x,y,w,h,al?0x66603030:0x44303030,al?0xffd08060:0x44ffffff);
+                txt(c,n.full()+"  -  "+Defs.FOE[n.type].name+" Lv"+n.level+(n.scarred?"  (scarred)":""),x+u(8),y+u(16),13,al?0xffffd0a0:0xff999999);
+                String st=!al?"SLAIN":(n.u!=null&&!n.u.dead&&g.units.contains(n.u))?"Roaming the wilds":"Out there, hunting you"; txt(c,st+"   -   Bounty "+nm.bounty(n)+"g   -   downed heroes "+n.kills+", soldiers slain "+n.sold+(n.escapes>0?", escaped "+n.escapes+"x":""),x+u(8),y+u(33),10,0xffc0c0c0);
+                StringBuilder tb=new StringBuilder(); for(String t:n.traits){ if(tb.length()>0) tb.append(", "); tb.append(n.known||!al?Nemesis.traitName(t)+(Nemesis.isWeak(t)?" (weak)":""):"?"); } wrap(c,"Traits: "+tb,x+u(8),y+u(48),w-u(190),9);
+                if(al&&!n.known) button(c,x+w-u(176),y+u(26),u(168),u(32),"Intel "+nm.intelCost(n)+"g",g.gold>=nm.intelCost(n)?0xcc8a6a1a:0x88444444,()->{ if(!nm.buyIntel(n)) showToast("Need "+nm.intelCost(n)+" gold"); }); }
+            y+=h+u(6); }
+        y+=u(6); txt(c,"Veterans of your companies",x,y+u(12),13,0xffffd24a); y+=u(22); ArrayList<Game.Unit> vet=nm.veterans(12);
+        if(vet.isEmpty()) y=wrap(c,"Soldiers earn ranks by killing foes: Regular at 4 points, Veteran 12, Elite 28, Champion 55. Each rank adds health, damage and armour. A soldier who lands the killing blow on a boss rises as a hero.",x,y,w,10)+u(6);
+        for(Game.Unit v:vet){ if(vis(y,u(22))){ txt(c,Nemesis.stars(v.rank)+" "+Nemesis.rankName(v)+" "+v.name+"   Lv"+v.level+"   "+v.vk+" pts   ("+(v.team!=null?v.team.name:"")+")",x+u(8),y+u(14),11,0xffe0e0e0); } y+=u(22); }
+        y+=u(8); txt(c,"Legends",x,y+u(12),13,0xffffd24a); y+=u(22);
+        if(nm.legends.isEmpty()) y=wrap(c,"No soldier has yet slain a boss.",x,y,w,10)+u(4);
+        for(String lg:nm.legends){ String[] p=lg.split("\\|"); int cl=Integer.parseInt(p[1]); y=wrap(c,p[0]+" the "+Defs.CLASS[cl].name+" - rose from the ranks by slaying "+p[2]+".",x+u(8),y,w-u(16),10)+u(4); }
+        c.restore(); listEnd(y+scroll-listRect.top); }
     void drawCreed(Canvas c,Game g){
         final Creed cr=g.creed; panel(c,"Creed & Edicts",true); button(c,W-u(280),u(14),u(150),u(32),"Conscience",0xcc3a4a6a,()->open(S_MORAL));
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
@@ -404,7 +424,7 @@ public final class HudView extends View {
         String nd=t.needs(p2); y+=u(6); txt(c,"Who is still missing",x,y+u(12),13,0xffffd24a); y+=u(22); if(nd.length()==0) y=wrap(c,"Nothing more to unlock here right now.",x,y,w,10)+u(4); else for(String ln:nd.split("\n")){ y=wrap(c,"\u2022 "+ln,x+u(6),y,w-u(12),10)+u(2); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawJournal(Canvas c,Game g){
-        final Folk f=g.folk; panel(c,"Quest Journal",true); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        final Folk f=g.folk; panel(c,"Quest Journal",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM)); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"Active "+f.act.size()+"/8   ·   Completed "+f.doneCount()+"/"+Folk.QUESTS.size()+"   ·   Companions "+f.joined.size()+"/"+Folk.HEROES.size(),x,y+u(12),12,0xffe0e0ff); y+=u(26);
         if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }
         for(Folk.Active a:new ArrayList<>(f.act.values())) y=questCard(c,g,a.q,x,y,w,true);
