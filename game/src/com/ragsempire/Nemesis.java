@@ -23,12 +23,12 @@ public final class Nemesis {
     static final String[] LEGEND_BANE={"Trollbane","Orcbane","Warlordbane","Wraithbane","Golembane","Giantsbane","Doombringer","Bossbreaker"};
 
     public static final class Nem {
-        public int id,type,level,kills,sold,escapes,state; public String name,title,victim; public ArrayList<String> traits=new ArrayList<>(); public boolean known;
+        public int id,type,level,kills,sold,escapes,state,betrayals; public String sworn; public String name,title,victim; public ArrayList<String> traits=new ArrayList<>(); public boolean known;
         public float farT,revT,tauntCd; public Game.Unit u; public boolean scarred;
         public String full(){ return name.startsWith("Old ")||BEASTSET.contains(name)?name:name+" "+title; }
     }
     static final HashSet<String> BEASTSET=new HashSet<>(Arrays.asList(BEAST));
-    public static final int ALIVE=0,SLAIN=1;
+    public static final int ALIVE=0,SLAIN=1,TURNCOAT=2,LOST=3;
     final Game g; public final ArrayList<Nem> list=new ArrayList<>(); public final ArrayList<String> legends=new ArrayList<>(); final ArrayList<Game.Unit> ascQ=new ArrayList<>(); final ArrayList<String> ascFoe=new ArrayList<>(); float scanT; public int slain,ascended;
     public Nemesis(Game g){ this.g=g; }
 
@@ -58,16 +58,16 @@ public final class Nemesis {
     /** Damage tweak when a nemesis is hit or hits. */
     public float adjust(Game.Unit src,Game.Unit t,float dmg){
         Nem tn=of(t);
-        if(src!=null&&src.nem>0){ Nem sn=of(src); if(sn!=null){ if(sn.traits.contains("brute")) dmg*=1.25f; if(sn.traits.contains("rage")&&src.hp<src.maxhp*0.5f) dmg*=1.4f; if(sn.traits.contains("vamp")) src.hp=Math.min(src.maxhp,src.hp+dmg*0.15f); } }
-        if(tn!=null){ if(tn.traits.contains("fire")) t.burnT=0f; if(tn.traits.contains("armor")&&t.brokenT<=0f&&t.sunderT<=0f) dmg*=0.75f;
+        if(src!=null&&src.nem>0){ Nem sn=of(src); if(sn!=null){ if(sn.traits.contains("brute")) dmg*=1.25f; if(sn.victim!=null&&sn.state==ALIVE&&sn.victim.equals(t.name)) dmg*=1.2f; if(sn.traits.contains("rage")&&src.hp<src.maxhp*0.5f) dmg*=1.4f; if(sn.traits.contains("vamp")) src.hp=Math.min(src.maxhp,src.hp+dmg*0.15f); } }
+        if(tn!=null){ if(tn.victim!=null&&tn.state==ALIVE&&src!=null&&tn.victim.equals(src.name)) dmg*=1.15f; if(tn.traits.contains("fire")) t.burnT=0f; if(tn.traits.contains("armor")&&t.brokenT<=0f&&t.sunderT<=0f) dmg*=0.75f;
             boolean hit=false; if(tn.traits.contains("ffire")&&t.burnT>0f){ dmg*=1.6f; hit=true; } if(tn.traits.contains("arrow")&&src!=null&&src.range()>=5f){ dmg*=1.5f; hit=true; } if(tn.traits.contains("sunder")&&(t.brokenT>0f||t.sunderT>0f)){ dmg*=1.5f; hit=true; } if(tn.traits.contains("shock")&&t.shockT>0f){ dmg*=1.5f; hit=true; }
             if(hit&&!tn.known){ tn.known=true; g.say("You found a weakness of "+tn.full()+"!"); }
-            if(dmg>0f&&t.hp-dmg<=0f&&tn.escapes<3&&!tn.traits.contains("fear")&&g.rng.nextFloat()<0.35f&&g.arenaWave<=0){ escape(tn,t); return 0f; } }
+            if(dmg>0f&&tn.state==ALIVE&&t.kind==2&&t.hp-dmg<=0f&&tn.escapes<3&&!tn.traits.contains("fear")&&g.rng.nextFloat()<0.35f&&g.arenaWave<=0){ escape(tn,t); return 0f; } }
         return dmg; }
     void escape(Nem n,Game.Unit t){ n.escapes++; n.level=Math.min(40,n.level+1); n.scarred=true; n.revT=240f+g.rng.nextFloat()*200f; n.farT=0f; t.hp=Math.max(1f,t.maxhp*0.15f); t.dead=true; if(!n.known&&g.rng.nextFloat()<0.5f) n.known=true;
         g.say(n.full()+" slips away, bleeding, and vows revenge!"); g.floatText(t.x,t.y+3f,t.z,"ESCAPES",0xffc080); g.fx(2,t.x,t.y+1f,t.z,0,0,3f,0.6f,0x404040); }
     public void onHeroDown(Game.Unit killer,Game.Unit hero){ if(killer==null||!eligible(killer)||g.arenaWave>0) return; Nem n=promote(killer,2,hero.name); if(n!=null){ n.kills++; n.victim=hero.name; taunt(n,killer,true); } }
-    public void onSoldierDown(Game.Unit killer,Game.Unit s){ if(killer==null||!eligible(killer)||g.arenaWave>0||s==null||s.kind!=1) return; Nem n=of(killer); if(n==null){ if(g.rng.nextFloat()>=0.10f) return; n=promote(killer,1,null); if(n==null) return; } n.sold++; if(n.sold%2==0&&n.level<40){ n.level++; killer.level=n.level; float f=killer.hp/killer.maxhp; killer.maxhp=g.computeMaxHp(killer); killer.hp=killer.maxhp*Math.min(1f,f+0.2f); g.say(n.full()+" grows stronger from the slaughter."); } }
+    public void onSoldierDown(Game.Unit killer,Game.Unit s){ if(s!=null&&s.nem>0){ Nem tc=of(s); if(tc!=null&&tc.state==TURNCOAT){ tc.state=LOST; tc.u=null; g.say(tc.full()+" has fallen in your service."); } } if(killer==null||!eligible(killer)||g.arenaWave>0||s==null||s.kind!=1) return; Nem n=of(killer); if(n==null){ if(g.rng.nextFloat()>=0.10f) return; n=promote(killer,1,null); if(n==null) return; } n.sold++; if(n.sold%2==0&&n.level<40){ n.level++; killer.level=n.level; float f=killer.hp/killer.maxhp; killer.maxhp=g.computeMaxHp(killer); killer.hp=killer.maxhp*Math.min(1f,f+0.2f); g.say(n.full()+" grows stronger from the slaughter."); } }
     Nem promote(Game.Unit f,int bump,String victim){ Nem n=of(f); if(n==null){ n=new Nem(); n.id=list.size(); n.type=f.cls; n.level=Math.min(40,f.level+bump); n.victim=victim; makeIdentity(n); list.add(n); f.nem=n.id+1; n.u=f; n.name=n.name; f.name=n.full(); n.revT=300f+g.rng.nextFloat()*240f; g.say("Your defeat has made a legend: "+n.full()+" (level "+n.level+") rises in the ranks!"); }
         else { n.level=Math.min(40,n.level+1); }
         f.level=n.level; f.maxhp=g.computeMaxHp(f); f.hp=f.maxhp; n.u=f; g.fx(2,f.x,f.y+1f,f.z,0,0,3.5f,0.7f,0xc02020); g.snd(Sfx.HORN,f.x,f.z); return n; }
@@ -80,9 +80,21 @@ public final class Nemesis {
     public void onFoeDeath(Game.Unit killer,Game.Unit t){
         if(t==null) return; Nem n=of(t);
         if(n!=null&&n.state==ALIVE){ n.state=SLAIN; slain++; n.u=null; int gold=bounty(n); g.gold+=gold; g.gainXp(killer,60+40*n.level); Item it=Item.gen(g.rng,n.level+2,0,4); it.name=n.name+"'s "+it.name; g.inv.add(it); g.say(n.full()+" is slain! Bounty "+gold+" gold, and you take "+it.name+"."); g.snd(Sfx.FANFARE,t.x,t.z); g.fx(1,t.x,t.y,t.z,0,0,5f,1.2f,0xffd040);
-            if(n.victim!=null) g.say("Your fallen friend "+n.victim+" is avenged."); }
+            if(n.victim!=null) g.say("Your fallen friend "+n.victim+" is avenged."); if(g.arenaWave<=0&&list.size()<40&&g.rng.nextFloat()<0.4f) avenger(n); }
         if((t.boss||n!=null)&&killer!=null&&killer.kind==1&&!killer.dead&&!killer.down&&killer.team!=null&&!ascQ.contains(killer)){ ascQ.add(killer); ascFoe.add(n!=null?n.full():t.name); } }
     public void onKillBy(Game.Unit killer,Game.Unit t){ if(killer==null||killer.kind!=1||t==null||t.kind!=2) return; int p=1+t.level/3; if(t.boss) p+=12; if(t.nem>0) p+=6; rankGain(killer,p); }
+
+    /** A slain nemesis's lieutenant rises to avenge them. */
+    void avenger(Nem dead){ Nem n=new Nem(); n.id=list.size(); n.type=dead.type; n.level=Math.min(40,dead.level+2); makeIdentity(n); n.title="the Avenger"; n.sworn=dead.name; n.victim=null; n.revT=200f+g.rng.nextFloat()*140f; n.farT=0f; list.add(n); g.say("Word spreads: "+n.full()+" has sworn to avenge "+dead.name+"."); }
+    public int parleyCost(Nem n){ return 300+120*n.level; }
+    public float parleyChance(Nem n){ float c=0.6f+0.02f*(g.active.level-n.level); if(n.traits.contains("fear")) c-=0.2f; if(g.align>20f) c+=0.1f; if(g.align<-30f) c-=0.1f; return Math.max(0.15f,Math.min(0.9f,c)); }
+    public String parleyBlock(Nem n){ if(n.state!=ALIVE) return "Not at large"; if(!n.known) return "Learn their ways first (buy intel)"; if(g.gold<parleyCost(n)) return "Need "+parleyCost(n)+" gold"; if(g.active==null||g.active.team==null) return "No company"; return null; }
+    public boolean parley(Nem n){ if(parleyBlock(n)!=null) return false; if(g.rng.nextFloat()<parleyChance(n)){ g.gold-=parleyCost(n); turn(n); return true; } int lost=parleyCost(n)/2; g.gold-=lost; n.level=Math.min(40,n.level+1); if(n.u!=null) n.u.level=n.level; g.say(n.full()+" laughs at your offer, pockets "+lost+" gold and grows bolder."); return true; }
+    void turn(Nem n){ if(n.u!=null&&!n.u.dead) n.u.dead=true; Game.Unit s=g.makeSoldier(1,n.level,g.active.x+2f,g.active.z+2f); s.name=n.full(); s.nem=n.id+1; s.vk=RANK_AT[4]; s.rank=4; s.maxhp=g.computeMaxHp(s)*1.3f; s.hp=s.maxhp; g.addToTeam(g.active.team,s); if(g.active.inWorld) g.addUnit(s); n.state=TURNCOAT; n.u=s; n.farT=0f; g.deed(-0.5f,"Bought a warlord's loyalty"); g.say(n.full()+" swears to serve you. Their strengths are now yours, until they betray you."); g.snd(Sfx.FANFARE,s.x,s.z); }
+    void betray(Nem n){ Game.Unit s=n.u; if(s==null||s.dead) return; float x=s.x,z=s.z; s.dead=true; if(s.team!=null) s.team.members.remove(s); g.removeUnit(s); n.betrayals++; n.state=ALIVE; n.level=Math.min(40,n.level+2); n.scarred=false; n.victim=g.active.name; n.sworn=null;
+        Game.Unit u=g.makeFoe(n.type,n.level,x,z); u.nem=n.id+1; u.name=n.full(); u.maxhp=g.computeMaxHp(u); u.hp=u.maxhp; u.target=g.active; g.units.add(u); u.inWorld=true; n.u=u; n.farT=0f; n.revT=300f; g.say(n.full()+" betrays you!"); g.floatText(x,s.y+3.4f,z,"BETRAYAL",0xffff4040); g.snd(Sfx.HORN,x,z); }
+    float rivalT;
+    void rivalry(){ ArrayList<Nem> c=new ArrayList<>(); for(Nem n:list) if(n.state==ALIVE&&(n.u==null||Game.dist2xz(n.u.x,n.u.z,g.active.x,g.active.z)>130f*130f)) c.add(n); if(c.size()<2) return; Nem a=c.get(g.rng.nextInt(c.size())),b=c.get(g.rng.nextInt(c.size())); if(a==b) return; Nem w=a.level>=b.level?a:b,l=w==a?b:a; w.level=Math.min(40,w.level+1); l.level=Math.max(2,l.level-1); g.say("Rumour: "+w.full()+" has humbled "+l.full()+" in a power struggle."); }
 
     // ---------- reverse nemesis ----------
     static final int[][] PICK={{},{13,5,7,15,17},{9,2,4,18},{16,3,10,8,14}};
@@ -100,7 +112,10 @@ public final class Nemesis {
     public void tick(float dt){ if(g.active==null) return;
         while(!ascQ.isEmpty()){ Game.Unit s=ascQ.remove(0); String f=ascFoe.remove(0); ascend(s,f); }
         if(list.isEmpty()) return; scanT+=dt; if(scanT<1f) return; float s=scanT; scanT=0f;
-        for(Nem n:list){ if(n.state!=ALIVE) continue; if(n.tauntCd>0f) n.tauntCd-=s; boolean present=n.u!=null&&!n.u.dead&&g.units.contains(n.u);
+        rivalT+=s; if(rivalT>=600f){ rivalT=0f; rivalry(); }
+        for(Nem n:list){ if(n.state==TURNCOAT){ if(n.u==null||n.u.dead){ Game.Unit f=null; for(Game.Team t:g.teams) for(Game.Unit m:t.members) if(m.kind==1&&m.nem==n.id+1&&!m.dead) f=m; if(f==null){ n.state=LOST; n.u=null; } else n.u=f; }
+                else { float p=0.0025f+(g.align<-20f?0.004f:0f)+(g.gold<50?0.003f:0f); if(g.faith.god>=0) p*=0.7f; if(g.rng.nextFloat()<p*s/5f&&n.u.target==null&&!n.u.down) betray(n); } continue; }
+            if(n.state!=ALIVE) continue; if(n.tauntCd>0f) n.tauntCd-=s; boolean present=n.u!=null&&!n.u.dead&&g.units.contains(n.u);
             if(present){ Game.Unit u=n.u; if(n.traits.contains("regen")&&u.hp<u.maxhp) u.hp=Math.min(u.maxhp,u.hp+u.maxhp*0.01f*s); float d2=Game.dist2xz(u.x,u.z,g.active.x,g.active.z); if(d2<130f*130f) n.farT=0f; else n.farT+=s; if(d2<16f*16f&&n.tauntCd<=0f&&u.target!=null) taunt(n,u,false); if(n.u.target==null&&d2<60f*60f&&u.alert>0f) {} }
             else { n.u=null; n.farT+=s; }
             if(n.farT>=n.revT&&safe()) ambush(n); } }
@@ -110,7 +125,7 @@ public final class Nemesis {
         g.say(n.full()+" has tracked you down!"); taunt(n,u,true); g.snd(Sfx.HORN,x,z); }
 
     // ---------- save ----------
-    public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONArray a=new JSONArray(); for(Nem n:list){ JSONObject j=new JSONObject(); j.put("id",n.id); j.put("t",n.type); j.put("l",n.level); j.put("k",n.kills); j.put("s",n.sold); j.put("e",n.escapes); j.put("st",n.state); j.put("n",n.name); j.put("ti",n.title); j.put("v",n.victim==null?"":n.victim); j.put("tr",new JSONArray(n.traits)); j.put("kn",n.known); j.put("sc",n.scarred); j.put("rv",(double)n.revT); j.put("fa",(double)n.farT); a.put(j); } o.put("list",a); o.put("leg",new JSONArray(legends)); o.put("slain",slain); o.put("asc",ascended); }catch(Exception e){} return o; }
-    public void load(JSONObject o){ list.clear(); legends.clear(); slain=ascended=0; if(o==null) return; try{ JSONArray a=o.optJSONArray("list"); if(a!=null) for(int i=0;i<a.length();i++){ JSONObject j=a.getJSONObject(i); Nem n=new Nem(); n.id=list.size(); n.type=j.optInt("t"); n.level=j.optInt("l",1); n.kills=j.optInt("k"); n.sold=j.optInt("s"); n.escapes=j.optInt("e"); n.state=j.optInt("st"); n.name=j.optString("n","?"); n.title=j.optString("ti",""); n.victim=j.optString("v",""); if(n.victim.length()==0) n.victim=null; JSONArray t=j.optJSONArray("tr"); if(t!=null) for(int k=0;k<t.length();k++) n.traits.add(t.getString(k)); n.known=j.optBoolean("kn"); n.scarred=j.optBoolean("sc"); n.revT=(float)j.optDouble("rv",300); n.farT=(float)j.optDouble("fa",0); list.add(n); }
+    public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONArray a=new JSONArray(); for(Nem n:list){ JSONObject j=new JSONObject(); j.put("id",n.id); j.put("t",n.type); j.put("l",n.level); j.put("k",n.kills); j.put("s",n.sold); j.put("e",n.escapes); j.put("st",n.state); j.put("n",n.name); j.put("ti",n.title); j.put("v",n.victim==null?"":n.victim); j.put("tr",new JSONArray(n.traits)); j.put("kn",n.known); j.put("sc",n.scarred); j.put("bt",n.betrayals); j.put("sw",n.sworn==null?"":n.sworn); j.put("rv",(double)n.revT); j.put("fa",(double)n.farT); a.put(j); } o.put("list",a); o.put("leg",new JSONArray(legends)); o.put("slain",slain); o.put("asc",ascended); }catch(Exception e){} return o; }
+    public void load(JSONObject o){ list.clear(); legends.clear(); slain=ascended=0; if(o==null) return; try{ JSONArray a=o.optJSONArray("list"); if(a!=null) for(int i=0;i<a.length();i++){ JSONObject j=a.getJSONObject(i); Nem n=new Nem(); n.id=list.size(); n.type=j.optInt("t"); n.level=j.optInt("l",1); n.kills=j.optInt("k"); n.sold=j.optInt("s"); n.escapes=j.optInt("e"); n.state=j.optInt("st"); n.name=j.optString("n","?"); n.title=j.optString("ti",""); n.victim=j.optString("v",""); if(n.victim.length()==0) n.victim=null; JSONArray t=j.optJSONArray("tr"); if(t!=null) for(int k=0;k<t.length();k++) n.traits.add(t.getString(k)); n.known=j.optBoolean("kn"); n.scarred=j.optBoolean("sc"); n.betrayals=j.optInt("bt"); n.sworn=j.optString("sw",""); if(n.sworn.length()==0) n.sworn=null; n.revT=(float)j.optDouble("rv",300); n.farT=(float)j.optDouble("fa",0); list.add(n); }
         JSONArray l=o.optJSONArray("leg"); if(l!=null) for(int i=0;i<l.length();i++) legends.add(l.getString(i)); slain=o.optInt("slain"); ascended=o.optInt("asc"); }catch(Exception e){} }
 }
