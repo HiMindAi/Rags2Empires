@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -119,7 +119,7 @@ public final class HudView extends View {
         if(!helm){ skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124)); }
         if(a!=null&&!g.command&&!helm&&a.gear[0]!=null) circleBtn(c,W-u(140),H-u(214),u(24),"Art",0x7a4a20,Math.max(0f,a.artCd)/Math.max(1f,g.artCdOf(a)),null,null,()->{ if(!g.weaponArt(g.active)) showToast(g.active.artCd>0?"Art recharging":"No foe in reach for "+Game.ART_NAME[Math.max(0,Math.min(6,g.active.gear[0].wtype))]); });
         if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
-        if(a!=null&&!g.command&&!helm){ int abn=0; for(int ai=0;ai<Trees.NT;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
+        if(a!=null&&!g.command&&!helm){ int abn=0; for(int ai=0;ai<Trees.NAB;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
         if(a!=null&&a.sneak&&!g.command) circleBtn(c,W-u(262),H-u(228),u(22),"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
         if(a!=null&&!g.command&&!helm){ final Game.Unit lu=a; java.util.ArrayList<Integer> la=g.lore.bar(a); if(!la.isEmpty()){ int ni=0; boolean anyR=false,anyT=false; for(int id:la){ if(ni>=12) break; final int fid=id; Lore.R r=Lore.REC[id]; if(r.kind==Lore.RUNE) anyR=true; else anyT=true; String nmv=r.name.split(" ")[0]; if(nmv.length()>6) nmv=nmv.substring(0,6); boolean dry=r.kind==Lore.RUNE?a.mana<r.cost*0.5f:a.heat+g.lore.heatCost(a,r)>100f; circleBtn(c,W-u(330)-(ni%6)*u(42),H-u(150)-(ni/6)*u(42),u(19),nmv,r.kind==Lore.RUNE?(dry?0x40307a:0x6a3aba):(dry?0x704010:0xb06820),Math.max(0f,a.lcd[id])/Math.max(0.1f,g.lore.cooldownOf(a,r)),null,null,()->g.lore.cast(lu,fid)); ni++; }
             float bx=W-u(330)-u(5)*u(42)/u(1)-u(19),by=H-u(150)-((ni-1)/6)*u(42)-u(34); if(anyR) bar(c,bx,by,u(250),u(6),Math.max(0f,a.mana)/g.lore.maxMana(a),0x5090ff); if(anyT) bar(c,bx,by-u(9),u(250),u(6),Math.min(1f,a.heat/100f),a.heat>80?0xff3020:0xffa030); } }
@@ -197,6 +197,7 @@ public final class HudView extends View {
         case S_POP: drawPop(c,g); break;
         case S_CREED: drawCreed(c,g); break;
         case S_NEM: drawWar(c,g); break;
+        case S_BEAST: drawBeasts(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -376,6 +377,43 @@ public final class HudView extends View {
             y+=u(36);
         }
         return y+u(6); }
+    int[] beastPair=new int[2];
+    void drawBeasts(Canvas c,Game g){
+        final Beasts bs=g.beasts; panel(c,"Beasts",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM));
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        final World.Poi hp=hubPoi!=null&&g.owned.containsKey(hubPoi.id)?hubPoi:null; StringBuilder sb=new StringBuilder();
+        for(Game.Unit h:g.roster) if(bs.slots(h)>0||bs.points(h)>0) sb.append(h.name.split(" ")[0]).append(" ").append(bs.used(h)).append("/").append(bs.slots(h)).append(" (tames to level ").append(bs.cap(h)).append(")    ");
+        if(sb.length()==0) y=wrap(c,"No hero has trained Beast Tamer yet. Spend skill points in the Beast Tamer tree: Tame Beast lets you win over wild animals; Beast Bond adds slots (they stack across heroes). Beasts that die are gone for good.",x,y,w,10)+u(8);
+        else { txt(c,"Beast slots: "+bs.partyCount()+" in party of "+bs.totalSlots(),x,y+u(12),12,0xffffd24a); y+=u(18); y=wrap(c,sb.toString(),x,y,w,10)+u(6); }
+        txt(c,"In your party",x,y+u(12),13,0xffffd24a); y+=u(22); int np=0;
+        for(final Beasts.Rec r:new ArrayList<>(bs.list)){ if(r.loc!=null) continue; np++; float h=u(66); if(vis(y,h)){ rrect(c,x,y,w,h,0x66204a30,0xff70c090); float fr=r.u!=null?r.u.hp/Math.max(1f,r.u.maxhp):r.hpFrac;
+                txt(c,r.name+"  Lv"+r.level+"  ("+bs.species(r)+(r.female?", F":", M")+")  -  follows "+(r.owner==null?"?":r.owner.split(" ")[0]),x+u(8),y+u(16),12,0xffe0ffe0); bar(c,x+u(8),y+u(22),w-u(200),u(6),fr,0xff50d070);
+                txt(c,"Bred bonus +"+(int)(r.bq*100)+"%   Training "+r.train+"   XP "+r.xp+"/"+(8*r.level),x+u(8),y+u(46),10,0xffb0d8b8);
+                float bw=u(60); button(c,x+w-u(190),y+u(8),bw+u(8),u(24),"Follow",0xcc3a5a8a,()->{ if(!bs.reassign(r)) showToast("No other hero has a free slot"); });
+                button(c,x+w-u(116),y+u(8),bw,u(24),"Store",bs.storeBlock(r,hp)==null?0xcc2a6a4a:0x88444444,()->{ String b=bs.storeBlock(r,hp); if(b!=null) showToast(b); else bs.store(r,hp); });
+                button(c,x+w-u(52),y+u(8),u(46),u(24),"Free",0xcc7a3a3a,()->bs.release(r)); }
+            y+=h+u(5); }
+        if(np==0) y=wrap(c,"No beasts with you.",x,y,w,10)+u(4);
+        y+=u(8);
+        if(hp==null) y=wrap(c,"Open one of your settlements from the Atlas and choose Beasts to build and use the Vet, Pen, Breeder and Training Ground.",x,y,w,10)+u(6);
+        else { final Game.Own o=g.owned.get(hp.id); txt(c,"At "+hp.name,x,y+u(12),13,0xffffd24a); y+=u(22);
+            for(int k=0;k<4;k++){ final int kk=k; float h=u(48); if(vis(y,h)){ rrect(c,x,y,w,h,0x44303a40,0x44ffffff); int lv=bs.level(o,k); txt(c,Beasts.BNAME[k]+"  level "+lv+"/3",x+u(8),y+u(16),12,lv>0?0xffe0ffe0:0xffa0a0a0); txt(c,Beasts.BDESC[k],x+u(8),y+u(34),9,0xffb0b0b0);
+                    String bb=bs.block(hp,k); button(c,x+w-u(190),y+u(8),u(182),u(32),bb!=null&&!bs.unlocked(k)?"Locked":(lv==0?"Build ":"Upgrade ")+bs.cost(hp,k)+"g",bb==null?0xcc2a6a4a:0x88444444,()->{ String b=bs.block(hp,kk); if(b!=null) showToast(b); else bs.build(hp,kk); }); }
+                y+=h+u(4); }
+            ArrayList<Beasts.Rec> st=bs.stored(hp.id); txt(c,"Penned here: "+st.size()+"/"+bs.capOf(o),x,y+u(14),12,0xffffd24a); y+=u(22);
+            for(final Beasts.Rec r:st){ float h=u(66); if(vis(y,h)){ boolean sel=r.id==beastPair[0]||r.id==beastPair[1]; rrect(c,x,y,w,h,0x66203a4a,sel?0xffffd24a:0xff70a0c0);
+                    txt(c,r.name+"  Lv"+r.level+"  ("+bs.species(r)+(r.female?", F":", M")+")  HP "+(int)(r.hpFrac*100)+"%",x+u(8),y+u(16),12,0xffe0f0ff); txt(c,"Bred bonus +"+(int)(r.bq*100)+"%   Training "+r.train+(r.cd>0f?"   resting "+(int)r.cd+"s":""),x+u(8),y+u(34),10,0xffb0c8d8);
+                    float bw=(w-u(24))/4f; float by=y+u(40);
+                    button(c,x+u(8),by,bw-u(4),u(22),"Withdraw",bs.withdrawBlock(r)==null?0xcc2a6a4a:0x88444444,()->{ String b=bs.withdrawBlock(r); if(b!=null) showToast(b); else bs.withdraw(r); });
+                    button(c,x+u(8)+bw,by,bw-u(4),u(22),"Heal "+bs.healCost(r)+"g",bs.healBlock(r,hp)==null?0xcc7a5a1a:0x88444444,()->{ String b=bs.healBlock(r,hp); if(b!=null) showToast(b); else bs.heal(r,hp); });
+                    button(c,x+u(8)+2*bw,by,bw-u(4),u(22),"Train "+bs.trainCost(r)+"g",bs.trainBlock(r,hp)==null?0xcc5a4a8a:0x88444444,()->{ String b=bs.trainBlock(r,hp); if(b!=null) showToast(b); else bs.train(r,hp); });
+                    final int rid=r.id; button(c,x+u(8)+3*bw,by,bw-u(4),u(22),sel?"Unpair":"Pair",0xcc3a5a8a,()->{ if(beastPair[0]==rid) beastPair[0]=0; else if(beastPair[1]==rid) beastPair[1]=0; else if(beastPair[0]==0) beastPair[0]=rid; else beastPair[1]=rid; }); }
+                y+=h+u(5); }
+            if(st.isEmpty()) y=wrap(c,"The pens are empty. Use Store on a party beast while your party is near this settlement.",x,y,w,10)+u(4);
+            final Beasts.Rec ba=bs.rec(beastPair[0]),bb2=bs.rec(beastPair[1]); String bbl=bs.breedBlock(ba,bb2,hp);
+            button(c,x,y,w,u(32),ba!=null&&bb2!=null?"Breed "+ba.name.split(" ")[0]+" and "+bb2.name.split(" ")[0]+" - "+bs.breedCost(ba,bb2)+"g":"Breed: tap Pair on a male and a female",bbl==null?0xcc2a6a4a:0x88444444,()->{ String b=bs.breedBlock(ba,bb2,hp); if(b!=null) showToast(b); else { bs.breed(ba,bb2,hp); beastPair[0]=beastPair[1]=0; } }); y+=u(38);
+            for(Beasts.Breed bz:bs.breeds){ if(!bz.poi.equals(hp.id)) continue; Beasts.Rec a1=bs.rec(bz.a),b1=bs.rec(bz.b); txt(c,"Expecting young from "+(a1==null?"?":a1.name.split(" ")[0])+" and "+(b1==null?"?":b1.name.split(" ")[0])+": "+(int)Math.max(0f,bz.t)+"s",x+u(8),y+u(12),10,0xffc0e0c0); y+=u(18); } }
+        c.restore(); listEnd(y+scroll-listRect.top); }
     void drawWar(Canvas c,Game g){
         final Nemesis nm=g.nemesis; panel(c,"War Room",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL));
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
@@ -425,7 +463,7 @@ public final class HudView extends View {
         String nd=t.needs(p2); y+=u(6); txt(c,"Who is still missing",x,y+u(12),13,0xffffd24a); y+=u(22); if(nd.length()==0) y=wrap(c,"Nothing more to unlock here right now.",x,y,w,10)+u(4); else for(String ln:nd.split("\n")){ y=wrap(c,"\u2022 "+ln,x+u(6),y,w-u(12),10)+u(2); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawJournal(Canvas c,Game g){
-        final Folk f=g.folk; panel(c,"Quest Journal",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM)); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        final Folk f=g.folk; panel(c,"Quest Journal",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM)); button(c,W-u(460),u(14),u(170),u(32),"Beasts",0xcc3a7a4a,()->open(S_BEAST)); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"Active "+f.act.size()+"/8   ·   Completed "+f.doneCount()+"/"+Folk.QUESTS.size()+"   ·   Companions "+f.joined.size()+"/"+Folk.HEROES.size(),x,y+u(12),12,0xffe0e0ff); y+=u(26);
         if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }
         for(Folk.Active a:new ArrayList<>(f.act.values())) y=questCard(c,g,a.q,x,y,w,true);
@@ -456,7 +494,7 @@ public final class HudView extends View {
         button(c,x,y,u(36),u(30),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); }); button(c,x+u(42),y,u(36),u(30),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); });
         txt(c,h.name+" — Lv "+h.level+" "+Defs.CLASS[h.cls].name+"   ·   Skill points: "+g.skillPoints(h),x+u(88),y+u(21),13,g.skillPoints(h)>0?0xffffd060:0xffffff);
         final int rc=g.respecSkillCost(h); button(c,W-u(24)-u(150),y,u(150),u(30),"Reset ("+rc+"g)",g.skillSpent(h)>0&&g.gold>=rc?0xcc7a3a2a:0x88444444,()->{ if(!g.respecSkills(h)) showToast("Nothing to reset or not enough gold"); });
-        float tw=(W-u(48)-u(5)*5)/6; for(int t=0;t<Trees.NT;t++){ final int tt=t; button(c,x+(t%6)*(tw+u(5)),y+u(38)+(t/6)*u(32),tw,u(28),Trees.TREE[t]+" "+g.treeSpent(h,t),(selTree==t?0xff000000:0x99000000)|(Trees.COL[t]&0xfefefe)>>1,()->{ selTree=tt; scroll=0; }); }
+        float tw=(W-u(48)-u(5)*6)/7; for(int t=0;t<Trees.NT;t++){ final int tt=t; button(c,x+(t%7)*(tw+u(5)),y+u(38)+(t/7)*u(32),tw,u(28),Trees.TREE[t]+" "+g.treeSpent(h,t),(selTree==t?0xff000000:0x99000000)|(Trees.COL[t]&0xfefefe)>>1,()->{ selTree=tt; scroll=0; }); }
         if(selTree<0||selTree>=Trees.NT) selTree=0; txt(c,Trees.TREE_BLURB[selTree]+"  Tier 2 needs 3 points in this tree, tier 3 needs 7. One skill point per level.",x,y+u(112),10,0xffaaddff);
         listBegin(u(170)); float ly=listRect.top-scroll,rowH=u(66); c.save(); c.clipRect(listRect);
         for(int i=0;i<Trees.PER;i++){ final int perk=selTree*Trees.PER+i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ String why=g.perkBlock(h,perk); boolean locked=why!=null&&why.startsWith("Needs"); rrect(c,u(24),ly,W-u(48),rowH-u(4),locked?0x66181a22:0x88202a3a,0x44000000|(Trees.COL[selTree]&0xffffff));
@@ -869,7 +907,8 @@ public final class HudView extends View {
             float bw2=(bw-u(16))/3f; button(c,bx+u(4),y+u(31),bw2,u(25),"Control",0xcc2a6a4a,()->{ if(!m.down){ g.setActive(m); selTeam=m.team.id; g.command=true; showToast("Now controlling "+m.name.split(" ")[0]); } });
             boolean alone=m.team.members.size()==1; button(c,bx+u(8)+bw2,y+u(31),bw2,u(25),alone?"Own team":"Lead own",alone?0x88444444:0xcc6a4a8a,()->{ if(!alone){ g.heroOwnTeam(m); selTeam=m.team.id; } });
             boolean inM=m.team==g.playerTeam(); button(c,bx+u(12)+2*bw2,y+u(31),bw2,u(25),inM?"Yours":"To mine",inM?0x88444444:0xcc2a6a6a,()->{ if(!inM) g.assignHero(m,g.playerTeam()); }); y+=u(64); }
-        int[] cnt=new int[4]; for(Game.Unit m:t.members) if(m.kind==1) cnt[Math.min(3,m.cls==2?2:m.cls==3?3:1)]++; if(t.soldiers()>0){ txt(c,"Troops: "+cnt[1]+" footmen · "+cnt[2]+" archers · "+cnt[3]+" mages",bx,y+u(12),11,0xffffff); y+=u(20); }
+        int[] cnt=new int[4]; int nbeast=0; for(Game.Unit m:t.members) if(m.beast) nbeast++; for(Game.Unit m:t.members) if(m.kind==1&&!m.beast) cnt[Math.min(3,m.cls==2?2:m.cls==3?3:1)]++; if(t.soldiers()>0){ txt(c,"Troops: "+cnt[1]+" footmen · "+cnt[2]+" archers · "+cnt[3]+" mages",bx,y+u(12),11,0xffffff); y+=u(20); }
+        if(nbeast>0){ txt(c,"Beasts: "+nbeast,bx,y+u(12),11,0xffa0e0b0); y+=u(20); }
         float bw2=(bw-u(6))/2f; float by=y; int k=0;
         Object[][] acts={ {"Move to…",0xcc3a5a9a,(Runnable)()->{ atlasMode=1; }}, {"Attack site…",0xcc9a2a2a,(Runnable)()->{ atlasMode=2; }}, {"Garrison…",0xcc2a6a4a,(Runnable)()->{ atlasMode=3; }}, {"Hold",0xcc4a4a5a,(Runnable)()->{ g.orderHold(t); }},
             {mine?"Take control":"Take direct control",0xcc2a8a4a,(Runnable)()->{ g.takeControl(t); prevCmd=false; open(S_NONE); rend.commandView=false; }}, {"Stance: "+(t.stance==0?"defend":t.stance==1?"hold":"charge"),0xcc5a4a2a,(Runnable)()->{ t.stance=(t.stance+1)%3; }},
@@ -890,6 +929,7 @@ public final class HudView extends View {
                 button(c,bx,y,bw,u(32),"Reinforce "+sel.name+" from reserve",o.stock()>0?0xcc5a4a8a:0x88444444,()->{ Game.Team a=g.formArmy(q); if(a!=null){ a.order=Game.O_JOINTEAM; a.targetTeam=sel.id; showToast("Reinforcements dispatched"); } }); y+=u(36); }
             String[] nm={"Walls","Barracks","Market","Keep"}; int[] lv={o.walls,o.barracks,o.market,o.keep}; for(int k=0;k<4;k++){ final int kk=k; int cost=g.upgradeCost(q,k); button(c,bx+(k%2)*(bw2+u(6)),y+(k/2)*u(34),bw2,u(30),nm[k]+" "+lv[k]+" · "+cost+"g",g.gold>=cost?0xcc2a6a4a:0x88444444,()->{ if(!g.upgrade(q,kk)) showToast("Not enough gold"); }); } y+=u(72);
             { final int hl=o.homes; final int hc=g.homesCost(q); button(c,bx,y,bw,u(30),"Civilian Homes "+hl+"/6 · "+hc+"g, "+Game.costText(g.homesMat(q))+(hl>=6?" (max)":""),hl<6&&g.gold>=hc&&g.canPay(g.homesMat(q))?0xcc2a6a4a:0x88444444,()->{ if(!g.buildHomes(q)) showToast("Not enough gold or materials"); }); y+=u(34); }
+            if(g.beasts.bestPoints()>0||!g.beasts.list.isEmpty()){ button(c,bx,y,bw,u(30),"Beasts - Vet "+o.vet+" · Pen "+o.pen+" · Breeder "+o.breeder+" · Training "+o.trainer,0xcc3a7a4a,()->{ hubPoi=q; open(S_BEAST); }); y+=u(34); }
             { final int nres=g.folk.town.residentsAt(q).size(); button(c,bx,y,bw,u(30),"Townsfolk "+nres+"/"+g.folk.town.cap(q)+(g.folk.attention(q)?" !":""),0xcc7a5a2a,()->{ hubPoi=q; open(S_POP); }); y+=u(34); }
             if(g.bases.hasChapel(q)){ if(g.bases.hasChurch(q)){ txt(c,"Church: you wake here if your party falls.",bx,y+u(12),10,0xfffff0b0); y+=u(18); } else { button(c,bx,y,bw,u(30),"Build a church - "+g.bases.churchGold(q)+"g, "+Game.costText(g.bases.churchMat())+" (respawn point)",g.bases.canBuildChurch(q)?0xcc7a6a2a:0x88444444,()->{ if(!g.bases.buildChurch(q)) showToast("Not enough gold or materials"); }); y+=u(34); } }
             if(g.sea.coastal(q)){ final int yl=g.sea.yardLevel(q); if(yl>0) { button(c,bx,y,bw,u(30),"Shipyard level "+yl+" - open the port",0xcc2a5a8a,()->{ portPoi=q; open(S_PORT); }); y+=u(34); } else { button(c,bx,y,bw,u(30),"Build a shipyard - "+g.sea.yardBuildGold(q)+"g, 120 timber, 60 stone, 60 iron",g.sea.canBuildYard(q)?0xcc2a5a8a:0x88444444,()->{ if(!g.sea.buildYard(q)) showToast("Not enough gold or materials"); }); y+=u(34); } }

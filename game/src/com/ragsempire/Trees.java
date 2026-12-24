@@ -1,10 +1,10 @@
 package com.ragsempire;
 /** Skill trees: six trees of seven perks. Perks change what a hero can do and how they lead troops. */
 public final class Trees {
-    public static final int NT=12,PER=7,NP=NT*PER;
-    public static final String[] TREE={"Shadow","Warcraft","Command","Wilds","Silver Tongue","Mysticism","Deadeye","Steward","Rider","Light","Grave","Underworld"};
-    public static final String[] TREE_BLURB={"Sneak, ambush and slip your company past enemies.","Duelling, poise and battle drills.","Lead soldiers: bigger squads, tougher troops, rallying cries.","Hunting, foraging and moving a party through wild country.","Coin, diplomacy and bribery.","Elemental statuses and spell mastery.","Bows and bolts: crits, reach and volleys of arrows.","Build the realm: sturdier settlements, cheaper upgrades and fast claims.","Mounted warfare: speed, charges and cavalry.","Healing, blessings and protecting a wounded company.","Raise the dead, drain life and break enemy morale.","Smuggling, thievery and a flexible conscience."};
-    public static final int[] COL={0x9070d0,0xe05040,0xe0c040,0x50b060,0xd0a050,0x60a0e0,0xe08040,0x90a0b0,0xc08050,0xf0f0a0,0x70a070,0x806090};
+    public static final int NT=13,PER=7,NP=NT*PER,NAB=14,TREE_BEAST=12;
+    public static final String[] TREE={"Shadow","Warcraft","Command","Wilds","Silver Tongue","Mysticism","Deadeye","Steward","Rider","Light","Grave","Underworld","Beast Tamer"};
+    public static final String[] TREE_BLURB={"Sneak, ambush and slip your company past enemies.","Duelling, poise and battle drills.","Lead soldiers: bigger squads, tougher troops, rallying cries.","Hunting, foraging and moving a party through wild country.","Coin, diplomacy and bribery.","Elemental statuses and spell mastery.","Bows and bolts: crits, reach and volleys of arrows.","Build the realm: sturdier settlements, cheaper upgrades and fast claims.","Mounted warfare: speed, charges and cavalry.","Healing, blessings and protecting a wounded company.","Raise the dead, drain life and break enemy morale.","Smuggling, thievery and a flexible conscience.","Tame wild beasts, keep them in pens, breed and train them."};
+    public static final int[] COL={0x9070d0,0xe05040,0xe0c040,0x50b060,0xd0a050,0x60a0e0,0xe08040,0x90a0b0,0xc08050,0xf0f0a0,0x70a070,0x806090,0x60c890};
     // perk ids
     public static final int S_LIGHT=0,S_EYES=1,S_CUT=2,S_COMPANY=3,S_DISTRACT=4,S_SMOKE=5,S_ASSASSIN=6,
         C_MASTERY=7,C_POISE=8,C_PARRY=9,C_COMBO=10,C_FORMATION=11,C_WALL=12,C_CRY=13,
@@ -17,7 +17,8 @@ public final class Trees {
         R_SADDLE=56,R_HARDY=57,R_CHARGE=58,R_CAVALRY=59,R_FRIEND=60,R_STAMPEDE=61,R_SPUR=62,
         P_MEND=63,P_BLESS=64,P_SMITE=65,P_SANCT=66,P_PURIFY=67,P_DIVINE=68,P_BEACON=69,
         N_RISEN=70,N_SOUL=71,N_BONE=72,N_DREAD=73,N_HARVEST=74,N_RAISE=75,N_LICH=76,
-        U_SMUGGLE=77,U_FENCE=78,U_DIRTY=79,U_CREW=80,U_SILVER=81,U_HEIST=82,U_KINGPIN=83;
+        U_SMUGGLE=77,U_FENCE=78,U_DIRTY=79,U_CREW=80,U_SILVER=81,U_HEIST=82,U_KINGPIN=83,
+        B_TAME=84,B_BOND=85,B_LORE=86,B_PACK=87,B_VIGOR=88,B_ROAR=89,B_SPIRIT=90;
     public static final String[] NAME={
         "Light Step","Shadow Eyes","Cutthroat","Silent Company","Distraction Expert","Smoke Bomb","Assassin's Creed",
         "Weapon Mastery","Iron Resolve","Riposte","Combo Artist","Formation Drill","Shield Wall","Battle Cry",
@@ -30,8 +31,9 @@ public final class Trees {
         "Saddle Sense","Hardy Steed","Mounted Charge","Cavalry","Animal Friend","Stampede","Spur",
         "Mending","Blessed","Holy Wrath","Sanctuary","Purify","Divine Intervention","Beacon",
         "Risen","Soul Drinker","Bone Armor","Dread","Corpse Harvest","Raise Dead","Lich Form",
-        "Smuggler","Fence","Dirty Fighter","Cutpurse Crew","Silver Lining","Heist","Kingpin"};
-    public static final int[] MAX={3,3,3,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1};
+        "Smuggler","Fence","Dirty Fighter","Cutpurse Crew","Silver Lining","Heist","Kingpin",
+        "Tame Beast","Beast Bond","Beast Lore","Pack Tactics","Hardy Beasts","Alpha Roar","Spirit Bond"};
+    public static final int[] MAX={3,3,3,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 3,3,2,2,2,1,1, 1,3,3,2,2,1,1};
     public static final String[] DESC={
         "+10% sneak speed per rank. Companions share it with Silent Company.",
         "Foes notice you from 8% less far while sneaking per rank.",
@@ -116,10 +118,17 @@ public final class Trees {
         "Soldiers' kills yield 15% more gold per rank.",
         "Cruel deeds cost 25% less conscience per rank.",
         "ACTIVE: grab loot from every foe within 10 m, but they turn on you. (50 s)",
-        "Robbing merchants costs no honour and yields an extra item."};
-    public static final String[] AB_NAME={"Smoke","Cry","Rally","Wolves","Bribe","Surge","Rain","Fortify","Stampede","Revive","Raise","Heist"};
-    public static final int[] AB_PERK={S_SMOKE,C_CRY,L_RALLY,W_CALL,D_BRIBE,M_SURGE,K_RAIN,T_FORTIFY,R_STAMPEDE,P_DIVINE,N_RAISE,U_HEIST};
-    public static final float[] AB_CD={45f,40f,60f,90f,60f,90f,35f,240f,80f,180f,60f,50f};
+        "Robbing merchants costs no honour and yields an extra item.",
+        "ACTIVE: tame the nearest wild beast within 9 m (weaker foes are easier). Needs a free beast slot. Your limit is level 3 + 3 per point in this tree. (10 s)",
+        "+1 beast slot per rank. Slots stack across every hero who has this skill, and each hero keeps their own beasts.",
+        "+10% chance to tame per rank, and your beasts earn 25% more experience per rank.",
+        "Your beasts deal +10% damage per rank, take less damage and gain armour.",
+        "Your beasts have +12% health per rank and recover out of combat.",
+        "ACTIVE: rouse all your beasts: +50% damage, a 25% heal and a war cry for 12 s. (70 s)",
+        "10% of the time, a beast that would die is carried away to a Beast Vet you have built instead (it needs room there)."};
+    public static final String[] AB_NAME={"Smoke","Cry","Rally","Wolves","Bribe","Surge","Rain","Fortify","Stampede","Revive","Raise","Heist","Tame","Roar"};
+    public static final int[] AB_PERK={S_SMOKE,C_CRY,L_RALLY,W_CALL,D_BRIBE,M_SURGE,K_RAIN,T_FORTIFY,R_STAMPEDE,P_DIVINE,N_RAISE,U_HEIST,B_TAME,B_ROAR};
+    public static final float[] AB_CD={45f,40f,60f,90f,60f,90f,35f,240f,80f,180f,60f,50f,10f,70f};
     public static int tree(int perk){ return perk/PER; }
     public static int idx(int perk){ return perk%PER; }
     public static int tier(int perk){ int i=idx(perk); return i<2?0:i<5?1:2; }

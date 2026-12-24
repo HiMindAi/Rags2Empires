@@ -12,29 +12,29 @@ public final class Game {
         public float appr,apprT; public float x,y,z,face,hp,maxhp,speed=5f; public int terr; public float terrT,vx,vz,envAcc,terrFx; public int uniq,qStage,qType,qNeed,qProg,qMask; public float dissent; public Lore.Relic[] runes=new Lore.Relic[Lore.SLOTS],techs=new Lore.Relic[Lore.SLOTS]; public int arc=1,eng=1,arcXp,engXp,castId; public float mana=-1f,heat,castT,loreGcd,loreAi; public Unit castTg; public Sea.Ship castShip; public final ArrayList<Integer> pins=new ArrayList<>(); public float loreImbT,loreImbMul; public int loreImbSt=-1; public final float[] lcd=new float[Lore.REC.length]; public String qTarget="";
         public final Item[] gear=new Item[5]; public final int[] aug={-1,-1}; public final int[] tal=new int[8]; public int mount; public boolean riding; public float dismountT; public float[] am=Aug.ZERO; public float burnT,burnDps,burnAcc,slowT,phoenixCd,augFxT,bulwarkCd,markT,auraT;
         public float mv,atkCd,sk1,sk2,stun,guard,warcry,poison,poisonDps,life,flash,anim,attackAnim,regenDelay,lastDmgT;
-        public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public int skBonus; public final float[] abCd=new float[Trees.NT];
-        public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home; public int rank,vk,nem;
+        public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public int skBonus; public final float[] abCd=new float[Trees.NAB];
+        public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home; public int rank,vk,nem; public boolean beast; public int bc,bid,btr; public float bq,bfury;
         public int squad,spec,specLv; public float specT; public float reviveT; public boolean down; public int soldierStyle;
         public boolean ally(){ return kind!=2; }
         public boolean prey(){ return kind==2&&Defs.isPrey(cls); }
         public float amT,grazeT,fleeT,hitT; public boolean routed; public float artCd,artAnim; public float wx,wz;
         public boolean isHero(){ return kind==0; }
         public Defs.Cls hc(){ return Defs.CLASS[cls]; }
-        public Defs.Foe fc(){ return Defs.FOE[cls]; }
-        public float range(){ return kind==2? fc().range : hc().range; }
-        public int style(){ return kind==2? fc().style : hc().style; }
-        public float radius(){ return kind==2? 0.5f*fc().scale : 0.5f; }
+        public Defs.Foe fc(){ return Defs.FOE[beast?bc:cls]; }
+        public float range(){ return kind==2||beast? fc().range : hc().range; }
+        public int style(){ return kind==2||beast? fc().style : hc().style; }
+        public float radius(){ return kind==2||beast? 0.5f*fc().scale : 0.5f; }
     }
     public static final class Proj { public float x,y,z,vx,vz,dmg,aoe,life; public boolean friendly; public int color,type; public Unit src; }
     public static final class Fx { public int type; public float x,y,z,x2,z2,life,max,r; public int color; }
     public static final class FText { public float x,y,z,life; public String s; public int color; }
-    public static final class Own { public int walls,barracks,market,keep,workshop,special,sanctum,forge,harp,terra,homes; public float loy=60f,riotT,volT; public float acc,prod; public int[] troops=new int[4]; public int total(){ return walls+barracks+market+keep+workshop; }
+    public static final class Own { public int walls,barracks,market,keep,workshop,special,sanctum,forge,harp,terra,homes,vet,pen,breeder,trainer; public float loy=60f,riotT,volT; public float acc,prod; public int[] troops=new int[4]; public int total(){ return walls+barracks+market+keep+workshop; }
         public int stock(){ return troops[1]+troops[2]+troops[3]; } }
     public static final int O_HOLD=0,O_MOVE=1,O_ATTACK=2,O_GARRISON=3,O_JOIN=4,O_JOINTEAM=5,O_CAMP=6;
     public static final String[] ORDER_NAME={"Holding","Marching","Attacking","Garrisoning","Joining you","Reinforcing","Camped (hunting)"};
     public static final class Team { public int id; public String name; public Unit leader; public final ArrayList<Unit> members=new ArrayList<>();
-        public int order,stance,targetTeam=-1; public ArrayList<float[]> path; public int pi; public float repathT; public float x,z,tx,tz; public String targetPoi; public boolean real,temp,crew; public float campAcc,campSpawn,campAssign; public int soldiers(){ int n=0; for(Unit u:members) if(u.kind!=0) n++; return n; }
-        public int heroes(){ return members.size()-soldiers(); } }
+        public int order,stance,targetTeam=-1; public ArrayList<float[]> path; public int pi; public float repathT; public float x,z,tx,tz; public String targetPoi; public boolean real,temp,crew; public float campAcc,campSpawn,campAssign; public int soldiers(){ int n=0; for(Unit u:members) if(u.kind!=0&&!u.beast) n++; return n; }
+        public int heroes(){ int n=0; for(Unit u:members) if(u.kind==0) n++; return n; } }
 
     // ---------- state ----------
     public final World world; public static long testRngSeed=0; public final Random rng=testRngSeed!=0?new Random(testRngSeed):new Random();
@@ -44,7 +44,7 @@ public final class Game {
     public final ArrayList<Proj> projs=new ArrayList<>(); public final ArrayList<Fx> fxs=new ArrayList<>(); public final ArrayList<FText> texts=new ArrayList<>();
     public final ArrayList<Item> inv=new ArrayList<>();
     public final HashMap<String,Own> owned=new HashMap<>(); public final HashSet<String> cleared=new HashSet<>(), hostile=new HashSet<>();
-    public final Creed creed=new Creed(this); public final Justice justice=new Justice(this); public final Faith faith=new Faith(this); public final Nemesis nemesis=new Nemesis(this); public final Events townEvents=new Events(this); public final Lore lore=new Lore(this); public final Tavern tavern=new Tavern(this); public final Weather weather=new Weather(this); public final Wonders wonders=new Wonders(this); public final Folk folk=new Folk(this);
+    public final Creed creed=new Creed(this); public final Justice justice=new Justice(this); public final Faith faith=new Faith(this); public final Nemesis nemesis=new Nemesis(this); public final Beasts beasts=new Beasts(this); public final Events townEvents=new Events(this); public final Lore lore=new Lore(this); public final Tavern tavern=new Tavern(this); public final Weather weather=new Weather(this); public final Wonders wonders=new Wonders(this); public final Folk folk=new Folk(this);
     public final HashMap<String,ArrayList<Unit>> garrisons=new HashMap<>();
     public final ArrayList<String> log=new ArrayList<>(); public final ArrayList<Float> logT=new ArrayList<>();
     public Unit active; public int gold=0, potions=1, kills=0; public float time=60, playTime;
@@ -83,16 +83,17 @@ public final class Game {
     static int resTypeOf(int b){ return b==World.B_DESERT||b==World.B_VOLCANIC?1:b==World.B_SNOW||b==World.B_ICE?2:b==World.B_SWAMP?3:0; }
     public float armor(Unit u){ float a=armor0(u); return u.sunderT>0?a*0.7f:a; }
     float armor0(Unit u){
-        if(u.kind==2) return u.level*2f; if(u.kind>=1&&u.kind!=0) return 3+u.level*1.5f+2f*u.rank;
+        if(u.kind==2) return u.level*2f; if(u.beast) return beasts.armorOf(u); if(u.kind>=1&&u.kind!=0) return 3+u.level*1.5f+2f*u.rank;
         float a=0; for(int i=1;i<=3;i++) if(u.gear[i]!=null) a+=u.gear[i].power; return a*(1f+u.am[Aug.A_ARMOR]); }
     public float computeMaxHp(Unit u){ return computeMaxHp0(u)*(1f+0.05f*u.tal[1])*(Aug.has(u,Aug.TITAN)?1.4f:1f)*Math.max(0.3f,1f+u.am[Aug.A_HP])*(1f+0.04f*u.sk[Trees.P_BLESS]); }
     float computeMaxHp0(Unit u){
+        if(u.beast) return beasts.hpOf(u);
         if(u.kind==2) return u.fc().hp*(1+0.25f*(u.level-1))*(u.boss?3.2f:1f)*(u.nem>0?nemesis.hpMul(u):1f);
         if(u.kind==1||u.kind==3){ return 0.6f*u.hc().hp*(1+0.16f*(u.level-1))*(1f+0.12f*u.rank); }
         return u.hc().hp*(1+0.16f*(u.level-1))*(1+0.10f*u.qStage); }
     public float atkDamage(Unit u){ float d=atkDamage0(u); if(u.kind!=2&&blessT>0) d*=1.25f; return u.kind==0?d*(1+0.07f*u.qStage):d; }
     float atkDamage0(Unit u){
-        float d;
+        float d; if(u.beast) return beasts.dmgOf(u);
         if(u.kind==2){ d=u.fc().dmg*(1+0.13f*(u.level-1))*(u.boss?1.5f:1f)*(u.nem>0?nemesis.dmgMul(u):1f); }
         else if(u.kind==1||u.kind==3){ d=(7+1.6f*u.level)*u.hc().dmg*0.6f*(1f+0.10f*u.rank); }
         else { Item w=u.gear[0]; float wp=w!=null? w.power*(w.wtype==u.hc().pref?1.2f:0.9f):4f;
@@ -380,6 +381,8 @@ public final class Game {
             case 8: { for(int k=0;k<2;k++){ Unit b=makeFoe(Defs.BULL,Math.max(1,u.level),u.x+rng.nextFloat()*4-2f,u.z+rng.nextFloat()*4-2f); b.kind=3; b.owner=u; b.name="Stampeding Bull"; b.boss=false; b.target=null; b.life=25f; b.team=null; b.home=null; b.maxhp*=1.5f; b.hp=b.maxhp; units.add(b); } fx(2,u.x,u.y,u.z,0,0,4f,0.8f,0xc08050); ok=true; break; }
             case 9: { int n=0; for(Unit h2:roster){ if(h2.down&&!h2.dead){ h2.down=false; h2.reviveT=0f; h2.hp=h2.maxhp*0.4f; n++; floatText(h2.x,h2.y+2.8f,h2.z,"RISEN",0xfff0a0); } } for(Unit o:units){ if(o.kind==2||o.dead||o.down||dist2xz(o.x,o.z,u.x,u.z)>900f) continue; o.hp=Math.min(o.maxhp,o.hp+o.maxhp*0.3f); cleanse(o); } fx(2,u.x,u.y,u.z,0,0,14f,1.0f,0xfff0a0); deed(0.5f,"Called down a miracle"); ok=true; break; }
             case 10: { for(int k=0;k<5;k++) spawnRisen(u,u.x,u.z,30f); deed(-0.3f,"Raised the dead"); floatText(u.x,u.y+2.8f,u.z,"RISE!",0xb070e0); ok=true; break; }
+            case 12: { if(!beasts.tame(u)) return false; ok=true; break; }
+            case 13: { beasts.roar(u); ok=true; break; }
             default: { int n=0,tot=0; for(Unit f:new ArrayList<>(units)){ if(f.kind!=2||f.dead||f.boss||f.prey()||dist2xz(f.x,f.z,u.x,u.z)>100f) continue; int gg=10+f.level*4; tot+=gg; n++; f.target=u; f.stun=Math.max(f.stun,0.6f); } if(n==0){ say("Nobody to rob here."); return false; } gold+=tot; deed(-0.4f,"Plundered foes mid-fight"); floatText(u.x,u.y+2.8f,u.z,"+"+tot+"g HEIST",0xffd040); ok=true; }
         }
         if(ok){ u.abCd[i]=Trees.AB_CD[i]*(1f-0.03f*u.sk[Trees.M_FOCUS]); say(u.name+" uses "+Trees.NAME[Trees.AB_PERK[i]]+"."); }
@@ -457,7 +460,7 @@ public final class Game {
     void combatTick(Unit u,float dt){
         if(u.kind<=1) lore.tick(u,dt); else if(u.kind==2) lore.foeTick(u,dt);
         if(u==active){ boolean want=blockHeldIn&&!command&&u.stun<=0&&!u.down&&!u.riding&&u.windT<=0; if(want&&!u.blockHeld) u.blockT=0f; u.blockHeld=want; } else if(u.kind==0&&u.blockHeld) u.blockHeld=false; if(u.blockHeld) u.blockT+=dt; else u.blockT=0f;
-        if(u==active&&tossCd>0) tossCd-=dt; if(u.smokeT>0) u.smokeT-=dt; for(int ai=0;ai<Trees.NT;ai++) if(u.abCd[ai]>0) u.abCd[ai]-=dt; if(u.surgeT>0){ u.surgeT-=dt; u.sk1=0f; u.sk2=0f; }
+        if(u==active&&tossCd>0) tossCd-=dt; if(u.smokeT>0) u.smokeT-=dt; for(int ai=0;ai<Trees.NAB;ai++) if(u.abCd[ai]>0) u.abCd[ai]-=dt; if(u.surgeT>0){ u.surgeT-=dt; u.sk1=0f; u.sk2=0f; }
         if(u.kind==0){ u.treeT-=dt; if(u.treeT<=0){ u.treeT=1f; treeAura(u); } if(u.blockHeld&&u.sk[Trees.C_WALL]>0) for(Unit o:units){ if(o==u||o.dead||o.down||o.kind==2||dist2xz(o.x,o.z,u.x,u.z)>49f) continue; o.guard=Math.max(o.guard,0.6f); } }
         if(u==active){ boolean sn=sneakIn&&!command&&!u.riding&&!u.down&&u.stun<=0; if(!sn&&sneakIn&&(u.riding||u.down)) sneakIn=false; u.sneak=sn; } else if(u.kind!=2&&active!=null&&u.team==active.team) u.sneak=active.sneak||(u.team.stance==3&&stanceOk(3));
         if(u.comboT>0){ u.comboT-=dt; if(u.comboT<=0) u.combo=0; }
@@ -1387,9 +1390,9 @@ public final class Game {
             float ang=Math.abs(angDiff((float)Math.atan2(dx,dz),u.face)); float score=d+ang*3f; if(ang>1.6f&&d>2.5f) continue; if(score<bs){bs=score;best=o;} } return best; }
     static float angDiff(float a,float b){ float d=a-b; while(d>3.14159f) d-=6.28318f; while(d<-3.14159f) d+=6.28318f; return d; }
     void basicAttack(Unit u,Unit t){
-        float cd=u.kind==2?(u.boss?1.1f:1.3f): u.hc().cd; if(Aug.has(u,Aug.QUICK)) cd*=0.77f; if(u.kind!=2&&u.style()!=0) cd*=u.kind==0?1f-0.10f*u.sk[Trees.K_VOLLEY]:1f-0.15f*lrk(u,Trees.K_VOLLEY); cd/=Math.max(0.5f,1f+u.am[Aug.A_ATKSPD]); if(u.kind==0&&u.gear[0]!=null) cd*=Defs.WSPEED[u.gear[0].wtype]; if(u.kind==0&&u.gear[0]==null) cd=0.8f;
+        float cd=u.kind==2||u.beast?(u.boss?1.1f:1.3f): u.hc().cd; if(Aug.has(u,Aug.QUICK)) cd*=0.77f; if(u.kind!=2&&u.style()!=0) cd*=u.kind==0?1f-0.10f*u.sk[Trees.K_VOLLEY]:1f-0.15f*lrk(u,Trees.K_VOLLEY); cd/=Math.max(0.5f,1f+u.am[Aug.A_ATKSPD]); if(u.kind==0&&u.gear[0]!=null) cd*=Defs.WSPEED[u.gear[0].wtype]; if(u.kind==0&&u.gear[0]==null) cd=0.8f;
         u.atkCd=cd*(u.kind==2?1f:1f); u.attackAnim=0.28f; float D=atkDamage(u)*(0.9f+0.2f*rng.nextFloat()); boolean crit=rng.nextFloat()<0.1f+0.04f*u.sk[Trees.K_CRIT]; if(crit) D*=1.7f+(u.style()!=0&&u.sk[Trees.K_HEAD]>0?0.5f:0f); D=comboAttack(u,t,D);
-        int st=u.style(); if(u.kind==1) st=u.soldierStyle==1&&u.hc().style==0?(u.hc().style):u.hc().style;
+        int st=u.style(); if(u.kind==1&&!u.beast) st=u.soldierStyle==1&&u.hc().style==0?(u.hc().style):u.hc().style;
         if(st==0){ hitHeavy=comboHeavy; hurt(u,t,D,crit?0xffc040:0xffffff,crit); hitHeavy=1f; weaponProc(u,t,D,lastFin); }
         else { Proj p=new Proj(); p.x=u.x;p.y=u.y+1.4f;p.z=u.z; float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; float sp=st==1?24f:18f; p.vx=dx/d*sp;p.vz=dz/d*sp; p.dmg=D; p.friendly=u.ally(); p.life=1.2f; p.color=st==1?0xd8c090:0xc080ff; p.type=st; p.src=u; projs.add(p); }
     }
@@ -1411,13 +1414,13 @@ public final class Game {
     }
     void die(Unit killer,Unit t){
         if(t.prey()){ huntKill(killer,t); return; }
-        if(t.kind==2){ rout(t); t.dead=true; kills++; nemesis.onKillBy(killer,t); nemesis.onFoeDeath(killer,t); folk.onKill(killer,t); popX=t.x; popY=t.y+1.2f; popZ=t.z; popOn=true; { int b=Math.max(0,Math.min(13,t.terr)); float m=(t.boss?6f:0.35f)*(0.6f+0.1f*t.level); if(t.home==null||t.boss) { float[] d=new float[4]; for(int i=0;i<4;i++) d[i]=YF[b][i]*m*(i==0?0.8f:0.5f)*(rng.nextFloat()<0.5f?1f:0f); { Unit km=killer!=null&&killer.kind==0?killer:active; float mm=(Aug.has(km,Aug.TREASURE)?1.3f:1f)*(1f+km.am[Aug.A_MATS]); if(mm!=1f) for(int i=0;i<4;i++) d[i]*=mm; } giveMat(d); } } snd(Sfx.FOE_DIE,t.x,t.z); snd(Sfx.COIN,t.x,t.z); Defs.Foe f=t.fc(); questKill(t); long xp=(long)(f.xp*(0.8f+0.2f*t.level)*(t.boss?4:1)*Terrain.XP[t.terr]); gainXp(killer!=null&&killer.kind==0?killer:active,xp);
+        if(t.kind==2){ rout(t); t.dead=true; kills++; nemesis.onKillBy(killer,t); beasts.onKill(killer,t); nemesis.onFoeDeath(killer,t); folk.onKill(killer,t); popX=t.x; popY=t.y+1.2f; popZ=t.z; popOn=true; { int b=Math.max(0,Math.min(13,t.terr)); float m=(t.boss?6f:0.35f)*(0.6f+0.1f*t.level); if(t.home==null||t.boss) { float[] d=new float[4]; for(int i=0;i<4;i++) d[i]=YF[b][i]*m*(i==0?0.8f:0.5f)*(rng.nextFloat()<0.5f?1f:0f); { Unit km=killer!=null&&killer.kind==0?killer:active; float mm=(Aug.has(km,Aug.TREASURE)?1.3f:1f)*(1f+km.am[Aug.A_MATS]); if(mm!=1f) for(int i=0;i<4;i++) d[i]*=mm; } giveMat(d); } } snd(Sfx.FOE_DIE,t.x,t.z); snd(Sfx.COIN,t.x,t.z); Defs.Foe f=t.fc(); questKill(t); long xp=(long)(f.xp*(0.8f+0.2f*t.level)*(t.boss?4:1)*Terrain.XP[t.terr]); gainXp(killer!=null&&killer.kind==0?killer:active,xp);
             int g=(int)((2+t.level*1.5f)*f.xp/10f*(0.6f+0.8f*rng.nextFloat())*(t.boss?3:1)*Terrain.GOLD[t.terr]); { Unit kr=killer!=null&&killer.kind==0?killer:active; if(Aug.has(kr,Aug.MIDAS)) g=(int)(g*1.5f); g=(int)(g*(1f+kr.am[Aug.A_GOLD])); g=(int)(g*(1f+0.06f*kr.tal[3]+0.06f*kr.sk[Trees.D_FORTUNE])); if(killer!=null&&killer.kind!=0&&killer.kind!=2) g=(int)(g*(1f+0.15f*lrk(killer,Trees.U_CREW))); if(kr.am[Aug.A_KILLHEAL]>0) kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*kr.am[Aug.A_KILLHEAL]); treeKill(kr,t); if(Aug.has(kr,Aug.SOUL)){ kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*0.15f); kr.sk1=kr.sk2=0; } } gold+=g; floatText(t.x,t.y+2.8f,t.z,"+"+g+"g",0xffd040); bountyKill(t); if(t.aug[0]>=0) grantRune(t.aug[0],t); if(t.aug[1]>=0) grantRune(t.aug[1],t); if(t.home!=null&&t.home.equals("march:rival")){ gainXp(active,(long)(t.level*60)); say("The rival wielder falls!"); }
             Unit kl=killer!=null&&killer.kind==0?killer:active; float dc=t.boss?1f:(0.14f+Terrain.LOOT[t.terr])*(Aug.has(kl,Aug.TREASURE)?1.3f:1f)*(1f+kl.am[Aug.A_LOOT]); float bf=(Aug.has(kl,Aug.BLAST)?0.4f:0f)+kl.am[Aug.A_BLAST]; if(bf>0&&!augRec){ augRec=true; try{ float bd=t.maxhp*bf; fx(1,t.x,t.y,t.z,0,0,6f,0.8f,0xff5000); for(Unit o:new ArrayList<>(units)){ if(o==t||o.dead||o.down||o.kind!=2||dist2xz(o.x,o.z,t.x,t.z)>36f) continue; hurt(kl,o,bd,0xff5000,false); } } finally { augRec=false; } }  if(rng.nextFloat()<dc){ int rar=t.boss?Math.max(1,rng.nextInt(5)):-1; giveItem(Item.gen(rng,t.level+(t.boss?2:0),rng.nextInt(5),rar)); }
             if(rng.nextFloat()<0.05f) { potions++; lootPop(t.x,t.y+1.2f,t.z,16,0); say("Found a healing potion."); }
             if(t.boss){ say("The "+t.name+" is slain!"); lore.bossLore(t,killer); } sea.questDrop(t); if(Defs.isLegend(t.cls)) legendDrop(killer,t); popOn=false; { int nc=t.boss?5:2; for(int i=0;i<nc;i++) lootPop(t.x,t.y+1.2f,t.z,0,0); if(t.boss) lootPop(t.x,t.y+1.5f,t.z,1,0); } }
         else if(t.kind==0){ nemesis.onHeroDown(killer,t); snd(Sfx.FALL,t.x,t.z); t.down=true; t.reviveT=40f; t.target=null; say(t.name+" has fallen!"); t.hasGoal=false; }
-        else { if(t.kind==1) nemesis.onSoldierDown(killer,t); t.dead=true; if(t.team!=null) t.team.members.remove(t); }
+        else { if(t.beast) beasts.onBeastDown(killer,t); else if(t.kind==1) nemesis.onSoldierDown(killer,t); t.dead=true; if(t.team!=null) t.team.members.remove(t); }
     }
     public boolean usePotion(){ if(potions<=0||active==null||active.hp>=active.maxhp) return false; potions--; snd(Sfx.POTION,active.x,active.z); active.hp=Math.min(active.maxhp,active.hp+active.maxhp*(0.55f+0.15f*active.sk[Trees.W_HERB])); cleanse(active); floatText(active.x,active.y+2.4f,active.z,"+HP",0x60ff60); return true; }
     public int potionCost(){ return (int)((25+active.level*6)*renownDisc()); }
@@ -1586,7 +1589,7 @@ public final class Game {
         int na=a.size(),nb=b.size(),n=na+nb; if(na==0||nb==0) return new float[]{na==0?0:1,nb==0?0:1};
         Unit[] us=new Unit[n]; for(int i=0;i<na;i++) us[i]=a.get(i); for(int i=0;i<nb;i++) us[na+i]=b.get(i);
         float[] hp=new float[n],dps=new float[n],ar=new float[n]; boolean[] melee=new boolean[n]; int[] slots=new int[n];
-        for(int i=0;i<n;i++){ Unit u=us[i]; hp[i]=u.hp; ar[i]=armor(u); float cd=u.kind==2?(u.boss?1.1f:1.3f):u.hc().cd; if(u.kind==0&&u.gear[0]!=null) cd*=Defs.WSPEED[u.gear[0].wtype];
+        for(int i=0;i<n;i++){ Unit u=us[i]; hp[i]=u.hp; ar[i]=armor(u); float cd=u.kind==2||u.beast?(u.boss?1.1f:1.3f):u.hc().cd; if(u.kind==0&&u.gear[0]!=null) cd*=Defs.WSPEED[u.gear[0].wtype];
             dps[i]=atkDamage(u)/cd*(u.kind==0?1.45f:1f)*(1+0.1f*0.7f); melee[i]=u.range()<4f; }
         float t=0; float dt=0.5f; int aliveA=na,aliveB=nb;
         while(t<180&&aliveA>0&&aliveB>0){
@@ -1623,11 +1626,11 @@ public final class Game {
                 JSONArray g=new JSONArray(); for(int i=0;i<5;i++) g.put(h.gear[i]==null?JSONObject.NULL:h.gear[i].toJson()); j.put("g",g); hs.put(j); } o.put("heroes",hs);
             Unit act=active; if(act==null||act.kind!=0) act=act!=null&&act.team!=null&&act.team.leader!=null?act.team.leader:roster.get(0); o.put("act",roster.indexOf(act));
             JSONArray ts=new JSONArray(); for(Team t:teams){ JSONObject j=new JSONObject(); j.put("id",t.id);j.put("name",t.name);j.put("lead",t.leader!=null?roster.indexOf(t.leader):-1);j.put("order",t.order);j.put("stance",t.stance);j.put("tx",t.tx);j.put("tz",t.tz);j.put("x",t.x);j.put("z",t.z);j.put("tp",t.targetPoi==null?"":t.targetPoi);j.put("tt",t.targetTeam); j.put("cw",t.crew);
-                JSONArray hm=new JSONArray(),sm=new JSONArray(); for(Unit m:t.members){ if(m.kind==0) hm.put(roster.indexOf(m)); else { JSONArray a=new JSONArray(); a.put(m.cls);a.put(m.level);a.put((double)m.hp); a.put(m.spec); a.put(m.specLv); a.put(m.rank); a.put(m.vk); a.put(m.nem); sm.put(a); } } j.put("h",hm); j.put("s",sm); ts.put(j); } o.put("teams",ts);
+                JSONArray hm=new JSONArray(),sm=new JSONArray(); for(Unit m:t.members){ if(m.kind==0) hm.put(roster.indexOf(m)); else if(!m.beast){ JSONArray a=new JSONArray(); a.put(m.cls);a.put(m.level);a.put((double)m.hp); a.put(m.spec); a.put(m.specLv); a.put(m.rank); a.put(m.vk); a.put(m.nem); sm.put(a); } } j.put("h",hm); j.put("s",sm); ts.put(j); } o.put("teams",ts);
             JSONArray iv=new JSONArray(); for(Item it:inv) iv.put(it.toJson()); o.put("inv",iv);
-            JSONObject ow=new JSONObject(); for(Map.Entry<String,Own> e:owned.entrySet()){ Own w=e.getValue(); ow.put(e.getKey(),new JSONArray(new int[]{w.walls,w.barracks,w.market,w.keep,w.troops[1],w.troops[2],w.troops[3],w.workshop,w.special,Math.round(w.loy),w.sanctum,w.forge,w.harp,w.terra,w.homes})); } o.put("owned",ow);
+            JSONObject ow=new JSONObject(); for(Map.Entry<String,Own> e:owned.entrySet()){ Own w=e.getValue(); ow.put(e.getKey(),new JSONArray(new int[]{w.walls,w.barracks,w.market,w.keep,w.troops[1],w.troops[2],w.troops[3],w.workshop,w.special,Math.round(w.loy),w.sanctum,w.forge,w.harp,w.terra,w.homes,w.vet,w.pen,w.breeder,w.trainer})); } o.put("owned",ow);
             StringBuilder ex=new StringBuilder(); for(Long k:explored){ ex.append(Long.toString(k>>32,36)).append(':').append(Long.toString((int)(long)k,36)).append(','); } o.put("explored",ex.toString());
-            o.put("sb",new JSONObject(sabotaged)); o.put("lore",lore.save()); o.put("wx",weather.save()); o.put("creed",creed.save()); o.put("justice",justice.save()); o.put("faith",faith.save()); o.put("nemesis",nemesis.save()); o.put("events",townEvents.save()); o.put("wonders",wonders.save()); o.put("folk",folk.save()); o.put("lorek",lore.saveKnown()); o.put("cleared",new JSONArray(cleared)); o.put("hostile",new JSONArray(hostile)); return o.toString();
+            o.put("sb",new JSONObject(sabotaged)); o.put("lore",lore.save()); o.put("wx",weather.save()); o.put("creed",creed.save()); o.put("justice",justice.save()); o.put("faith",faith.save()); o.put("nemesis",nemesis.save()); o.put("beasts",beasts.save()); o.put("events",townEvents.save()); o.put("wonders",wonders.save()); o.put("folk",folk.save()); o.put("lorek",lore.saveKnown()); o.put("cleared",new JSONArray(cleared)); o.put("hostile",new JSONArray(hostile)); return o.toString();
         }catch(Exception e){ return null; } }
     public static Game load(String s){
         try{ JSONObject o=new JSONObject(s); Game g=new Game(o.getLong("seed")); g.gold=o.getInt("gold"); g.fished=o.optInt("fished",0); g.align=(float)o.optDouble("al",0); g.taxPolicy=Math.max(0,Math.min(2,o.optInt("tx",1))); g.conduct=Math.max(0,Math.min(2,o.optInt("cd",1))); { JSONArray da=o.optJSONArray("dd"); if(da!=null) for(int q=0;q<da.length()&&q<16;q++) g.deeds.add(da.getString(q)); } g.dilemma=o.optInt("dlm",-1); if(g.dilemma>=Morality.D_COUNT) g.dilemma=-1; g.dilemmaT=(float)o.optDouble("dlT",240); g.dRealm=Math.max(0,Math.min(Defs.REALM.length-1,o.optInt("dr",0))); g.arenaWins=o.optInt("aw",0); g.delves=o.optInt("dv",0); g.ambushes=o.optInt("amb",0); g.boughtFromMerchants=o.optInt("mb",0); { JSONArray ma=o.optJSONArray("mn"),ta2=o.optJSONArray("tn"); for(int q=0;q<g.mercyN.length;q++){ if(ma!=null&&q<ma.length()) g.mercyN[q]=ma.getInt(q); if(ta2!=null&&q<ta2.length()) g.terrorN[q]=ta2.getInt(q); } } g.lastDilemma=o.optInt("ld",-1); g.flagMin=o.optInt("fm",0); { JSONArray fa=o.optJSONArray("fl"); if(fa!=null) for(int q=0;q<fa.length();q++) g.flags.add(fa.getString(q)); JSONObject mo=o.optJSONObject("md"); if(mo!=null) for(Iterator<String> it=mo.keys();it.hasNext();){ String mk=it.next(); g.mods.put(mk,(float)mo.getDouble(mk)); } JSONArray fo=o.optJSONArray("fo"); if(fo!=null) for(int q=0;q<fo.length();q++){ JSONArray f=fo.getJSONArray(q); g.follows.add(new float[]{f.getInt(0),(float)f.getDouble(1),f.getInt(2)}); } } { JSONArray ra=o.optJSONArray("rare"); if(ra!=null) for(int i=0;i<6&&i<ra.length();i++) g.rare[i]=ra.optInt(i,0); g.hunted=o.optInt("hunted",0); }g.potions=o.optInt("pot",1);g.kills=o.optInt("kills");g.time=(float)o.optDouble("time",60);g.playTime=(float)o.optDouble("play",0);
@@ -1649,10 +1652,10 @@ public final class Game {
             for(Unit h:g.roster) if(h.team==null){ Team t=g.newTeam(h.name.split(" ")[0]+"'s Company"); g.addToTeam(t,h); t.leader=h; t.x=g.restX; t.z=g.restZ; }
             g.active=g.roster.get(Math.max(0,Math.min(g.roster.size()-1,o.optInt("act",0)))); if(g.active.team.leader==null) g.active.team.leader=g.active;
             JSONArray iv=o.getJSONArray("inv"); for(int i=0;i<iv.length();i++) g.inv.add(Item.fromJson(iv.getJSONObject(i)));
-            JSONObject ow=o.getJSONObject("owned"); for(Iterator<String> it=ow.keys();it.hasNext();){ String k=it.next(); JSONArray a=ow.getJSONArray(k); Own w=new Own(); w.walls=a.getInt(0);w.barracks=a.getInt(1);w.market=a.getInt(2);w.keep=a.getInt(3); if(a.length()>=7){ w.troops[1]=a.getInt(4);w.troops[2]=a.getInt(5);w.troops[3]=a.getInt(6);} if(a.length()>=8) w.workshop=a.getInt(7); if(a.length()>=9) w.special=a.getInt(8); if(a.length()>=10) w.loy=a.getInt(9); if(a.length()>=12){ w.sanctum=a.getInt(10); w.forge=a.getInt(11); } if(a.length()>=14){ w.harp=a.getInt(12); w.terra=a.getInt(13); } if(a.length()>=15) w.homes=a.getInt(14); g.owned.put(k,w); }
+            JSONObject ow=o.getJSONObject("owned"); for(Iterator<String> it=ow.keys();it.hasNext();){ String k=it.next(); JSONArray a=ow.getJSONArray(k); Own w=new Own(); w.walls=a.getInt(0);w.barracks=a.getInt(1);w.market=a.getInt(2);w.keep=a.getInt(3); if(a.length()>=7){ w.troops[1]=a.getInt(4);w.troops[2]=a.getInt(5);w.troops[3]=a.getInt(6);} if(a.length()>=8) w.workshop=a.getInt(7); if(a.length()>=9) w.special=a.getInt(8); if(a.length()>=10) w.loy=a.getInt(9); if(a.length()>=12){ w.sanctum=a.getInt(10); w.forge=a.getInt(11); } if(a.length()>=14){ w.harp=a.getInt(12); w.terra=a.getInt(13); } if(a.length()>=15) w.homes=a.getInt(14); if(a.length()>=19){ w.vet=a.getInt(15); w.pen=a.getInt(16); w.breeder=a.getInt(17); w.trainer=a.getInt(18); } g.owned.put(k,w); }
             String ex=o.optString("explored",""); if(!ex.isEmpty()) for(String part:ex.split(",")){ if(part.isEmpty()) continue; String[] kv=part.split(":"); g.explored.add((Long.parseLong(kv[0],36)<<32)^(Integer.parseInt(kv[1],36)&0xffffffffL)); }
             JSONObject sbj=o.optJSONObject("sb"); if(sbj!=null){ Iterator<String> ki=sbj.keys(); while(ki.hasNext()){ String kk=ki.next(); g.sabotaged.put(kk,sbj.getInt(kk)); } } JSONArray cl=o.getJSONArray("cleared"); for(int i=0;i<cl.length();i++) g.cleared.add(cl.getString(i)); JSONArray ho=o.optJSONArray("hostile"); if(ho!=null) for(int i=0;i<ho.length();i++) g.hostile.add(ho.getString(i));
-            Team at=g.active.team; if(at.x==0&&at.z==0){ at.x=g.restX; at.z=g.restZ; } g.materialize(at);
+            g.beasts.load(o.optJSONObject("beasts")); g.beasts.rebuild(); Team at=g.active.team; if(at.x==0&&at.z==0){ at.x=g.restX; at.z=g.restZ; } g.materialize(at);
             g.sea.load(o.optJSONObject("nv")); g.bases.load(o.optJSONObject("bs")); g.say("Welcome back, "+g.title()+" "+g.active.name+"."); return g;
         }catch(Exception e){ e.printStackTrace(); return null; } }
 }

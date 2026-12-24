@@ -250,10 +250,10 @@ public final class Renderer implements GLSurfaceView.Renderer {
         float flash=u.flash>0?1.9f:1f; float sc=1f; boolean moving=u.mv>0;
         float sw=moving?(float)Math.sin(u.anim)*38f:0f; float breath=(float)Math.sin(u.anim*0.3f+u.x)*0.01f;
         Matrix.setIdentityM(base,0); Matrix.translateM(base,0,u.x,u.y,u.z); Matrix.rotateM(base,0,(float)Math.toDegrees(u.face),0,1,0);
-        if(deadAge>=0&&u.kind==2){ float pr=Math.min(1f,deadAge/0.4f); Defs.Foe ff=u.fc(); if(ff.quad){ Matrix.rotateM(base,0,pr*85f,0,0,1); Matrix.translateM(base,0,0,pr*0.1f,0); } if(deadAge>2.6f) Matrix.translateM(base,0,0,-(deadAge-2.6f)*1.1f,0); }
-        if(u.down&&(u.kind==2||Anim.get("bc_a")==null)){ Matrix.rotateM(base,0,-88,1,0,0); Matrix.translateM(base,0,0,0.2f,0); }
+        if(deadAge>=0&&(u.kind==2||u.beast)){ float pr=Math.min(1f,deadAge/0.4f); Defs.Foe ff=u.fc(); if(ff.quad){ Matrix.rotateM(base,0,pr*85f,0,0,1); Matrix.translateM(base,0,0,pr*0.1f,0); } if(deadAge>2.6f) Matrix.translateM(base,0,0,-(deadAge-2.6f)*1.1f,0); }
+        if(u.down&&(u.kind==2||u.beast||Anim.get("bc_a")==null)){ Matrix.rotateM(base,0,-88,1,0,0); Matrix.translateM(base,0,0,0.2f,0); }
         int skin=0xe0b890;
-        if(u.kind==2){ Defs.Foe f=u.fc(); sc=f.scale*(u.boss?1.35f:1f); Matrix.scaleM(base,0,sc,sc,sc); int col=f.color; int dark=scale(col,0.6f);
+        if(u.kind==2||u.beast){ Defs.Foe f=u.fc(); sc=f.scale*(u.boss?1.35f:1f); Matrix.scaleM(base,0,sc,sc,sc); int col=f.color; int dark=scale(col,0.6f);
             if(modelFoe(u,f,flash,moving)){}
             else if(f.quad){ float leg=moving?sw*0.8f:0; partBase(0,0.55f,0,0,0.55f,0.5f,1.3f,col,flash);
                 part(0.2f,0.55f,0.45f,leg,0.18f,0.55f,0.2f,dark,flash); part(-0.2f,0.55f,0.45f,-leg,0.18f,0.55f,0.2f,dark,flash); part(0.2f,0.55f,-0.45f,-leg,0.18f,0.55f,0.2f,dark,flash); part(-0.2f,0.55f,-0.45f,leg,0.18f,0.55f,0.2f,dark,flash);
@@ -340,7 +340,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
             bind(disc);
-            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.kind==2?0.5f*u.fc().scale*1.1f:0.55f); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
+            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.kind==2||u.beast?0.5f*u.fc().scale*1.1f:0.55f); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
             // water
             drawWater(world);
             // fx rings
@@ -556,7 +556,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         HudData d=new HudData(); float[] s=new float[2];
         for(Game.Unit u:g.units){ if(u.dead||u.kind!=2) continue; float dx=u.x-g.active.x,dz=u.z-g.active.z; if(dx*dx+dz*dz>35*35) continue; if(u.hp>=u.maxhp&&!u.boss&&dx*dx+dz*dz>18*18) continue;
             if(project(u.x,u.y+2.3f*(u.kind==2?u.fc().scale:1f),u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.name;b.ally=false;b.boss=u.boss||u.nem>0;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
-        for(Game.Unit u:g.units){ if(u.dead||u.kind==2||u==g.active) continue; if(u.kind==3||(u.kind==1&&u.rank<2)) continue; if(project(u.x,u.y+2.3f,u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.kind==1?Nemesis.stars(u.rank)+" "+u.name:u.name;b.ally=true;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
+        for(Game.Unit u:g.units){ if(u.dead||u.kind==2||u==g.active) continue; if(u.kind==3||(u.kind==1&&u.rank<2&&!u.beast)) continue; if(project(u.x,u.y+2.3f,u.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=u.hp/u.maxhp;b.name=u.beast?u.name+" (tamed)":u.kind==1?Nemesis.stars(u.rank)+" "+u.name:u.name;b.ally=true;b.level=u.level; b.tag=g.statusTag(u); b.poise=g.poiseFrac(u); d.bars.add(b); } }
         for(Game.Unit fu:g.folk.figures(g.active.x,g.active.z,40f)){ if(project(fu.x,fu.y+2.4f,fu.z,s)){ Folk.Npc fn=g.folk.npcOf(fu); if(fn==null) continue; int mk=g.folk.npcMark(fn); TextP tp=new TextP(); tp.x=s[0];tp.y=s[1]; tp.s=(mk==1?"! ":mk==2?"? ":"")+fn.name; tp.color=mk==1?0xffffd040:mk==2?0xff60ff80:0xffd8d8d8; d.texts.add(tp); } }
         for(Sea.Ship sh:g.sea.ships){ if(sh.sink>0||sh.hp<=0) continue; float dx=sh.x-camX,dz=sh.z-camZ; if(dx*dx+dz*dz>160f*160f) continue; if(sh.team==0&&sh==g.sea.flagship&&g.sea.sailing) continue; if(project(sh.x,7f+sh.len()*0.25f,sh.z,s)){ Bar b=new Bar(); b.x=s[0];b.y=s[1];b.frac=sh.hp/Math.max(1f,sh.maxhp);b.name=sh.name;b.ally=sh.team==0;b.boss=sh.ghost;b.level=sh.lvl; d.bars.add(b); } }
         for(Game.FText t:g.texts){ if(project(t.x,t.y,t.z,s)){ TextP p=new TextP(); p.x=s[0];p.y=s[1];p.s=t.s;p.color=t.color; d.texts.add(p); } }

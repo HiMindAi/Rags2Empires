@@ -49,9 +49,9 @@ public final class Nemesis {
     public static boolean isWeak(String code){ for(String[] s:WEAK) if(s[0].equals(code)) return true; return false; }
 
     // ---------- troop ranks ----------
-    public void rankGain(Game.Unit s,int pts){ if(s==null||s.kind!=1||pts<=0) return; s.vk+=pts; int r=rankFor(s.vk); if(r>s.rank){ s.rank=r; float f=s.maxhp>0?s.hp/s.maxhp:1f; s.maxhp=g.computeMaxHp(s); s.hp=Math.min(s.maxhp,Math.max(s.hp,s.maxhp*(f+0.4f))); g.floatText(s.x,s.y+2.8f,s.z,"PROMOTED: "+RANK[r],0xffe060); g.fx(1,s.x,s.y,s.z,0,0,3f,0.8f,0xffe060); g.snd(Sfx.LEVEL,s.x,s.z); if(r>=2) g.say(s.name+" is promoted to "+RANK[r]+"."); } }
-    public int[] rankCounts(){ int[] c=new int[5]; for(Game.Team t:g.teams) for(Game.Unit m:t.members) if(m.kind==1) c[Math.max(0,Math.min(4,m.rank))]++; return c; }
-    public ArrayList<Game.Unit> veterans(int max){ ArrayList<Game.Unit> l=new ArrayList<>(); for(Game.Team t:g.teams) for(Game.Unit m:t.members) if(m.kind==1&&m.rank>=1) l.add(m); for(int i=1;i<l.size();i++){ Game.Unit k=l.get(i); int j=i-1; while(j>=0&&l.get(j).vk<k.vk){ l.set(j+1,l.get(j)); j--; } l.set(j+1,k); } return l.size()>max?new ArrayList<>(l.subList(0,max)):l; }
+    public void rankGain(Game.Unit s,int pts){ if(s==null||s.kind!=1||s.beast||pts<=0) return; s.vk+=pts; int r=rankFor(s.vk); if(r>s.rank){ s.rank=r; float f=s.maxhp>0?s.hp/s.maxhp:1f; s.maxhp=g.computeMaxHp(s); s.hp=Math.min(s.maxhp,Math.max(s.hp,s.maxhp*(f+0.4f))); g.floatText(s.x,s.y+2.8f,s.z,"PROMOTED: "+RANK[r],0xffe060); g.fx(1,s.x,s.y,s.z,0,0,3f,0.8f,0xffe060); g.snd(Sfx.LEVEL,s.x,s.z); if(r>=2) g.say(s.name+" is promoted to "+RANK[r]+"."); } }
+    public int[] rankCounts(){ int[] c=new int[5]; for(Game.Team t:g.teams) for(Game.Unit m:t.members) if(m.kind==1&&!m.beast) c[Math.max(0,Math.min(4,m.rank))]++; return c; }
+    public ArrayList<Game.Unit> veterans(int max){ ArrayList<Game.Unit> l=new ArrayList<>(); for(Game.Team t:g.teams) for(Game.Unit m:t.members) if(m.kind==1&&!m.beast&&m.rank>=1) l.add(m); for(int i=1;i<l.size();i++){ Game.Unit k=l.get(i); int j=i-1; while(j>=0&&l.get(j).vk<k.vk){ l.set(j+1,l.get(j)); j--; } l.set(j+1,k); } return l.size()>max?new ArrayList<>(l.subList(0,max)):l; }
 
     // ---------- hooks from combat ----------
     public void adjustGuard(){}

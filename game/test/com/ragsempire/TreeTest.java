@@ -8,8 +8,8 @@ public class TreeTest { static int f=0; static void chk(boolean b,String m){ if(
   for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
   // data integrity
   chk(Trees.NAME.length==Trees.NP&&Trees.DESC.length==Trees.NP&&Trees.MAX.length==Trees.NP,"tree tables sized "+Trees.NAME.length+","+Trees.DESC.length+","+Trees.MAX.length);
-  chk(Trees.AB_PERK.length==Trees.NT&&Trees.AB_NAME.length==Trees.NT&&Trees.AB_CD.length==Trees.NT,"ability tables");
-  for(int i=0;i<Trees.NT;i++) chk(Trees.MAX[Trees.AB_PERK[i]]==1&&Trees.tier(Trees.AB_PERK[i])==2,"active perk is a tier-3 single rank "+i);
+  chk(Trees.AB_PERK.length==Trees.NAB&&Trees.AB_NAME.length==Trees.NAB&&Trees.AB_CD.length==Trees.NAB,"ability tables");
+  for(int i=0;i<Trees.NAB;i++) chk(Trees.MAX[Trees.AB_PERK[i]]==1&&(Trees.tier(Trees.AB_PERK[i])==2||Trees.AB_PERK[i]==Trees.B_TAME),"active perk is a tier-3 single rank "+i);
   // points and tiers
   chk(g.skillPoints(h)==99,"points "+g.skillPoints(h));
   chk(g.perkBlock(h,Trees.S_CUT)!=null&&g.perkBlock(h,Trees.S_CUT).startsWith("Needs"),"tier 2 locked");

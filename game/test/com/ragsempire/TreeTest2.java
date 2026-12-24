@@ -9,9 +9,9 @@ public class TreeTest2 { static int f=0; static void chk(boolean b,String m){ if
  static void learn(int perk,int n){ h.sk[perk]=n; tank(); }
  public static void main(String[] x){ g=Game.newGame(43); g.update(0.05f); h=g.active; h.team.x=h.x; h.team.z=h.z; h.level=100; h.maxhp=g.computeMaxHp(h); h.hp=h.maxhp; g.gold=1000000;
   for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
-  chk(Trees.NT==12&&Trees.NP==84&&Trees.NAME.length==84&&Trees.DESC.length==84&&Trees.MAX.length==84,"tables "+Trees.NAME.length+" "+Trees.DESC.length+" "+Trees.MAX.length);
-  chk(Trees.TREE.length==12&&Trees.COL.length==12&&Trees.TREE_BLURB.length==12&&Trees.AB_NAME.length==12&&Trees.AB_PERK.length==12&&Trees.AB_CD.length==12,"tree tables");
-  for(int i=0;i<Trees.NT;i++){ int pk=Trees.AB_PERK[i]; chk(Trees.tree(pk)==i&&Trees.MAX[pk]==1&&Trees.tier(pk)==2,"active "+i+" is tier-3 single rank of its tree"); }
+  chk(Trees.NT==13&&Trees.NP==91&&Trees.NAME.length==91&&Trees.DESC.length==91&&Trees.MAX.length==91,"tables "+Trees.NAME.length+" "+Trees.DESC.length+" "+Trees.MAX.length);
+  chk(Trees.TREE.length==13&&Trees.COL.length==13&&Trees.TREE_BLURB.length==13&&Trees.AB_NAME.length==Trees.NAB&&Trees.AB_PERK.length==Trees.NAB&&Trees.AB_CD.length==Trees.NAB,"tree tables");
+  for(int i=0;i<Trees.NAB;i++){ int pk=Trees.AB_PERK[i]; chk(Trees.tree(pk)==Math.min(i,12)&&Trees.MAX[pk]==1&&(Trees.tier(pk)==2||pk==Trees.B_TAME),"active "+i+" is tier-3 single rank of its tree"); }
   for(int p=0;p<Trees.NP;p++) chk(Trees.NAME[p]!=null&&Trees.DESC[p].length()>8,"perk text "+p);
   // new trees reachable through normal rules
   chk(g.perkBlock(h,Trees.K_REACH)!=null,"tier 2 of Deadeye locked"); g.trainPerk(h,Trees.K_AIM); g.trainPerk(h,Trees.K_AIM); g.trainPerk(h,Trees.K_AIM); chk(g.perkBlock(h,Trees.K_REACH)==null,"opens after 3");
