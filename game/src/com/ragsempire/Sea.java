@@ -189,7 +189,7 @@ public final class Sea {
         if(s.hp<=0){ s.hp=0; } }
     void sunk(Ship s){ if(s.team==0){ if(s.flag) crewHurt(); else crewAshore(s); } else if(!s.arena) crewXp(Math.max(1,s.lvl)); g.fx(1,s.x,1f,s.z,0,0,10f,1.2f,0xff8030); g.snd(Sfx.FOE_DIE,s.x,s.z);
         if(s.harbor!=null) harborCheck(s);
-        if(s.team!=0){ shipsSunk++; if(!s.arena){ plunder(s,0.55f,false); legendDown(s); } }
+        if(s.team!=0){ shipsSunk++; g.faith.onShip(); if(!s.arena){ plunder(s,0.55f,false); legendDown(s); } }
         else if(s==flagship){ flagDown=true; flagCd=45f; g.say("Your flagship is lost! The shipwrights can raise her again in "+(int)flagCd+"s."); if(sailing||boarding!=null) shipwreck(); }
         else g.say("The "+s.name+" goes down with all hands."); }
     void shipwreck(){ if(boarding!=null) endBoarding(false); sailing=false; ArrayList<Game.Unit> r=riders(); float bx=flagship!=null?flagship.x:g.active.x,bz=flagship!=null?flagship.z:g.active.z; float px=bx,pz=bz; boolean ok=false; for(float rr=6;rr<=160&&!ok;rr+=6) for(int i=0;i<18&&!ok;i++){ float a=i*0.349f; float tx=bx+(float)Math.cos(a)*rr,tz=bz+(float)Math.sin(a)*rr; if(g.world.terrainHeight(tx,tz)>-0.2f&&g.world.walkable(tx,tz)){ px=tx; pz=tz; ok=true; } }

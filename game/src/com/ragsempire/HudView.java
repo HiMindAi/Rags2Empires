@@ -355,9 +355,30 @@ public final class HudView extends View {
                 else { y=wrap(c,"Finish "+n.name.split(" ")[0]+"'s tasks and "+hd.name.split(" ")[0]+" may walk with you.  "+Folk.PASSIVE[hd.passive],x+u(6),y,w-u(12),9)+u(4); } }
             if(!any) { txt(c,"Nothing more to ask of you for now.",x+u(6),y+u(10),10,0xff888888); y+=u(16); } y+=u(14); }
         c.restore(); listEnd(y+scroll-listRect.top); }
+    static String godBoon(String keys){ StringBuilder b=new StringBuilder(); for(String kv:keys.split(",")){ String[] p=kv.split(":"); float v=Float.parseFloat(p[1]); String n=p[0].equals("regen")?"regen":p[0].equals("dealt")?"damage":p[0].equals("taken")?"damage taken":p[0].equals("undead")?"undead damage":p[0].equals("troop")?"troop cost":p[0].equals("detect")?"detection":p[0].equals("price")?"prices":p[0].equals("gpk")?"coin per kill":p[0].equals("income")?"income":p[0].equals("loy")?"contentment":p[0].equals("sea")?"ship speed":p[0].equals("chill")?"burn/chill":p[0]; if(b.length()>0) b.append(", "); b.append(n).append(' ').append(p[0].equals("regen")?String.format("+%.1f%%/s",v*100):p[0].equals("gpk")?"+"+v:String.format("%+.0f%%",v*100)); } return b.toString(); }
+    float drawFaith(Canvas c,Game g,float x,float y,float w){
+        final Faith fa=g.faith; txt(c,"Faith",x,y+u(12),13,0xffffd24a); y+=u(22);
+        if(fa.god<0){
+            for(int k=0;k<Faith.G.length;k++){ final int kk=k; String[] gd=Faith.G[k]; rrect(c,x,y,w,u(70),0x66202a3a,0x44ffffff); txt(c,gd[1]+" "+gd[2],x+u(8),y+u(16),12,0xffffe08a); wrap(c,gd[3],x+u(8),y+u(24),w-u(130),9); button(c,x+w-u(112),y+u(18),u(104),u(34),"Follow",0xcc2a8a4a,()->{ fa.follow(kk); }); y+=u(76); }
+        } else {
+            String[] gd=Faith.G[fa.god]; rrect(c,x,y,w,u(112),0x66303a20,0xffd0b060);
+            txt(c,gd[1]+" "+gd[2]+"  -  "+Faith.TIER[fa.myTier()]+" ("+(int)fa.favor+")"+(fa.blessT>0f?"  -  BLESSED "+(int)fa.blessT+"s":""),x+u(8),y+u(16),13,0xffffe08a);
+            bar(c,x+u(8),y+u(22),w-u(16),u(6),fa.favor/100f,0xffe0b040);
+            float y2=wrap(c,gd[3],x+u(8),y+u(40),w-u(16),9); String[] bn={"Devout","Zealot","Champion"};
+            for(int t=0;t<3;t++) y2=wrap(c,(fa.myTier()>t?"* ":"- ")+bn[t]+" ("+(t==0?20:t==1?50:80)+"): "+godBoon(gd[4+t]),x+u(12),y2,w-u(20),8);
+            y+=u(118); float bw=(w-u(12))/3f;
+            button(c,x,y,bw,u(32),"Pray "+fa.prayCost()+"g",fa.prayBlock()==null?0xcc8a6a1a:0x88444444,()->{ if(!fa.pray()) showToast(fa.prayBlock()==null?"Cannot pray":fa.prayBlock()); });
+            button(c,x+bw+u(6),y,bw,u(32),"Donate "+fa.donateCost()+"g",g.gold>=fa.donateCost()?0xcc2a6a8a:0x88444444,()->{ if(!fa.donate()) showToast("Cannot donate"); });
+            button(c,x+2*(bw+u(6)),y,bw,u(32),"Forsake",0xcc7a3a3a,()->fa.forsake()); y+=u(40);
+            txt(c,"Switch patron (keeps 25% favor):",x,y+u(10),10,0xffaaaaaa); y+=u(14); float sw=(w-u(12))/4f; int n=0;
+            for(int k=0;k<Faith.G.length;k++){ if(k==fa.god) continue; final int kk=k; button(c,x+n*(sw+u(4)),y,sw,u(30),Faith.G[k][1]+" "+fa.followCost()+"g",g.gold>=fa.followCost()?0xcc3a4a6a:0x88444444,()->{ if(!fa.follow(kk)) showToast(fa.followBlock(kk)); }); n++; }
+            y+=u(36);
+        }
+        return y+u(6); }
     void drawCreed(Canvas c,Game g){
         final Creed cr=g.creed; panel(c,"Creed & Edicts",true); button(c,W-u(280),u(14),u(150),u(32),"Conscience",0xcc3a4a6a,()->open(S_MORAL));
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        y=drawFaith(c,g,x,y,w);
         txt(c,"Sworn vows "+cr.vowCount()+"/"+cr.maxVows()+(cr.obT>0f?"   ·   OATHBREAKER "+(int)cr.obT+"s (-10% damage, merchants +8%)":""),x,y+u(12),13,cr.obT>0f?0xffff6040:0xffe0e0ff); y+=u(24);
         for(int v=0;v<4;v++){ final int vv=v; boolean on=cr.vow[v]; rrect(c,x,y,w,u(70),on?0x66306030:0x66202a3a,on?0xff80e080:0x44ffffff); txt(c,Creed.VOW_NAME[v]+(on?"  (sworn)":""),x+u(8),y+u(16),13,on?0xffa0ffa0:0xffffffff); float y2=wrap(c,"Rule: "+Creed.VOW_RULE[v],x+u(8),y+u(20),w-u(130),9); y2=wrap(c,"Boon: "+Creed.VOW_BOON[v],x+u(8),y2,w-u(130),9);
             String bl=on?null:cr.swearBlock(v); button(c,x+w-u(112),y+u(14),u(104),u(34),on?"Renounce":"Swear",on?0xcc7a3a3a:bl==null?0xcc2a8a4a:0x88444444,()->{ if(cr.vow[vv]) cr.renounce(vv); else if(!cr.swear(vv)) showToast(cr.swearBlock(vv)==null?"Cannot swear":cr.swearBlock(vv)); }); if(bl!=null&&!on) txt(c,bl,x+w-u(112),y+u(60),8,0xffe09090); y+=u(76); }

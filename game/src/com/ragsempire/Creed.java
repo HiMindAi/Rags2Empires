@@ -16,7 +16,7 @@ public final class Creed {
     public String swearBlock(int v){ if(vow[v]) return "Already sworn"; if(vowCount()>=maxVows()) return "At most "+maxVows()+" vows"; if(cdT>0f) return "The gods are not listening: "+(int)cdT+"s"; if(v==3&&(vow[0]||vow[2])) return "Cannot be sworn with Mercy or Charity"; if((v==0||v==2)&&vow[3]) return "Cannot be sworn with the Iron Crown"; if(v==3&&g.align>15f) return "Your conscience is too clean"; if(v==0&&g.align<=-40f) return "Too much blood on your hands"; if(v==2&&g.taxPolicy==2) return "End harsh taxes first"; return null; }
     public boolean swear(int v){ if(swearBlock(v)!=null) return false; vow[v]=true; g.say("You swear the "+VOW_NAME[v]+"."); return true; }
     public void renounce(int v){ if(!vow[v]) return; vow[v]=false; cdT=Math.max(cdT,120f); g.say("You set aside the "+VOW_NAME[v]+" before breaking it."); }
-    void breakVow(int v,String why){ if(!vow[v]||breaking) return; breaking=true; vow[v]=false; obT=600f; cdT=300f; g.deed(-8f,"Broke the "+VOW_NAME[v]+": "+why); g.say("Oathbreaker! Your damage and prices suffer for a time."); if(g.active!=null) g.snd(Sfx.FALL,g.active.x,g.active.z); breaking=false; }
+    void breakVow(int v,String why){ if(!vow[v]||breaking) return; breaking=true; vow[v]=false; obT=600f; cdT=300f; g.faith.onOathbreak(); g.deed(-8f,"Broke the "+VOW_NAME[v]+": "+why); g.say("Oathbreaker! Your damage and prices suffer for a time."); if(g.active!=null) g.snd(Sfx.FALL,g.active.x,g.active.z); breaking=false; }
     public void onDishonour(String why){ if(vow[1]) breakVow(1,why); }
     // ---------------- edicts ----------------
     // id|name|description|moral weight|effects (ad = honour drift per minute)
@@ -42,7 +42,7 @@ public final class Creed {
     public void repeal(int i){ if(!ed[i]) return; ed[i]=false; g.say("Edict repealed: "+EDF[i][1]+"."); }
     // ---------------- numeric effects ----------------
     public float sum(String key){ float s=0f; for(int v=0;v<4;v++) if(vow[v]) s+=part(VOW_KEYS[v],key); for(int i=0;i<ED.length;i++) if(ed[i]) s+=part(EDF[i][4],key); if(obT>0f){ if(key.equals("dealt")) s-=0.10f; else if(key.equals("price")) s+=0.08f; } if(key.equals("price")) s+=g.justice.priceAdd(); return s; }
-    static float part(String keys,String key){ for(String kv:keys.split(",")){ String[] p=kv.split(":"); if(p[0].equals(key)) return Float.parseFloat(p[1]); } return 0f; }
+    public static float part(String keys,String key){ for(String kv:keys.split(",")){ String[] p=kv.split(":"); if(p[0].equals(key)) return Float.parseFloat(p[1]); } return 0f; }
     float moralWeight(){ float w=0; for(int i=0;i<ED.length;i++) if(ed[i]) w+=Integer.parseInt(EDF[i][3]); return w; }
     // ---------------- companions ----------------
     public static final String[] MOOD={"Disillusioned","Uneasy","Content","Loyal","Devoted"};
@@ -54,7 +54,7 @@ public final class Creed {
     public static float apprMul(float a){ int t=tier(a); return t==4?1.10f:t==3?1.04f:t==1?0.94f:t==0?0.85f:1f; }
     boolean companion(Game.Unit h){ return h!=null&&h.kind==0&&!g.roster.isEmpty()&&h!=g.roster.get(0); }
     void shift(Game.Unit h,float d){ float b=h.appr; h.appr=Math.max(-100f,Math.min(100f,h.appr+d)); int tb=tier(b),ta=tier(h.appr); if(ta<tb&&ta<=1) g.say(h.name+(ta==0?" has lost faith in your leadership.":" is growing uneasy about the way you lead.")); else if(ta>tb&&ta>=3) g.say(h.name+(ta==4?" is devoted to you.":" trusts you more now.")); }
-    public void onDeed(float app){ if(breaking) return; if(app<=-3f&&vow[0]) breakVow(0,"cruelty"); if(app<=-6f&&vow[1]) breakVow(1,"a vile act"); if(app<=-5f&&vow[2]) breakVow(2,"a heavy shame"); if(app>=3f&&vow[3]) breakVow(3,"an act of kindness");
+    public void onDeed(float app){ if(breaking) return; g.faith.onDeed(app); if(app<=-3f&&vow[0]) breakVow(0,"cruelty"); if(app<=-6f&&vow[1]) breakVow(1,"a vile act"); if(app<=-5f&&vow[2]) breakVow(2,"a heavy shame"); if(app>=3f&&vow[3]) breakVow(3,"an act of kindness");
         for(Game.Unit h:g.roster){ if(!companion(h)) continue; int t=temper(h); shift(h,t!=0?app*t*0.9f:Math.abs(app)*0.05f); } }
     public void onKill(Game.Unit killer){ if(killer!=null&&killer.kind!=2) for(Game.Unit h:g.roster) if(companion(h)&&h.appr>-60f&&h.appr<60f) h.appr=Math.min(60f,h.appr+0.04f); }
     public float hit(Game.Unit src,Game.Unit t,float dmg){ if(src!=null&&src==g.active&&vow[1]&&t!=null&&t.kind==2&&t.target!=null) dmg*=1.10f; if(companion(src)&&t!=null&&t.kind==2) dmg*=apprMul(src.appr); if(companion(t)&&t.appr>=75f) dmg*=0.92f; return dmg; }

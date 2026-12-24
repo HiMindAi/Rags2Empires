@@ -13,12 +13,12 @@ public final class Justice {
     public float priceAdd(){ return curHeat>=60f?0.20f:curHeat>=30f?0.10f:0f; }
     public String realmName(int r){ return Defs.REALM[Math.max(0,Math.min(Defs.REALM.length-1,r))]; }
     /** a crime was witnessed in this realm */
-    public void crime(int realm,float sev,String why){ if(realm<0||realm>=heat.length) return; int before=levelIdx(heat[realm]); heat[realm]=Math.min(100f,heat[realm]+sev); g.deed(-sev*0.1f,why); int after=levelIdx(heat[realm]); if(after>before) g.say(realmName(realm)+" now considers you "+level(heat[realm]).toLowerCase()+"."); }
+    public void crime(int realm,float sev,String why){ if(realm<0||realm>=heat.length) return; int before=levelIdx(heat[realm]); heat[realm]=Math.min(100f,heat[realm]+sev); g.faith.onCrime(sev); g.deed(-sev*0.1f,why); int after=levelIdx(heat[realm]); if(after>before) g.say(realmName(realm)+" now considers you "+level(heat[realm]).toLowerCase()+"."); }
     // ---------- pickpocketing ----------
     public float pickChance(Game.Unit u){ float c=0.38f+0.04f*(u.sk[Trees.S_LIGHT]+u.sk[Trees.S_CUT]); if(u.cls==4||u.cls==18||u.cls==15) c+=0.12f; if(g.creed.ed[10]) c+=0.08f; if(g.weather!=null) c*=1f+(1f-g.weather.detectMul())*0.5f; c*=1f+Math.max(0f,-g.folk.legacy.sum("detect")); return Math.max(0.12f,Math.min(0.92f,c)); }
     public String pickBlock(Folk.Npc n){ Float t=cool.get(n.id); if(t!=null&&t>g.playTime) return "They are watching you ("+(int)(t-g.playTime)+"s)"; if(g.active==null||g.active.down) return "Not now"; return null; }
     public boolean pickpocket(Folk.Npc n,World.Poi p){ if(pickBlock(n)!=null||p==null) return false; int r=g.world.realmAt(p.x,p.z); cool.put(n.id,g.playTime+900f);
-        if(g.rng.nextFloat()<pickChance(g.active)){ int take=12+8*Math.max(1,p.level)+g.rng.nextInt(20); g.gold+=take; heat[r]=Math.min(100f,heat[r]+4f); g.deed(-1.2f,"Picked a pocket in "+p.name); g.say("Light fingers: you lift "+take+" gold from "+n.name+"."); g.addXpPublic(g.active,10+3L*g.active.level); return true; }
+        if(g.rng.nextFloat()<pickChance(g.active)){ int take=12+8*Math.max(1,p.level)+g.rng.nextInt(20); g.gold+=take; heat[r]=Math.min(100f,heat[r]+4f); g.faith.onCrime(8f); g.deed(-1.2f,"Picked a pocket in "+p.name); g.say("Light fingers: you lift "+take+" gold from "+n.name+"."); g.addXpPublic(g.active,10+3L*g.active.level); return true; }
         crime(r,20f,"Caught stealing in "+p.name); g.say(n.name+" shouts for the watch!"); return false; }
     // ---------- paying it off ----------
     public int fineCost(int r){ return (int)(heat[r]*6f*(1f+g.active.level/5f)); }
