@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -200,6 +200,7 @@ public final class HudView extends View {
         case S_BEAST: drawBeasts(c,g); break;
         case S_NECRO: drawNecro(c,g); break;
         case S_ALCH: drawAlch(c,g); break;
+        case S_COURT: drawCourt(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -380,6 +381,14 @@ public final class HudView extends View {
         }
         return y+u(6); }
     int[] beastPair=new int[2];
+    void drawCourt(Canvas c,Game g){
+        final Court ct=g.court; panel(c,"Imperial Court",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL));
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        y=wrap(c,g.empire?"Your word is law. Decrees issued: "+ct.issued+".  Gold "+g.gold+".":"Only an Emperor may hold court. Proclaim the Empire from the king's hub (25 settlements).",x,y+u(6),w,11)+u(6);
+        for(int i=0;i<Court.N;i++){ final int k=i; float hh=u(66); if(vis(y,hh)){ rrect(c,x,y,w,hh,0x44303a40,0x44ffffff); txt(c,Court.NAME[k]+(ct.cd[k]>0?"  ("+(int)ct.cd[k]+"s)":""),x+u(10),y+u(20),14,0xffffe0a0); wrap(c,Court.DESC[k],x+u(10),y+u(38),w-u(150),9);
+            final String bb=ct.block(k); button(c,x+w-u(120),y+u(18),u(110),u(28),"Decree",bb==null?0xcc7a5a1a:0x88444444,()->{ String b=ct.block(k); if(b!=null) showToast(b); else ct.issue(k); }); } y+=hh+u(6); }
+        y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
+    }
     void drawAlch(Canvas c,Game g){
         final Alchemy al=g.alch; panel(c,"Alchemy",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL));
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
@@ -498,7 +507,7 @@ public final class HudView extends View {
         String nd=t.needs(p2); y+=u(6); txt(c,"Who is still missing",x,y+u(12),13,0xffffd24a); y+=u(22); if(nd.length()==0) y=wrap(c,"Nothing more to unlock here right now.",x,y,w,10)+u(4); else for(String ln:nd.split("\n")){ y=wrap(c,"\u2022 "+ln,x+u(6),y,w-u(12),10)+u(2); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawJournal(Canvas c,Game g){
-        final Folk f=g.folk; panel(c,"Quest Journal",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM)); button(c,W-u(460),u(14),u(170),u(32),"Beasts",0xcc3a7a4a,()->open(S_BEAST)); button(c,W-u(640),u(14),u(170),u(32),"Necromancy",0xcc5a2a7a,()->open(S_NECRO)); button(c,W-u(820),u(14),u(170),u(32),"Alchemy",0xcc2a7a6a,()->open(S_ALCH)); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        final Folk f=g.folk; panel(c,"Quest Journal",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM)); button(c,W-u(460),u(14),u(170),u(32),"Beasts",0xcc3a7a4a,()->open(S_BEAST)); button(c,W-u(640),u(14),u(170),u(32),"Necromancy",0xcc5a2a7a,()->open(S_NECRO)); button(c,W-u(820),u(14),u(170),u(32),"Alchemy",0xcc2a7a6a,()->open(S_ALCH)); if(g.empire) button(c,W-u(1000),u(14),u(170),u(32),"Court",0xcc7a5a1a,()->open(S_COURT)); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"Active "+f.act.size()+"/8   ·   Completed "+f.doneCount()+"/"+Folk.QUESTS.size()+"   ·   Companions "+f.joined.size()+"/"+Folk.HEROES.size(),x,y+u(12),12,0xffe0e0ff); y+=u(26);
         if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }
         for(Folk.Active a:new ArrayList<>(f.act.values())) y=questCard(c,g,a.q,x,y,w,true);
@@ -965,6 +974,7 @@ public final class HudView extends View {
                 button(c,bx,y,bw,u(32),"Reinforce "+sel.name+" from reserve",o.stock()>0?0xcc5a4a8a:0x88444444,()->{ Game.Team a=g.formArmy(q); if(a!=null){ a.order=Game.O_JOINTEAM; a.targetTeam=sel.id; showToast("Reinforcements dispatched"); } }); y+=u(36); }
             String[] nm={"Walls","Barracks","Market","Keep"}; int[] lv={o.walls,o.barracks,o.market,o.keep}; for(int k=0;k<4;k++){ final int kk=k; int cost=g.upgradeCost(q,k); button(c,bx+(k%2)*(bw2+u(6)),y+(k/2)*u(34),bw2,u(30),nm[k]+" "+lv[k]+" · "+cost+"g",g.gold>=cost?0xcc2a6a4a:0x88444444,()->{ if(!g.upgrade(q,kk)) showToast("Not enough gold"); }); } y+=u(72);
             { final int hl=o.homes; final int hc=g.homesCost(q); button(c,bx,y,bw,u(30),"Civilian Homes "+hl+"/6 · "+hc+"g, "+Game.costText(g.homesMat(q))+(hl>=6?" (max)":""),hl<6&&g.gold>=hc&&g.canPay(g.homesMat(q))?0xcc2a6a4a:0x88444444,()->{ if(!g.buildHomes(q)) showToast("Not enough gold or materials"); }); y+=u(34); }
+            if(g.empire){ button(c,bx,y,bw,u(30),"Imperial Court - issue decrees",0xcc7a5a1a,()->open(S_COURT)); y+=u(34); }
             button(c,bx,y,bw,u(30),"Alchemy - brew potions, oils, flasks",0xcc2a7a6a,()->open(S_ALCH)); y+=u(34);
             if(g.necro.hasRes()||g.necro.hasSkin()){ button(c,bx,y,bw,u(30),"Necromancy - undead "+g.necro.undeadTotal()+"/"+g.necro.cap()+(o.altar>0?" · Dark Altar":""),0xcc5a2a7a,()->{ hubPoi=q; open(S_NECRO); }); y+=u(34); }
             if(g.beasts.bestPoints()>0||!g.beasts.list.isEmpty()){ button(c,bx,y,bw,u(30),"Beasts - Vet "+o.vet+" · Pen "+o.pen+" · Breeder "+o.breeder+" · Training "+o.trainer,0xcc3a7a4a,()->{ hubPoi=q; open(S_BEAST); }); y+=u(34); }
