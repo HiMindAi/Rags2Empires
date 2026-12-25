@@ -384,7 +384,7 @@ public final class HudView extends View {
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"Resurrection",x,y+u(12),14,0xff58d070); y+=u(22);
         if(!nc.hasRes()) y=wrap(c,"No hero has trained Resurrection yet. Raise Thrall lifts a nearby corpse as a permanent undead troop; undead eat no food and take no squad room.",x,y,w,10)+u(6);
-        else { y=wrap(c,"Undead "+nc.undeadTotal()+" of "+nc.cap()+".  Dead Tide "+(int)(nc.tideChance()*100)+"% (their kills rise too, even in Atlas battles).  Last Rites "+(int)(15*nc.rank(Trees.R_RITES))+"%.  Bound Dead +"+(int)((nc.bondMul()-1f)*100)+"% strength.  Raised "+nc.raised+", converted "+nc.converted+".",x,y,w,10)+u(6); }
+        else { y=wrap(c,"Undead "+nc.undeadTotal()+" of "+nc.cap()+".  Townsfolk dread: prices +"+(int)(nc.dread()*100)+"%.  Dead Tide "+(int)(nc.tideChance()*100)+"% (their kills rise too, even in Atlas battles).  Last Rites "+(int)(15*nc.rank(Trees.R_RITES))+"%.  Bound Dead +"+(int)((nc.bondMul()-1f)*100)+"% strength.  Raised "+nc.raised+", converted "+nc.converted+".",x,y,w,10)+u(6); }
         y+=u(4); txt(c,"Dark Altar",x,y+u(12),14,0xff58d070); y+=u(22);
         final World.Poi hp=hubPoi!=null&&g.owned.containsKey(hubPoi.id)?hubPoi:null;
         if(!nc.altarUnlocked()) y=wrap(c,"Unlocked by the Resurrection capstone (Dark Altar). Once built in a settlement you own, it turns the garrison or the townsfolk into undead.",x,y,w,10)+u(6);

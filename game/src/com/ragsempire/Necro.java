@@ -19,6 +19,8 @@ public final class Necro {
     public int cap(){ int c=0; for(Game.Unit h:g.roster) if(h.sk[Trees.R_THRALL]>0) c+=4+3*h.sk[Trees.R_BOND]+2*h.sk[Trees.R_TIDE]; return c; }
     public float tideChance(){ int r=rank(Trees.R_TIDE); return r<=0?0f:r==1?0.20f:r==2?0.35f:0.50f; }
     public float bondMul(){ return 1f+0.08f*rank(Trees.R_BOND); }
+    /** townsfolk fear a necromancer: up to +20% prices while the dead walk in your armies */
+    public float dread(){ int n=undeadTotal(); return Math.min(0.20f,0.02f*n); }
     public static boolean raisable(int cls){ return cls>=0&&cls<Defs.LEG0&&cls!=Defs.GUARD_UNIT; }
     /** Raise a risen troop into a team. foeCls<0 means a plain soldier class (1..3). */
     public Game.Unit raiseAt(Game.Team t,int foeCls,int soldierCls,int level,float x,float z,String nm){
@@ -30,7 +32,7 @@ public final class Necro {
     boolean raiseCorpse(Game.Unit h,Game.Corpse c){ Game.Unit u=c.u; int foe=-1,sc=1; String nm=null; int lv=u.level;
         if(u.kind==2){ if(!raisable(u.cls)) return false; foe=u.cls; if(u.nem>0&&g.nemesis.of(u)!=null) nm=g.nemesis.of(u).name; }
         else if(u.beast) foe=u.bc; else if(u.fcls>=0) foe=u.fcls; else sc=Math.max(1,Math.min(3,u.cls));
-        if(h.team==null) return false; raiseAt(h.team,foe,sc,lv,u.x,u.z,nm); g.corpses.remove(c); return true; }
+        if(h.team==null) return false; raiseAt(h.team,foe,sc,lv,u.x,u.z,nm); g.corpses.remove(c); if(u.kind!=2&&!u.beast) g.deed(-1f,"Raised a fallen comrade as undead"); return true; }
     public boolean raiseThrall(Game.Unit h){ if(undeadTotal()>=cap()){ g.say("Your dead are many enough ("+undeadTotal()+"/"+cap()+")."); return false; } Game.Corpse c=nearestCorpse(h.x,h.z,14f,false); if(c==null){ g.say("There is no corpse within reach."); return false; } if(!raiseCorpse(h,c)){ g.say("That body cannot be raised."); return false; } return true; }
     public boolean massRaise(Game.Unit h){ int n=0; for(int i=0;i<8&&undeadTotal()<cap();i++){ Game.Corpse c=nearestCorpse(h.x,h.z,18f,false); if(c==null) break; if(raiseCorpse(h,c)) n++; else { g.corpses.remove(c); } } if(n==0){ g.say(undeadTotal()>=cap()?"Your dead are many enough ("+undeadTotal()+"/"+cap()+").":"There are no corpses to raise."); return false; } g.say("The dead answer: "+n+" rise."); g.fx(3,h.x,h.y,h.z,0,0,16f,0.8f,0x50c070); return true; }
     public boolean corpseBurst(Game.Unit h){ Game.Corpse c=nearestCorpse(h.x,h.z,12f,false); if(c==null){ g.say("There is no corpse to detonate."); return false; } Game.Unit u=c.u; g.corpses.remove(c); float dmg=g.atkDamage(h)*2.5f*(1f+0.1f*rank(Trees.R_BOND)); g.fx(3,u.x,u.y,u.z,0,0,8f,0.7f,0x80ff50); g.snd(Sfx.THUNDER,u.x,u.z); int n=0; for(Game.Unit f:new ArrayList<>(g.units)){ if(f.kind!=2||f.dead||Game.dist2xz(f.x,f.z,u.x,u.z)>7f*7f) continue; g.hurt(h,f,dmg,0x80ff50,false); n++; } g.say("The corpse bursts, hitting "+n+" foes."); return true; }

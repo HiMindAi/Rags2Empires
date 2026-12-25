@@ -10,7 +10,7 @@ public final class Justice {
     public static int levelIdx(float h){ return h>=90f?4:h>=60f?3:h>=30f?2:h>=8f?1:0; }
     public static final int[] LEVEL_COLOR={0xc8c8c8,0xe0d080,0xe0a040,0xe06040,0xff3030};
     public String tag(){ int l=levelIdx(curHeat); return l>=2?" · "+level(curHeat).toUpperCase():""; }
-    public float priceAdd(){ return curHeat>=60f?0.20f:curHeat>=30f?0.10f:0f; }
+    public float priceAdd(){ return (curHeat>=60f?0.20f:curHeat>=30f?0.10f:0f)+g.necro.dread(); }
     public String realmName(int r){ return Defs.REALM[Math.max(0,Math.min(Defs.REALM.length-1,r))]; }
     /** a crime was witnessed in this realm */
     public void crime(int realm,float sev,String why){ if(realm<0||realm>=heat.length) return; int before=levelIdx(heat[realm]); heat[realm]=Math.min(100f,heat[realm]+sev); g.faith.onCrime(sev); g.deed(-sev*0.1f,why); int after=levelIdx(heat[realm]); if(after>before) g.say(realmName(realm)+" now considers you "+level(heat[realm]).toLowerCase()+"."); }

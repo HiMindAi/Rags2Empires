@@ -21,6 +21,7 @@ public class NecroTest { static int f=0; static void chk(boolean b,String m){ if
    Game g2=fresh(); Game.Unit h2=g2.active; h2.sk[Trees.R_THRALL]=1; h2.sk[Trees.R_MASS]=1; h2.sk[Trees.R_BOND]=3; for(int i=0;i<5;i++) corpse(g2,foe(g2,Defs.GOBLIN,2,3f+i)); chk(g2.useAbility(h2,16)&&g2.necro.undeadTotal()>=5,"mass raise "+g2.necro.undeadTotal());
    h2.sk[Trees.R_BURST]=1; Game.Unit e=foe(g2,Defs.ORC,2,5f); float hp0=e.hp; corpse(g2,foe(g2,Defs.WOLF,2,5f)); chk(g2.useAbility(h2,15)&&e.hp<hp0,"burst hurts");
   }
+  { Game g=fresh(); Game.Unit h=g.active; h.sk[Trees.R_THRALL]=1; h.sk[Trees.R_BOND]=3; g.justice.tick(0.1f); float p0=g.necro.dread(); chk(p0==0f,"no dread"); float al=g.align; Game.Unit sd=g.makeSoldier(1,2,h.x+2,h.z); g.addToTeam(h.team,sd); g.addUnit(sd); corpse(g,sd); chk(g.necro.raiseThrall(h)&&g.align<al,"raising a comrade costs honour"); for(int i=0;i<12;i++) g.necro.raiseAt(h.team,-1,1,2,h.x,h.z,null); chk(Math.abs(g.necro.dread()-0.20f)<0.001f,"dread caps"); float pr=g.creed.sum("price"); chk(pr>=0.2f,"dread raises prices "+pr); }
   // dead tide in combat
   { int rose=0; for(int i=0;i<30;i++){ Game g=fresh(); Game.Unit h=g.active; h.sk[Trees.R_THRALL]=1; h.sk[Trees.R_TIDE]=3; h.sk[Trees.R_BOND]=3; Game.Unit s=g.necro.raiseAt(h.team,Defs.ORC,1,5,h.x+2,h.z,null); Game.Unit e=foe(g,Defs.GOBLIN,1,3f); g.hurt(s,e,9999f,0xffffff,false); if(g.necro.undeadTotal()==2) rose++; }
    chk(rose>=8&&rose<=24,"dead tide ~50% "+rose); }

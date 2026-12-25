@@ -134,3 +134,4 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - **Nameplates (v125):** undead troops show a skull nameplate with health, and a shapeshifted hero is labelled with their current form.
 - **Ambience (v126):** the procedural audio bed now has town murmur with blacksmith hammer strikes and distant dogs (near towns and villages), birdsong by day and crickets at night in open country, and campfire crackle near camps, alongside the existing rain and wind.
 - **Ground auras (v127):** a pulsing glow under units tells them apart at a glance: green for undead, gold for tamed beasts, orange for a shapeshifted hero.
+- **Dread (v128):** the living fear a necromancer. Every undead troop in your armies adds 2% to shop and potion prices (up to +20%), and raising a fallen comrade as undead costs a little honour. Shown on the Necromancy screen.
