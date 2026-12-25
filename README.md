@@ -139,3 +139,4 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - **Hunter bounties (v130):** every third witch-hunter wave is led by a tougher boss Inquisitor. Hunters drop a gold bounty when killed (25 per level, 120 per level for the Inquisitor).
 - **Wolf among wolves (v131):** a shapeshifted hero is ignored by ordinary wild creatures of the same kind (bosses and Nemeses are not fooled) until the hero strikes them, so Skinwalkers can walk through a wolf pack.
 - **Rite of Bones (v132):** at a Dark Altar, pay 60 gold per head to call up five fresh undead from the earth (up to your undead cap), without needing corpses.
+- **Alchemy (v133):** brew Elixir of Might (+25% damage, 2 min), Stoneskin Draught (-25% damage taken, 2 min), Venom Oil (next 20 hits +35%) and throwable Fire Flasks from gold and materials. New Alchemy screen from the settlement hub or Journal; satchel holds nine of each; saved.
