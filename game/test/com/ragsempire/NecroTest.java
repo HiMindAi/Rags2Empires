@@ -1,0 +1,57 @@
+package com.ragsempire;
+import java.util.*;
+public class NecroTest { static int f=0; static void chk(boolean b,String m){ if(!b){ f++; System.out.println("FAIL "+m);} }
+ static Game fresh(){ Game g=Game.newGame(8); for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true; g.active.level=20; g.gold=1000000; for(int i=0;i<4;i++) g.mat[i]=5000; g.active.x=800; g.active.z=800; return g; }
+ static Game.Unit foe(Game g,int t,int lv,float dx){ Game.Unit u=g.makeFoe(t,lv,g.active.x+dx,g.active.z); g.addUnit(u); return u; }
+ static Game.Corpse corpse(Game g,Game.Unit u){ u.hp=0; Game.Corpse c=new Game.Corpse(u); g.corpses.add(c); return c; }
+ public static void main(String[] x){
+  chk(Trees.NT==15&&Trees.AB_NAME.length==20&&Trees.NAB==20&&Trees.tree(Trees.R_ALTAR)==Trees.TREE_RES&&Trees.tree(Trees.K_MIMIC)==Trees.TREE_SKIN,"trees");
+  { Game g=fresh(); Game.Unit h=g.active; chk(!g.useAbility(h,14)&&!g.useAbility(h,17),"locked");
+   chk(g.necro.cap()==0,"no cap"); h.sk[Trees.R_THRALL]=1; h.sk[Trees.R_BOND]=2; h.sk[Trees.R_TIDE]=2; chk(g.necro.cap()==4+6+4,"cap "+g.necro.cap());
+   chk(g.perkBlock(h,Trees.R_ALTAR)!=null,"capstone gated");
+   // raise thrall
+   Game.Unit w=foe(g,Defs.ORC,4,3f); corpse(g,w); int before=h.team.soldiers(); chk(g.useAbility(h,14),"raise ok"); chk(g.necro.undeadTotal()==1&&h.team.soldiers()==before,"undead takes no squad room");
+   Game.Unit u=null; for(Game.Unit m:h.team.members) if(m.undead) u=m; chk(u!=null&&u.fcls==Defs.ORC&&u.name.startsWith("Risen")&&u.maxhp>0&&u.range()==Defs.FOE[Defs.ORC].range,"orc undead");
+   chk(!g.useAbility(h,14),"cooldown / no corpse"); h.abCd[14]=0; chk(!g.useAbility(h,14),"no corpse");
+   // upkeep
+   int up0=g.armyUpkeepMin(); for(int i=0;i<5;i++) g.necro.raiseAt(h.team,-1,1,3,h.x,h.z,null); chk(g.armyUpkeepMin()==up0,"undead eat nothing");
+   // cap
+   int n=0; for(int i=0;i<20;i++){ h.abCd[14]=0; corpse(g,foe(g,Defs.WOLF,2,3f)); if(g.useAbility(h,14)) n++; } chk(g.necro.undeadTotal()<=g.necro.cap(),"cap holds "+g.necro.undeadTotal());
+   // mass + burst
+   Game g2=fresh(); Game.Unit h2=g2.active; h2.sk[Trees.R_THRALL]=1; h2.sk[Trees.R_MASS]=1; h2.sk[Trees.R_BOND]=3; for(int i=0;i<5;i++) corpse(g2,foe(g2,Defs.GOBLIN,2,3f+i)); chk(g2.useAbility(h2,16)&&g2.necro.undeadTotal()>=5,"mass raise "+g2.necro.undeadTotal());
+   h2.sk[Trees.R_BURST]=1; Game.Unit e=foe(g2,Defs.ORC,2,5f); float hp0=e.hp; corpse(g2,foe(g2,Defs.WOLF,2,5f)); chk(g2.useAbility(h2,15)&&e.hp<hp0,"burst hurts");
+  }
+  // dead tide in combat
+  { int rose=0; for(int i=0;i<30;i++){ Game g=fresh(); Game.Unit h=g.active; h.sk[Trees.R_THRALL]=1; h.sk[Trees.R_TIDE]=3; h.sk[Trees.R_BOND]=3; Game.Unit s=g.necro.raiseAt(h.team,Defs.ORC,1,5,h.x+2,h.z,null); Game.Unit e=foe(g,Defs.GOBLIN,1,3f); g.hurt(s,e,9999f,0xffffff,false); if(g.necro.undeadTotal()==2) rose++; }
+   chk(rose>=8&&rose<=24,"dead tide ~50% "+rose); }
+  // last rites
+  { int rose=0; for(int i=0;i<40;i++){ Game g=fresh(); Game.Unit h=g.active; h.sk[Trees.R_THRALL]=1; h.sk[Trees.R_BOND]=3; h.sk[Trees.R_RITES]=2; Game.Unit s=g.makeSoldier(1,3,h.x+2,h.z); g.addToTeam(h.team,s); g.addUnit(s); Game.Unit e=foe(g,Defs.ORC,2,3f); g.hurt(e,s,9999f,0xffffff,false); if(g.necro.undeadTotal()==1) rose++; } chk(rose>=5&&rose<=25,"last rites ~30% "+rose); }
+  // atlas conversion
+  { int tot=0; for(int i=0;i<10;i++){ Game g=fresh(); Game.Unit h=g.active; h.sk[Trees.R_THRALL]=1; h.sk[Trees.R_TIDE]=3; h.sk[Trees.R_BOND]=3; Game.Team a=g.newTeam("A"); for(int k=0;k<6;k++) g.necro.raiseAt(a,Defs.ORC,1,6,h.x,h.z,null); ArrayList<Game.Unit> fs=new ArrayList<>(); for(int k=0;k<6;k++){ Game.Unit e=g.makeFoe(Defs.GOBLIN,1,0,0); e.hp=0; fs.add(e); } int b4=g.necro.undeadTotal(); g.necro.atlasConvert(a,fs); tot+=g.necro.undeadTotal()-b4; } chk(tot>=15&&tot<=45,"atlas conversion "+tot); }
+  // skinwalker
+  { Game g=fresh(); Game.Unit h=g.active; h.sk[Trees.K_RIP]=1; h.sk[Trees.K_SHIFT]=1; h.sk[Trees.K_EDGE]=1;
+   Game.Unit w=foe(g,Defs.BEAR,5,2f); float hp0=w.hp; chk(g.useAbility(h,17)&&!w.dead&&w.hp<hp0&&g.necro.shapesOf(h).isEmpty(),"above threshold only damages");
+   h.abCd[17]=0; w.hp=w.maxhp*0.2f; chk(g.useAbility(h,17)&&w.dead&&g.necro.shapesOf(h).size()==1&&g.necro.shapesOf(h).get(0).cls==Defs.BEAR,"skinned");
+   float hum=g.computeMaxHp(h); chk(g.useAbility(h,18)&&g.necro.inForm(h)&&h.fcls==Defs.BEAR&&h.fc().name.equals(Defs.FOE[Defs.BEAR].name),"shifted");
+   chk(h.speed==Defs.FOE[Defs.BEAR].speed&&g.atkDamage(h)>0&&h.maxhp>0,"form stats"); h.abCd[18]=0; chk(g.useAbility(h,18)&&!g.necro.inForm(h)&&h.speed==5.2f&&Math.abs(h.maxhp-hum)<0.01f,"revert "+h.speed+" "+h.maxhp+" "+hum);
+   // boss gating
+   Game.Unit b=foe(g,Defs.TROLL,5,2f); b.boss=true; b.hp=1; h.abCd[17]=0; chk(!g.useAbility(h,17)&&!b.dead,"boss needs mimic"); h.sk[Trees.K_MIMIC]=1; h.abCd[17]=0; chk(g.useAbility(h,17)&&g.necro.shapesOf(h).size()==2,"mimic rips boss");
+   // slots
+   h.sk[Trees.K_MIMIC]=0; for(int i=0;i<6;i++){ Game.Unit q=foe(g,Defs.WOLF+i%3==Defs.BANDIT?Defs.WOLF:Defs.GOBLIN+i,3+i,2f); q.hp=1; h.abCd[17]=0; g.useAbility(h,17); } chk(g.necro.shapesOf(h).size()<=g.necro.maxShapes(h),"slot cap");
+   // surge
+   h.sk[Trees.K_SURGE]=1; h.abCd[19]=0; chk(!g.useAbility(h,19),"surge needs form"); g.necro.shift(h); Game.Unit e=foe(g,Defs.ORC,2,3f); float eh=e.hp; h.abCd[19]=0; chk(g.useAbility(h,19)&&e.hp<eh,"surge hits");
+   // timer
+   h.formT=0.2f; for(int i=0;i<30;i++) g.update(0.05f); chk(!g.necro.inForm(h),"form expires"); }
+  // corpse skin
+  { Game g=fresh(); Game.Unit h=g.active; h.sk[Trees.K_RIP]=1; corpse(g,foe(g,Defs.SPIDER,3,2f)); chk(g.useAbility(h,17)&&g.necro.shapesOf(h).size()==1,"corpse skin"); }
+  // altar
+  { Game g=fresh(); Game.Unit h=g.active; World.Poi p=g.world.poiOfRegion(0,0); Game.Own o=new Game.Own(); g.owned.put(p.id,o); o.troops[1]=4; o.troops[2]=2; o.troops[3]=1; o.homes=2;
+   chk(g.necro.altarBlock(p)!=null&&g.necro.garrisonBlock(p)!=null,"altar locked"); h.sk[Trees.R_ALTAR]=1; chk(g.necro.altarBlock(p)==null&&g.necro.buildAltar(p)&&o.altar==1,"built");
+   chk(g.necro.convertGarrison(p)&&o.stock()==0&&g.necro.undeadTotal()==7,"garrison converted "+g.necro.undeadTotal()); int up=g.armyUpkeepMin();
+   float al=g.align; float heat=0; ArrayList<Folk.Npc> res=g.folk.town.residentsAt(p); int cc=g.necro.citizenCount(p); chk(cc>0&&g.necro.convertCitizens(p),"citizens"); chk(o.loy<10&&o.depop>0&&g.necro.undeadTotal()>=7+cc-0&&g.align<al,"penalties");
+   chk(g.armyUpkeepMin()==up,"still no upkeep"); chk(g.necro.citizenBlock(p)!=null||g.necro.citizenCount(p)>=0,"post");
+   // save/load
+   h.sk[Trees.K_RIP]=1; h.sk[Trees.R_THRALL]=1; g.necro.raiseAt(h.team,Defs.WRAITH,1,5,h.x,h.z,null); Necro.Shape sp=new Necro.Shape(); sp.cls=Defs.WOLF; sp.level=4; sp.name="w"; g.necro.shapesOf(h).add(sp); int ud=g.necro.undeadTotal();
+   String sv=g.save(); chk(sv!=null,"save"); Game l=Game.load(sv); chk(l!=null,"load"); if(l!=null){ chk(l.necro.undeadTotal()==ud,"undead survive "+l.necro.undeadTotal()+" vs "+ud); chk(l.owned.get(p.id).altar==1,"altar saved"); chk(l.necro.shapesOf(l.active).size()==1&&l.necro.shapesOf(l.active).get(0).cls==Defs.WOLF,"shapes saved"); boolean wr=false; for(Game.Team t:l.teams) for(Game.Unit m:t.members) if(m.undead&&m.fcls==Defs.WRAITH) wr=true; chk(wr,"wraith undead kept"); } }
+  System.out.println("NecroTest FAILS="+f); }
+}

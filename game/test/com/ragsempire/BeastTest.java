@@ -6,9 +6,9 @@ public class BeastTest { static int f=0; static void chk(boolean b,String m){ if
  static void learn(Game g,Game.Unit h,int bond,int lore,int pack){ h.sk[Trees.B_TAME]=1; h.sk[Trees.B_BOND]=bond; h.sk[Trees.B_LORE]=lore; h.sk[Trees.B_PACK]=pack; }
  public static void main(String[] x){
   // tree shape
-  chk(Trees.NT==13&&Trees.NP==91&&Trees.NAME.length==91&&Trees.DESC.length==91&&Trees.MAX.length==91,"tree arrays "+Trees.NAME.length+" "+Trees.DESC.length+" "+Trees.MAX.length);
+  chk(Trees.NT==15&&Trees.NP==105&&Trees.NAME.length==105&&Trees.DESC.length==105&&Trees.MAX.length==105,"tree arrays "+Trees.NAME.length+" "+Trees.DESC.length+" "+Trees.MAX.length);
   chk(Trees.AB_NAME.length==Trees.NAB&&Trees.AB_PERK.length==Trees.NAB&&Trees.AB_CD.length==Trees.NAB,"ability arrays");
-  chk(Trees.tree(Trees.B_SPIRIT)==Trees.TREE_BEAST&&Trees.tier(Trees.B_ROAR)==2&&Trees.TREE.length==13&&Trees.COL.length==13&&Trees.TREE_BLURB.length==13,"tree indexes");
+  chk(Trees.tree(Trees.B_SPIRIT)==Trees.TREE_BEAST&&Trees.tier(Trees.B_ROAR)==2&&Trees.TREE.length==15&&Trees.COL.length==15&&Trees.TREE_BLURB.length==15,"tree indexes");
   { Game g=fresh(); Game.Unit h=g.active; chk(h.abCd.length==Trees.NAB,"abCd size"); chk(!g.useAbility(h,12),"locked ability");
    // slots and blocks
    chk(g.beasts.slots(h)==0,"no slots"); Game.Unit w=foe(g,Defs.WOLF,3,3f); h.sk[Trees.B_TAME]=1; chk(g.beasts.tameBlock(h,w)!=null,"needs a slot"); learn(g,h,2,0,0); h.sk[Trees.B_BOND]=2; chk(g.beasts.slots(h)==2&&g.beasts.free(h)==2,"two slots");

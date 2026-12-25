@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -198,6 +198,7 @@ public final class HudView extends View {
         case S_CREED: drawCreed(c,g); break;
         case S_NEM: drawWar(c,g); break;
         case S_BEAST: drawBeasts(c,g); break;
+        case S_NECRO: drawNecro(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
         case S_RECRUIT: drawRecruit(c,g); break;
@@ -378,6 +379,30 @@ public final class HudView extends View {
         }
         return y+u(6); }
     int[] beastPair=new int[2];
+    void drawNecro(Canvas c,Game g){
+        final Necro nc=g.necro; panel(c,"Necromancy",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM));
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        txt(c,"Resurrection",x,y+u(12),14,0xff58d070); y+=u(22);
+        if(!nc.hasRes()) y=wrap(c,"No hero has trained Resurrection yet. Raise Thrall lifts a nearby corpse as a permanent undead troop; undead eat no food and take no squad room.",x,y,w,10)+u(6);
+        else { y=wrap(c,"Undead "+nc.undeadTotal()+" of "+nc.cap()+".  Dead Tide "+(int)(nc.tideChance()*100)+"% (their kills rise too, even in Atlas battles).  Last Rites "+(int)(15*nc.rank(Trees.R_RITES))+"%.  Bound Dead +"+(int)((nc.bondMul()-1f)*100)+"% strength.  Raised "+nc.raised+", converted "+nc.converted+".",x,y,w,10)+u(6); }
+        y+=u(4); txt(c,"Dark Altar",x,y+u(12),14,0xff58d070); y+=u(22);
+        final World.Poi hp=hubPoi!=null&&g.owned.containsKey(hubPoi.id)?hubPoi:null;
+        if(!nc.altarUnlocked()) y=wrap(c,"Unlocked by the Resurrection capstone (Dark Altar). Once built in a settlement you own, it turns the garrison or the townsfolk into undead.",x,y,w,10)+u(6);
+        else if(hp==null) y=wrap(c,"Open one of your settlements from the Atlas and choose Necromancy to use its Dark Altar.",x,y,w,10)+u(6);
+        else { final Game.Own o=g.owned.get(hp.id); txt(c,"At "+hp.name+(o.altar>0?"  -  Altar built":"  -  no Altar yet")+(o.depop>0?"  (depopulated "+(int)o.depop+"s)":""),x,y+u(12),12,0xffffe0a0); y+=u(22);
+            final String bb=nc.altarBlock(hp); button(c,x,y,w,u(30),"Build Dark Altar "+nc.altarGold()+"g, "+Game.costText(nc.altarMat()),bb==null?0xcc5a2a7a:0x88444444,()->{ String b=nc.altarBlock(hp); if(b!=null) showToast(b); else nc.buildAltar(hp); }); y+=u(34);
+            final String gb=nc.garrisonBlock(hp); button(c,x,y,w,u(30),"Convert garrison ("+o.stock()+" troops) to undead",gb==null?0xcc7a2a4a:0x88444444,()->{ String b=nc.garrisonBlock(hp); if(b!=null) showToast(b); else nc.convertGarrison(hp); }); y+=u(34);
+            final String cb=nc.citizenBlock(hp); button(c,x,y,w,u(30),"Convert citizens (~"+(o.altar>0?nc.citizenCount(hp):0)+") to undead - a terrible crime",cb==null?0xcc7a1a1a:0x88444444,()->{ String b=nc.citizenBlock(hp); if(b!=null) showToast(b); else nc.convertCitizens(hp); }); y+=u(34);
+            if(gb!=null&&o.altar>0) y=wrap(c,"Garrison: "+gb+".  Citizens: "+(cb==null?"ready":cb)+".",x,y,w,9)+u(4); }
+        y+=u(6); txt(c,"Skinwalker",x,y+u(12),14,0xffc07848); y+=u(22);
+        if(!nc.hasSkin()) y=wrap(c,"No hero has trained Skinwalker yet. Skin Ripper steals the shape of a foe below the health threshold (or of a fresh corpse); Shapeshift wears it.",x,y,w,10)+u(6);
+        else for(final Game.Unit h:g.roster){ if(nc.points(h,Trees.TREE_SKIN)<=0) continue; ArrayList<Necro.Shape> sh=nc.shapesOf(h); Necro.Shape cur=nc.selected(h);
+            txt(c,h.name.split(" ")[0]+"  -  shapes "+sh.size()+"/"+nc.maxShapes(h)+"  -  rips below "+(int)(nc.threshold(h)*100)+"% health"+(nc.inForm(h)?"  -  SHIFTED ("+(h.formT>1e8f?"permanent":(int)h.formT+"s")+")":""),x,y+u(12),12,0xffffe0a0);
+            if(h.sk[Trees.K_SHIFT]>0) button(c,x+w-u(150),y-u(2),u(150),u(24),nc.inForm(h)?"Revert":"Shift",0xcc5a4a2a,()->{ if(!nc.shift(h)) showToast("Cannot shift now"); });
+            y+=u(26); for(int i=0;i<sh.size();i++){ final int ii=i; final Necro.Shape s=sh.get(i); float hh=u(30); if(vis(y,hh)){ boolean sel=s==cur; rrect(c,x,y,w,hh,sel?0x66604020:0x44303a40,sel?0xffffd24a:0x44ffffff); txt(c,Defs.FOE[s.cls].name+"  Lv"+s.level+(s.boss?"  (boss)":"")+(s.ally?"  (ally)":""),x+u(8),y+u(19),12,0xffe8e8e8); button(c,x+w-u(96),y+u(3),u(90),u(24),sel?"Chosen":"Select",0xcc3a5a8a,()->nc.select(h,ii)); } y+=hh+u(3); }
+            if(sh.isEmpty()) y=wrap(c,"No shapes yet.",x,y,w,10)+u(2); y+=u(6); }
+        y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
+    }
     void drawBeasts(Canvas c,Game g){
         final Beasts bs=g.beasts; panel(c,"Beasts",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM));
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
@@ -415,7 +440,7 @@ public final class HudView extends View {
             for(Beasts.Breed bz:bs.breeds){ if(!bz.poi.equals(hp.id)) continue; Beasts.Rec a1=bs.rec(bz.a),b1=bs.rec(bz.b); txt(c,"Expecting young from "+(a1==null?"?":a1.name.split(" ")[0])+" and "+(b1==null?"?":b1.name.split(" ")[0])+": "+(int)Math.max(0f,bz.t)+"s",x+u(8),y+u(12),10,0xffc0e0c0); y+=u(18); } }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawWar(Canvas c,Game g){
-        final Nemesis nm=g.nemesis; panel(c,"War Room",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL));
+        final Nemesis nm=g.nemesis; panel(c,"War Room",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL)); button(c,W-u(460),u(14),u(170),u(32),"Necromancy",0xcc5a2a7a,()->open(S_NECRO));
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         int[] rc=nm.rankCounts(); txt(c,"Troops: "+rc[0]+" recruits, "+rc[1]+" regulars, "+rc[2]+" veterans, "+rc[3]+" elite, "+rc[4]+" champions   -   Nemeses slain "+nm.slain+"   -   Heroes born "+nm.ascended,x,y+u(12),11,0xffe0e0ff); y+=u(28);
         txt(c,"Nemeses",x,y+u(12),13,0xffffd24a); y+=u(22);
@@ -463,7 +488,7 @@ public final class HudView extends View {
         String nd=t.needs(p2); y+=u(6); txt(c,"Who is still missing",x,y+u(12),13,0xffffd24a); y+=u(22); if(nd.length()==0) y=wrap(c,"Nothing more to unlock here right now.",x,y,w,10)+u(4); else for(String ln:nd.split("\n")){ y=wrap(c,"\u2022 "+ln,x+u(6),y,w-u(12),10)+u(2); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawJournal(Canvas c,Game g){
-        final Folk f=g.folk; panel(c,"Quest Journal",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM)); button(c,W-u(460),u(14),u(170),u(32),"Beasts",0xcc3a7a4a,()->open(S_BEAST)); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        final Folk f=g.folk; panel(c,"Quest Journal",true); button(c,W-u(280),u(14),u(170),u(32),"War Room",0xcc7a3a3a,()->open(S_NEM)); button(c,W-u(460),u(14),u(170),u(32),"Beasts",0xcc3a7a4a,()->open(S_BEAST)); button(c,W-u(640),u(14),u(170),u(32),"Necromancy",0xcc5a2a7a,()->open(S_NECRO)); listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"Active "+f.act.size()+"/8   ·   Completed "+f.doneCount()+"/"+Folk.QUESTS.size()+"   ·   Companions "+f.joined.size()+"/"+Folk.HEROES.size(),x,y+u(12),12,0xffe0e0ff); y+=u(26);
         if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }
         for(Folk.Active a:new ArrayList<>(f.act.values())) y=questCard(c,g,a.q,x,y,w,true);
@@ -929,6 +954,7 @@ public final class HudView extends View {
                 button(c,bx,y,bw,u(32),"Reinforce "+sel.name+" from reserve",o.stock()>0?0xcc5a4a8a:0x88444444,()->{ Game.Team a=g.formArmy(q); if(a!=null){ a.order=Game.O_JOINTEAM; a.targetTeam=sel.id; showToast("Reinforcements dispatched"); } }); y+=u(36); }
             String[] nm={"Walls","Barracks","Market","Keep"}; int[] lv={o.walls,o.barracks,o.market,o.keep}; for(int k=0;k<4;k++){ final int kk=k; int cost=g.upgradeCost(q,k); button(c,bx+(k%2)*(bw2+u(6)),y+(k/2)*u(34),bw2,u(30),nm[k]+" "+lv[k]+" · "+cost+"g",g.gold>=cost?0xcc2a6a4a:0x88444444,()->{ if(!g.upgrade(q,kk)) showToast("Not enough gold"); }); } y+=u(72);
             { final int hl=o.homes; final int hc=g.homesCost(q); button(c,bx,y,bw,u(30),"Civilian Homes "+hl+"/6 · "+hc+"g, "+Game.costText(g.homesMat(q))+(hl>=6?" (max)":""),hl<6&&g.gold>=hc&&g.canPay(g.homesMat(q))?0xcc2a6a4a:0x88444444,()->{ if(!g.buildHomes(q)) showToast("Not enough gold or materials"); }); y+=u(34); }
+            if(g.necro.hasRes()||g.necro.hasSkin()){ button(c,bx,y,bw,u(30),"Necromancy - undead "+g.necro.undeadTotal()+"/"+g.necro.cap()+(o.altar>0?" · Dark Altar":""),0xcc5a2a7a,()->{ hubPoi=q; open(S_NECRO); }); y+=u(34); }
             if(g.beasts.bestPoints()>0||!g.beasts.list.isEmpty()){ button(c,bx,y,bw,u(30),"Beasts - Vet "+o.vet+" · Pen "+o.pen+" · Breeder "+o.breeder+" · Training "+o.trainer,0xcc3a7a4a,()->{ hubPoi=q; open(S_BEAST); }); y+=u(34); }
             { final int nres=g.folk.town.residentsAt(q).size(); button(c,bx,y,bw,u(30),"Townsfolk "+nres+"/"+g.folk.town.cap(q)+(g.folk.attention(q)?" !":""),0xcc7a5a2a,()->{ hubPoi=q; open(S_POP); }); y+=u(34); }
             if(g.bases.hasChapel(q)){ if(g.bases.hasChurch(q)){ txt(c,"Church: you wake here if your party falls.",bx,y+u(12),10,0xfffff0b0); y+=u(18); } else { button(c,bx,y,bw,u(30),"Build a church - "+g.bases.churchGold(q)+"g, "+Game.costText(g.bases.churchMat())+" (respawn point)",g.bases.canBuildChurch(q)?0xcc7a6a2a:0x88444444,()->{ if(!g.bases.buildChurch(q)) showToast("Not enough gold or materials"); }); y+=u(34); } }

@@ -250,10 +250,10 @@ public final class Renderer implements GLSurfaceView.Renderer {
         float flash=u.flash>0?1.9f:1f; float sc=1f; boolean moving=u.mv>0;
         float sw=moving?(float)Math.sin(u.anim)*38f:0f; float breath=(float)Math.sin(u.anim*0.3f+u.x)*0.01f;
         Matrix.setIdentityM(base,0); Matrix.translateM(base,0,u.x,u.y,u.z); Matrix.rotateM(base,0,(float)Math.toDegrees(u.face),0,1,0);
-        if(deadAge>=0&&(u.kind==2||u.beast)){ float pr=Math.min(1f,deadAge/0.4f); Defs.Foe ff=u.fc(); if(ff.quad){ Matrix.rotateM(base,0,pr*85f,0,0,1); Matrix.translateM(base,0,0,pr*0.1f,0); } if(deadAge>2.6f) Matrix.translateM(base,0,0,-(deadAge-2.6f)*1.1f,0); }
-        if(u.down&&(u.kind==2||u.beast||Anim.get("bc_a")==null)){ Matrix.rotateM(base,0,-88,1,0,0); Matrix.translateM(base,0,0,0.2f,0); }
+        if(deadAge>=0&&u.foeLike()){ float pr=Math.min(1f,deadAge/0.4f); Defs.Foe ff=u.fc(); if(ff.quad){ Matrix.rotateM(base,0,pr*85f,0,0,1); Matrix.translateM(base,0,0,pr*0.1f,0); } if(deadAge>2.6f) Matrix.translateM(base,0,0,-(deadAge-2.6f)*1.1f,0); }
+        if(u.down&&(u.foeLike()||Anim.get("bc_a")==null)){ Matrix.rotateM(base,0,-88,1,0,0); Matrix.translateM(base,0,0,0.2f,0); }
         int skin=0xe0b890;
-        if(u.kind==2||u.beast){ Defs.Foe f=u.fc(); sc=f.scale*(u.boss?1.35f:1f); Matrix.scaleM(base,0,sc,sc,sc); int col=f.color; int dark=scale(col,0.6f);
+        if(u.foeLike()){ Defs.Foe f=u.fc(); sc=f.scale*(u.boss?1.35f:1f); Matrix.scaleM(base,0,sc,sc,sc); int col=f.color; if(u.undead) col=((((col>>16&255)+0x50)/2)<<16)|((((col>>8&255)+0xb0)/2)<<8)|(((col&255)+0x70)/2); int dark=scale(col,0.6f);
             if(modelFoe(u,f,flash,moving)){}
             else if(f.quad){ float leg=moving?sw*0.8f:0; partBase(0,0.55f,0,0,0.55f,0.5f,1.3f,col,flash);
                 part(0.2f,0.55f,0.45f,leg,0.18f,0.55f,0.2f,dark,flash); part(-0.2f,0.55f,0.45f,-leg,0.18f,0.55f,0.2f,dark,flash); part(0.2f,0.55f,-0.45f,-leg,0.18f,0.55f,0.2f,dark,flash); part(-0.2f,0.55f,-0.45f,leg,0.18f,0.55f,0.2f,dark,flash);
@@ -275,7 +275,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
                 Matrix.translateM(base,0,0,1.38f,0); }
             Defs.Cls c=u.hc(); if(u.kind==1||u.kind==3) { sc=0.88f; Matrix.scaleM(base,0,sc,sc,sc); }
             if(drawHero(u,c,flash,moving)) return;
-            int tunic=c.color; Item arm=u.gear[2]; if(arm!=null) tunic=blend(c.color,arm.matColor(),0.55f); if(u.kind==1) tunic=scale(c.color,0.7f); if(u.kind==3) { tunic=0xcfcab8; skin=0xcfcab8; }
+            int tunic=c.color; Item arm=u.gear[2]; if(arm!=null) tunic=blend(c.color,arm.matColor(),0.55f); if(u.kind==1) tunic=scale(c.color,0.7f); if(u.undead){ tunic=blend(tunic,0x6a8a6a,0.6f); skin=0x9ab49a; } if(u.kind==3) { tunic=0xcfcab8; skin=0xcfcab8; }
             int legc=scale(u.gear[3]!=null?u.gear[3].matColor():0x4a3a2a,0.9f); if(u.cls==0&&u.kind==0&&arm==null) tunic=0x8a7a62;
             part(0.14f,0.7f,0,sw,0.22f,0.7f,0.25f,legc,flash); part(-0.14f,0.7f,0,-sw,0.22f,0.7f,0.25f,legc,flash);
             partBase(0,0.7f+breath,0,0,0.58f,0.65f,0.32f,tunic,flash);
@@ -340,7 +340,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
             bind(disc);
-            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.kind==2||u.beast?0.5f*u.fc().scale*1.1f:0.55f); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
+            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.foeLike()?0.5f*u.fc().scale*1.1f:0.55f); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
             // water
             drawWater(world);
             // fx rings
