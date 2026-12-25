@@ -139,7 +139,7 @@ public final class Trees {
         "CAPSTONE: lets you build a DARK ALTAR in a settlement you own. At the Altar you can turn its whole garrison, or its townsfolk, into undead troops.",
         "ACTIVE: flay the nearest foe within 6.5 m. If it is below 25% health (+10% per rank) it dies and you steal its shape; otherwise you only slash it. With no foe near, skin a fresh corpse. (6 s)",
         "+10% Skin Ripper damage and +10% to the health threshold per rank.",
-        "ACTIVE: become the chosen stolen shape (its model, speed, reach and strength) for 45 s, or turn back. (25 s)",
+        "ACTIVE: become the chosen stolen shape (its model, speed and strength) for 45 s, or turn back. Wild creatures of that kind take you for one of their own until you strike them. (25 s)",
         "Forms last 30 s longer, are 10% stronger and drain 4% of damage dealt back as health per rank.",
         "+3 stolen shapes per rank (you start with 3).",
         "ACTIVE: while shifted, slam foes within 6 m for 2.2 times damage, stun them and heal 10%. (40 s)",

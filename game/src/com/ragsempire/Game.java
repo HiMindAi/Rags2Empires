@@ -1335,7 +1335,7 @@ public final class Game {
 
     Unit nearestHostile(Unit u,float maxD){
         Unit best=null; float bd=maxD*maxD; boolean enemy=u.kind==2;
-        for(Unit o:units){ if(o.dead||o.down||o==u) continue; if(enemy==(o.kind==2)) continue; if(enemy&&o.smokeT>0) continue; if(o.prey()&&!huntsPrey(u)) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=dx*dx+dz*dz; float lim=enemy?maxD*weather.detectMul()*Terrain.STEALTH[o.terr]*(Aug.has(o,Aug.WRAITH)?0.55f:1f)*Math.max(0.3f,1f-o.am[Aug.A_STEALTH])*sneakMul(u,o)*((enemy&&isBeast(u))?Math.max(0.3f,1f-0.3f*lrk(o,Trees.R_FRIEND)):1f):maxD; if(d<lim*lim&&d<bd){bd=d;best=o;} }
+        for(Unit o:units){ if(o.dead||o.down||o==u) continue; if(enemy==(o.kind==2)) continue; if(enemy&&o.smokeT>0) continue; if(enemy&&o.kind==0&&o.fcls==u.cls&&o.fcls>=0&&!u.boss&&u.nem==0&&u.target!=o) continue; if(o.prey()&&!huntsPrey(u)) continue; float dx=o.x-u.x,dz=o.z-u.z; float d=dx*dx+dz*dz; float lim=enemy?maxD*weather.detectMul()*Terrain.STEALTH[o.terr]*(Aug.has(o,Aug.WRAITH)?0.55f:1f)*Math.max(0.3f,1f-o.am[Aug.A_STEALTH])*sneakMul(u,o)*((enemy&&isBeast(u))?Math.max(0.3f,1f-0.3f*lrk(o,Trees.R_FRIEND)):1f):maxD; if(d<lim*lim&&d<bd){bd=d;best=o;} }
         return best; }
 
     void aiEnemy(Unit u,float dt){
