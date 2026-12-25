@@ -715,9 +715,10 @@ public final class HudView extends View {
         float bw=(W-u(80))/2f,bh=u(44),x=u(28),y=u(70); int col=0;
         ArrayList<Object[]> items=new ArrayList<>();
         items.add(new Object[]{"Rest & Save (heals party)",0xcc2a6a4a,(Runnable)()->{ g.restAt(p2); host.saveNow(); showToast("Rested and saved"); }});
-        if(town){ items.add(new Object[]{"Recruit Heroes",0xcc3a4a9a,(Runnable)()->open(S_RECRUIT)});
-            items.add(new Object[]{"Blacksmith (buy / sell)",0xcc6a4a1a,(Runnable)()->{ shopTab=0; open(S_SHOP); }});
-            items.add(new Object[]{"Healing Potion — "+g.potionCost()+"g",0xcc802040,(Runnable)()->{ if(!g.buyPotion()) showToast("Not enough gold"); }});
+        final boolean shut=!own&&g.justice.heat[g.realmOf(p2)]>=60f; final String shutMsg="The doors are barred: "+Defs.REALM[g.realmOf(p2)]+" calls you a criminal. Pay a fine or bribe an official.";
+        if(town){ items.add(new Object[]{shut?"Recruit Heroes (barred)":"Recruit Heroes",shut?0x88444444:0xcc3a4a9a,(Runnable)()->{ if(shut) showToast(shutMsg); else open(S_RECRUIT); }});
+            items.add(new Object[]{shut?"Blacksmith (barred)":"Blacksmith (buy / sell)",shut?0x88444444:0xcc6a4a1a,(Runnable)()->{ if(shut){ showToast(shutMsg); return; } shopTab=0; open(S_SHOP); }});
+            items.add(new Object[]{"Healing Potion — "+g.potionCost()+"g",shut?0x88444444:0xcc802040,(Runnable)()->{ if(shut){ showToast(shutMsg); return; } if(!g.buyPotion()) showToast("Not enough gold"); }});
             items.add(new Object[]{"Choose Fighting Style ("+(20*g.active.level)+"g)",0xcc5a2a7a,(Runnable)()->open(S_CLASS)}); }
         if(!own&&town){ items.add(new Object[]{"Claim by tribute — "+g.claimCost(p2)+"g",g.gold>=g.claimCost(p2)?0xcc8a6a1a:0x88444444,(Runnable)()->{ if(g.claimByGold(p2)){ showToast(p2.name+" is yours!"); } else showToast("Not enough gold"); }});
             items.add(new Object[]{"Conquer by force (fight the guards)",0xcc9a2a2a,(Runnable)()->{ g.startConquest(p2); open(S_NONE); }}); }

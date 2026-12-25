@@ -4,7 +4,7 @@ import org.json.*;
 
 /** Crime and notoriety: every realm remembers what you did there. Heat rises with crimes, fades slowly, and brings bounty hunters. */
 public final class Justice {
-    final Game g; public final float[] heat=new float[Defs.REALM.length]; final HashMap<String,Float> cool=new HashMap<>(); float decayT,hunterT=30f; int cur; float curHeat;
+    final Game g; public final float[] heat=new float[Defs.REALM.length]; final HashMap<String,Float> cool=new HashMap<>(); float decayT,hunterT=30f,guardT=10f; int cur; float curHeat;
     public Justice(Game g){ this.g=g; }
     public static String level(float h){ return h>=90f?"Outlaw":h>=60f?"Wanted":h>=30f?"Suspect":h>=8f?"Watched":"Clean"; }
     public static int levelIdx(float h){ return h>=90f?4:h>=60f?3:h>=30f?2:h>=8f?1:0; }
@@ -28,6 +28,7 @@ public final class Justice {
     // ---------- tick ----------
     public void tick(float dt){ if(g.active==null) return; cur=g.world.realmAt(g.active.x,g.active.z); curHeat=heat[cur];
         decayT+=dt; if(decayT>=30f){ decayT=0f; float k=0.5f*(1f+g.creed.sum("forgive")); for(int i=0;i<heat.length;i++) if(heat[i]>0f) heat[i]=Math.max(0f,heat[i]-k); }
+        guardT-=dt; if(curHeat>=60f&&guardT<=0f){ guardT=40f; World.Poi tp=g.world.nearestPoi(g.active.x,g.active.z,30f); if(tp!=null&&(tp.type==World.T_TOWN||tp.type==World.T_VILLAGE)&&!g.owned.containsKey(tp.id)){ int alive=0; for(Game.Unit u:g.units) if(!u.dead&&u.kind==2&&"Town Guard".equals(u.name)) alive++; if(alive<4){ for(int i=0;i<2;i++){ float a2=g.rng.nextFloat()*6.28f; Game.Unit gu=g.makeFoe(Defs.GUARD_UNIT,Math.max(2,g.active.level),tp.x+(float)Math.cos(a2)*6f,tp.z+(float)Math.sin(a2)*6f); gu.name="Town Guard"; gu.target=g.active; g.addUnit(gu); } g.say("The guards of "+tp.name+" move to seize you!"); g.snd(Sfx.HORN,g.active.x,g.active.z); } } }
         if(curHeat>=60f){ hunterT-=dt; if(hunterT<=0f){ hunterT=75f; int alive=0; for(Game.Unit u:g.units) if(!u.dead&&u.kind==2&&"Bounty Hunter".equals(u.name)) alive++; if(alive<4){ int n=curHeat>=90f?3:2; for(int i=0;i<n;i++){ float a=g.rng.nextFloat()*6.28f; float x=g.active.x+(float)Math.cos(a)*38f,z=g.active.z+(float)Math.sin(a)*38f; Game.Unit h=g.makeFoe(Defs.BANDIT,Math.max(3,g.active.level),x,z); h.name="Bounty Hunter"; g.addUnit(h); } g.say("Bounty hunters from "+realmName(cur)+" have tracked you down!"); if(g.active!=null) g.snd(Sfx.HORN,g.active.x,g.active.z); } } } else hunterT=Math.max(hunterT,30f); }
     public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONArray a=new JSONArray(); for(float h:heat) a.put((double)h); o.put("h",a); }catch(Exception e){} return o; }
     public void load(JSONObject o){ Arrays.fill(heat,0f); cool.clear(); if(o==null) return; JSONArray a=o.optJSONArray("h"); if(a!=null) for(int i=0;i<heat.length&&i<a.length();i++) heat[i]=(float)a.optDouble(i,0); }
