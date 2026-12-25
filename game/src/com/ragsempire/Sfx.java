@@ -11,7 +11,7 @@ public class Sfx {
     static short[][] bank; static AudioTrack[] tracks; static long[] lastPlay=new long[N]; static volatile boolean started,enabled=true;
     static float stepX,stepZ,stepAcc;
     static boolean DEBUG=false; static volatile int mood; // 0 day,1 night,2 combat,3 title
-    public static volatile float rainVol,windVol; static volatile float combatT; static Thread music; static volatile boolean running; public static volatile float volume=0.8f;
+    public static volatile float rainVol,windVol,townVol,nightVol,campVol,dayVol; static volatile float combatT; static Thread music; static volatile boolean running; public static volatile float volume=0.8f;
 
     // ---- synthesis helpers ----
     static short[] gen(float secs,Voice v){ int n=(int)(secs*RATE); short[] o=new short[n]; Random r=new Random(7); for(int i=0;i<n;i++){ float t=i/(float)RATE; float s=v.s(t,i/(float)n,r); if(s>1)s=1; if(s<-1)s=-1; o[i]=(short)(s*30000); } return o; }
@@ -69,6 +69,10 @@ public class Sfx {
         for(int s:q) play(s);
         { Game.Unit a=g.active; if(a!=null&&!a.dead&&!a.down){ float dx=a.x-stepX,dz=a.z-stepZ; float d=(float)Math.sqrt(dx*dx+dz*dz); stepX=a.x; stepZ=a.z; if(d>0f&&d<3f&&!a.riding){ stepAcc+=d; if(stepAcc>=2.1f){ stepAcc=0; int tr=a.terr; play(tr==0||tr==7||tr==5||tr==12?STEP_WET:tr==6||tr==10||tr==11||tr==1?STEP_HARD:STEP_SOFT); } } else if(d>=3f) stepAcc=0; } }
         rainVol+=((g.weather.rainVol()*0.6f)-rainVol)*Math.min(1f,dt*1.5f); windVol+=((g.weather.windVol()*0.6f)-windVol)*Math.min(1f,dt*1.5f);
+        { float tv=0f,cv=0f; if(g.active!=null){ World.Poi p=g.world.nearestPoi(g.active.x,g.active.z,55f); if(p!=null){ float d=p.dist(g.active.x,g.active.z); float k=Math.max(0f,1f-d/55f); if(p.type==World.T_TOWN||p.type==World.T_VILLAGE) tv=k*(p.type==World.T_TOWN?1f:0.7f); else if(p.type==World.T_CAMP) cv=k; } }
+          float df0=g.dayFrac(); boolean nt=df0>0.62f||df0<0.04f; float calm=1f-Math.min(1f,rainVol*2f);
+          townVol+=(tv-townVol)*Math.min(1f,dt*1.2f); campVol+=(cv-campVol)*Math.min(1f,dt*1.2f);
+          nightVol+=((nt&&tv<0.3f?calm:0f)-nightVol)*Math.min(1f,dt*0.8f); dayVol+=((!nt&&tv<0.3f?calm:0f)-dayVol)*Math.min(1f,dt*0.8f); }
         float df=g.dayFrac(); boolean night=df>0.62f||df<0.04f; mood=combatT>0?2:night?1:0;
     }
     // ---- procedural music ----
@@ -93,13 +97,28 @@ public class Sfx {
         return o;
     }
     /** ambience bed: filtered-noise rain and a slow howling wind, generated live, silent when the weather is fair */
+    public static final class AmbState { double ph; float lp,lp2,lp3,hamT,hamF,hamA,nextHam=1.5f,chirpT,chirpF,chirpA,nextChirp=2f,dogT,nextDog=20f; long n; }
+    /** fills one chunk of the ambience bed: rain, wind, town murmur with hammer strikes, crickets, birdsong, camp fire */
+    public static void ambFill(short[] o,Random r,AmbState a,float rv,float wv,float tv,float nv,float cv,float dv){
+        for(int i=0;i<o.length;i++){ float nz=noise(r); a.lp+=(nz-a.lp)*0.35f; a.lp2+=(nz-a.lp2)*0.02f; a.lp3+=(nz-a.lp3)*0.10f; a.ph+=1f/RATE; a.n++;
+            float gust=0.55f+0.45f*(float)Math.sin(6.2831853*0.13*a.ph+Math.sin(a.ph*0.7)*2.0);
+            float sm=rv*(0.55f*a.lp+(r.nextInt(900)==0?0.5f*noise(r):0f))+wv*gust*a.lp2*5.5f;
+            if(tv>0.01f){ float mod=0.55f+0.45f*(float)Math.sin(6.2831853*0.37*a.ph+Math.sin(a.ph*1.3)*1.7); sm+=tv*mod*(a.lp3-a.lp2)*2.2f;
+                a.nextHam-=1f/RATE; if(a.nextHam<=0f){ a.nextHam=1.2f+r.nextFloat()*3.5f; a.hamT=0.35f; a.hamF=r.nextBoolean()?1750f:2310f; a.hamA=0.12f+r.nextFloat()*0.1f; }
+                if(a.hamT>0f){ a.hamT-=1f/RATE; float e=a.hamT/0.35f; sm+=tv*a.hamA*e*e*(float)(Math.sin(6.2831853*a.hamF*a.ph)+0.5*Math.sin(6.2831853*a.hamF*2.7*a.ph)); }
+                a.nextDog-=1f/RATE; if(a.nextDog<=0f){ a.nextDog=25f+r.nextFloat()*40f; a.dogT=0.5f; } if(a.dogT>0f){ a.dogT-=1f/RATE; float ph2=a.dogT*3.2f; float gate=(ph2%1f)<0.35f?1f:0f; sm+=tv*0.10f*gate*(float)Math.sin(6.2831853*(330f+90f*(ph2%1f))*a.ph)*(0.4f+0.6f*a.dogT*2f); } }
+            if(nv>0.01f){ float gate=((a.ph*2.3f)%1f)<0.55f?1f:0f; float pulse=((a.ph*21f)%1f)<0.5f?1f:0f; sm+=nv*0.05f*gate*pulse*(float)Math.sin(6.2831853*4300.0*a.ph); }
+            if(dv>0.01f){ a.nextChirp-=1f/RATE; if(a.nextChirp<=0f){ a.nextChirp=1.5f+r.nextFloat()*5f; a.chirpT=0.18f; a.chirpF=2400f+r.nextFloat()*1800f; a.chirpA=0.08f+r.nextFloat()*0.05f; }
+                if(a.chirpT>0f){ a.chirpT-=1f/RATE; float e=(float)Math.sin(a.chirpT/0.18f*3.1416f); sm+=dv*a.chirpA*e*(float)Math.sin(6.2831853*(a.chirpF+900f*a.chirpT)*a.ph); } }
+            if(cv>0.01f){ sm+=cv*(r.nextInt(1800)==0?0.35f*noise(r):0f)+cv*0.05f*a.lp3*(0.6f+0.4f*noise(r)); }
+            o[i]=(short)(Math.max(-1f,Math.min(1f,sm))*9000); } }
     static void ambientLoop(){
-        AudioTrack at=null; Random r=new Random(5); float lp=0f,lp2=0f,ph=0f;
+        AudioTrack at=null; Random r=new Random(5); AmbState st=new AmbState();
         try{
             int min=AudioTrack.getMinBufferSize(RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT);
             at=new AudioTrack(AudioManager.STREAM_MUSIC,RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,RATE/2),AudioTrack.MODE_STREAM); at.play();
-            while(running){ float rv=rainVol,wv=windVol; if(rv<0.01f&&wv<0.01f){ try{ Thread.sleep(150); }catch(InterruptedException e){} continue; }
-                short[] o=new short[RATE/10]; for(int i=0;i<o.length;i++){ float n=noise(r); lp+=(n-lp)*0.35f; lp2+=(n-lp2)*0.02f; ph+=1f/RATE; float gust=0.55f+0.45f*(float)Math.sin(6.2831853*0.13*ph+Math.sin(ph*0.7)*2.0); float s=rv*(0.55f*lp+(r.nextInt(900)==0?0.5f*noise(r):0f))+wv*gust*lp2*5.5f; o[i]=(short)(Math.max(-1,Math.min(1,s))*9000); }
+            while(running){ float rv=rainVol,wv=windVol,tv=townVol,nv=nightVol,cv=campVol,dv=dayVol; if(rv<0.01f&&wv<0.01f&&tv<0.01f&&nv<0.01f&&cv<0.01f&&dv<0.01f){ try{ Thread.sleep(150); }catch(InterruptedException e){} continue; }
+                short[] o=new short[RATE/10]; ambFill(o,r,st,rv,wv,tv,nv,cv,dv);
                 float v=volume; at.setStereoVolume(v,v); at.write(o,0,o.length); }
         }catch(Throwable t){} finally{ try{ if(at!=null){ at.stop(); at.release(); } }catch(Throwable t){} }
     }
