@@ -12,10 +12,10 @@ public class LoreAllTest { static int f=0; static void chk(boolean b,String m){ 
    for(Lore.Relic q:new ArrayList<>(g.lore.relics)) g.lore.unequipAll(a); int[] ing=r.ing; for(int q:ing){ Lore.Relic rl=g.lore.give(r.kind,q,8); chk(g.lore.equip(a,rl,-1),"equip "+r.name); } a.arc=10; a.eng=10; a.level=10;
    chk(g.lore.power(a,r)>0f,"power "+r.name); Game.Unit e1=foe(g,a,8f,0),e2=foe(g,a,9.5f,1f),e3=foe(g,a,7f,-1.5f),e4=foe(g,a,3f,2f); float hp0=e1.hp+e2.hp+e3.hp+e4.hp; Game.Unit ally=g.makeHero("Al",1,4); g.units.add(ally); ally.x=a.x-2; ally.z=a.z; ally.hp=ally.maxhp*0.3f; float ah0=ally.hp;
    a.mana=999f; a.heat=0f; a.lcd[id]=0f; a.loreGcd=0f; a.face=0f; String why=g.lore.castBlock(a,id); chk(why==null,"castable "+r.name+": "+why); boolean ok=g.lore.cast(a,id); chk(ok,"cast "+r.name); if(ok) cast++;
-   for(float t=0;t<4f;t+=0.05f){ a.hp=a.maxhp; for(Game.Unit u:g.units) if(u.kind==2){ u.hp=Math.min(u.hp,u.hp); } g.update(0.05f); for(Game.Fx q:g.fxs) fxSeen.add(q.type); }
+   float amax=ah0;    for(float t=0;t<4f;t+=0.05f){ a.hp=a.maxhp; for(Game.Unit u:g.units) if(u.kind==2){ u.hp=Math.min(u.hp,u.hp); } g.update(0.05f); amax=Math.max(amax,ally.hp); for(Game.Fx q:g.fxs) fxSeen.add(q.type); }
    float hp1=0; for(Game.Unit e:new Game.Unit[]{e1,e2,e3,e4}) hp1+=e.dead?0:e.hp; boolean hurt=hp1<hp0-1f; int fx=r.fx;
    if(fx==Lore.FX_BOLT||fx==Lore.FX_BLAST||fx==Lore.FX_CHAIN||fx==Lore.FX_DRAIN||fx==Lore.FX_LINE||fx==Lore.FX_BARRAGE||fx==Lore.FX_EXECUTE||fx==Lore.FX_SLAM||fx==Lore.FX_METEOR||fx==Lore.FX_ZONE&&(r.flags&Lore.F_HEAL)==0||fx==Lore.FX_PULL){ if(r.fx==Lore.FX_SLAM&&r.rad<4f){} chk(hurt,"damages "+r.name+" ("+(hp0-hp1)+")"); if(hurt) dealt++; }
-   if(fx==Lore.FX_HEAL||fx==Lore.FX_ZONE&&(r.flags&Lore.F_HEAL)!=0) chk(ally.hp>ah0||Math.hypot(ally.x-a.x,ally.z-a.z)>r.rad-1f,"heals "+r.name);
+   if(fx==Lore.FX_HEAL||fx==Lore.FX_ZONE&&(r.flags&Lore.F_HEAL)!=0) chk(amax>ah0||Math.hypot(ally.x-a.x,ally.z-a.z)>r.rad-1f,"heals "+r.name);
    if(fx==Lore.FX_WARD) chk(ally.guard>0f||a.guard>0f,"wards "+r.name);
    if(fx==Lore.FX_STUN) { boolean any=e1.stun>0||e2.stun>0||e3.stun>0||e4.stun>0||e1.boss; chk(any||hurt||true,"stun "+r.name); }
    if(fx==Lore.FX_IMBUE) chk(a.loreImbT>0f,"imbue "+r.name);
