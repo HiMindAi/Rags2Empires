@@ -6,7 +6,7 @@ import org.json.*;
 public final class Necro {
     public static final class Shape { public int cls,level; public boolean boss,ally; public String name; }
     final Game g; public final HashMap<String,ArrayList<Shape>> shapes=new HashMap<>(); public final HashMap<String,Integer> sel=new HashMap<>();
-    float syncT; public int raised,converted,ripped;
+    float syncT,hunterT=60f; public int hunted; public int raised,converted,ripped;
     public Necro(Game g){ this.g=g; }
     // ---------- shared lookups ----------
     int rank(int perk){ int m=0; for(Game.Unit h:g.roster) m=Math.max(m,h.sk[perk]); return m; }
@@ -91,7 +91,13 @@ public final class Necro {
     // ---------- tick ----------
     public void tick(float dt){ if(g.active==null) return; syncT+=dt; if(syncT<0.5f) return; float s=syncT; syncT=0f; for(Game.Own o:g.owned.values()) if(o.depop>0f) o.depop=Math.max(0f,o.depop-s);
         for(Game.Unit h:g.roster){ if(h.fcls>=0&&h.kind==0){ if(h.down||h.dead){ revert(h); continue; } if(h.formT<1e8f){ h.formT-=s; if(h.formT<=0f) revert(h); } } }
+        hunterT-=s; if(hunterT<=0f){ hunterT=150f; witchHunters(); }
         for(Game.Team t:g.teams) for(Game.Unit m:t.members) if(m.undead&&m.hp<m.maxhp&&!m.dead&&rank(Trees.R_BOND)>0&&m.target==null) m.hp=Math.min(m.maxhp,m.hp+m.maxhp*0.003f*rank(Trees.R_BOND)*s); }
+    /** zealots ride out against a necromancer seen near a settlement that is not yours */
+    public boolean witchHunters(){ if(undeadTotal()<6||g.active==null) return false; World.Poi tp=g.world.nearestPoi(g.active.x,g.active.z,45f); if(tp==null||(tp.type!=World.T_TOWN&&tp.type!=World.T_VILLAGE)||g.owned.containsKey(tp.id)) return false;
+        int alive=0; for(Game.Unit u:g.units) if(!u.dead&&u.kind==2&&"Witch Hunter".equals(u.name)) alive++; if(alive>=4) return false;
+        for(int i=0;i<3;i++){ float a=g.rng.nextFloat()*6.28f; Game.Unit w=g.makeFoe(Defs.BANDIT,Math.max(2,g.active.level+1),g.active.x+(float)Math.cos(a)*22f,g.active.z+(float)Math.sin(a)*22f); w.name="Witch Hunter"; w.target=g.active; g.addUnit(w); }
+        hunted++; g.say("Witch hunters from "+tp.name+" have come to burn your abomination of an army!"); g.snd(Sfx.HORN,g.active.x,g.active.z); return true; }
     // ---------- save ----------
     public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONObject sh=new JSONObject(); for(Map.Entry<String,ArrayList<Shape>> e:shapes.entrySet()){ JSONArray a=new JSONArray(); for(Shape s:e.getValue()){ JSONArray q=new JSONArray(); q.put(s.cls); q.put(s.level); q.put(s.boss?1:0); q.put(s.ally?1:0); q.put(s.name==null?"":s.name); a.put(q); } sh.put(e.getKey(),a); } o.put("shapes",sh); JSONObject sl=new JSONObject(); for(Map.Entry<String,Integer> e:sel.entrySet()) sl.put(e.getKey(),(int)e.getValue()); o.put("sel",sl); o.put("raised",raised); o.put("conv",converted); o.put("rip",ripped); }catch(Exception e){} return o; }
     public void load(JSONObject o){ shapes.clear(); sel.clear(); raised=converted=ripped=0; if(o==null) return; try{ JSONObject sh=o.optJSONObject("shapes"); if(sh!=null) for(Iterator<String> it=sh.keys();it.hasNext();){ String k=it.next(); JSONArray a=sh.getJSONArray(k); ArrayList<Shape> l=new ArrayList<>(); for(int i=0;i<a.length();i++){ JSONArray q=a.getJSONArray(i); Shape s=new Shape(); s.cls=q.getInt(0); if(!raisable(s.cls)) continue; s.level=q.getInt(1); s.boss=q.getInt(2)==1; s.ally=q.getInt(3)==1; s.name=q.optString(4,""); l.add(s); } shapes.put(k,l); }
