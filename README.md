@@ -133,3 +133,4 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - **Wanted consequences (v124):** at Wanted heat or higher, towns and villages you don't own bar their doors (no blacksmith, recruiting or potions) until you pay a fine or bribe an official, and town guards ride out to seize you.
 - **Nameplates (v125):** undead troops show a skull nameplate with health, and a shapeshifted hero is labelled with their current form.
 - **Ambience (v126):** the procedural audio bed now has town murmur with blacksmith hammer strikes and distant dogs (near towns and villages), birdsong by day and crickets at night in open country, and campfire crackle near camps, alongside the existing rain and wind.
+- **Ground auras (v127):** a pulsing glow under units tells them apart at a glance: green for undead, gold for tamed beasts, orange for a shapeshifted hero.

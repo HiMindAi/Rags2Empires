@@ -302,6 +302,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
     }
 
     float[] groundMat=new float[16];
+    private void aura(float x,float y,float z,float r,float cr,float cg,float cb,float al){ float pl=1f+0.12f*(float)Math.sin(System.nanoTime()*1e-9*3.0+x*1.7); Matrix.setIdentityM(model,0); Matrix.translateM(model,0,x,y+0.08f,z); Matrix.scaleM(model,0,r*pl,1,r*pl); draw(disc,model,cr,cg,cb,al); }
     private void shadow(float x,float y,float z,float r){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,x,y+0.05f,z); Matrix.scaleM(model,0,r,1,r); draw(disc,model,0.05f,0.05f,0.08f,0.38f); }
 
     // ---------------- frame ----------------
@@ -340,7 +341,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
             bind(disc);
-            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.foeLike()?0.5f*u.fc().scale*1.1f:0.55f); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
+            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.foeLike()?0.5f*u.fc().scale*1.1f:0.55f); if(u.undead) aura(u.x,u.y,u.z,0.95f*(u.foeLike()?u.fc().scale:1f),0.2f,0.95f,0.45f,0.30f); else if(u.beast) aura(u.x,u.y,u.z,0.9f*u.fc().scale,1f,0.8f,0.25f,0.26f); else if(u.kind==0&&u.fcls>=0) aura(u.x,u.y,u.z,1.0f*u.fc().scale,1f,0.55f,0.15f,0.30f); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
             // water
             drawWater(world);
             // fx rings
