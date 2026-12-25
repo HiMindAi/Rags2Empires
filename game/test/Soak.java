@@ -11,6 +11,8 @@ public class Soak {
     for(Game.Unit u:g.units){ if(Float.isNaN(u.x)||Float.isNaN(u.z)||Float.isNaN(u.hp)) fail("unit NaN "+ctx); if(u.kind!=2&&u.kind!=3&&u.team==null&&!u.dead) fail("ally unit without team "+ctx); if(u.kind==0&&!u.inWorld) fail("hero in units but flag false "+ctx); }
     if(!g.active.inWorld&&!g.active.dead) fail("active not in world "+ctx);
     if(g.gold<0) fail("negative gold "+ctx);
+    for(Game.Team t:g.teams) for(Game.Unit m:t.members) if(m.undead&&(m.kind!=1||m.beast)) fail("undead wrong kind "+ctx);
+    if(g.necro.undeadTotal()<0) fail("neg undead "+ctx);
     Set<Game.Team> ts=new HashSet<>(g.teams); if(!ts.contains(g.active.team)) fail("active team not registered "+ctx);
   }
   public static void main(String[] a) throws Exception {
@@ -19,7 +21,7 @@ public class Soak {
       Random r=new Random(seed*977L); Game g=Game.newGame(seed*31L); g.gold=300000;
       World.Poi home=g.world.poiOfRegion(0,0); g.claimByGold(home);
       for(int step=0;step<900;step++){
-        int act=r.nextInt(22); Game.Team any=g.teams.get(r.nextInt(g.teams.size()));
+        int act=r.nextInt(27); Game.Team any=g.teams.get(r.nextInt(g.teams.size()));
         try{
         switch(act){
           case 0: g.command=r.nextBoolean(); break;
@@ -44,6 +46,11 @@ public class Soak {
           case 19: { World.Poi p=g.world.poiOfRegion(r.nextInt(5)-2,r.nextInt(5)-2); if(p!=null&&p.name!=null) g.claimByGold(p); break; }
           case 20: g.simSpeed=1+r.nextInt(4); break;
           case 21: { Game.Unit h=g.roster.get(r.nextInt(g.roster.size())); Item it=r.nextBoolean()&&!g.inv.isEmpty()?g.inv.get(r.nextInt(g.inv.size())):h.gear[r.nextInt(5)]; if(it!=null){ int k=r.nextInt(5); if(k==3){ int q=r.nextInt(Aug.N); if(!g.augClaimed[q]){ g.augClaimed[q]=true; g.runes.add(q); } g.attachAug(h,q); } else if(k==4){ float[] pp=g.augPos(r.nextInt(Aug.N)); g.active.x=pp[0]; g.active.z=pp[1]; g.active.y=g.world.height(pp[0],pp[1]); if(g.active.team!=null){ g.active.team.x=pp[0]; g.active.team.z=pp[1]; } } else if(k==0) g.reforge(it); else if(k==1) g.imbue(it,1+r.nextInt(3)); else g.salvage(it); } break; }
+          case 22: { Game.Unit h=g.roster.get(r.nextInt(g.roster.size())); int[] ps={Trees.R_THRALL,Trees.R_BOND,Trees.R_RITES,Trees.R_BURST,Trees.R_MASS,Trees.R_TIDE,Trees.R_ALTAR,Trees.K_RIP,Trees.K_EDGE,Trees.K_SHIFT,Trees.K_LAST,Trees.K_WARD,Trees.K_SURGE,Trees.K_MIMIC}; for(int q=0;q<3;q++){ int pk=ps[r.nextInt(ps.length)]; h.sk[pk]=1+r.nextInt(Trees.MAX[pk]); } break; }
+          case 23: { Game.Unit h=g.roster.get(r.nextInt(g.roster.size())); g.useAbility(h,14+r.nextInt(6)); for(int q=0;q<6;q++) h.abCd[14+q]=0; break; }
+          case 24: if(!g.owned.isEmpty()){ World.Poi p=g.findPoi(new ArrayList<>(g.owned.keySet()).get(r.nextInt(g.owned.size()))); if(p!=null){ int k=r.nextInt(4); if(k==0) g.necro.buildAltar(p); else if(k==1) g.necro.convertGarrison(p); else if(k==2) g.necro.convertCitizens(p); else g.necro.riteOfBones(p); } } break;
+          case 25: { Game.Unit h=g.roster.get(r.nextInt(g.roster.size())); g.necro.rip(h); g.necro.shift(h); break; }
+          case 26: g.necro.witchHunters(); break;
           default: break; }
         g.inX=r.nextFloat()-0.5f; g.inZ=r.nextFloat()-0.5f; g.attackHeld=r.nextInt(4)==0;
         int n=40+r.nextInt(120); for(int i=0;i<n;i++){ g.update(0.05f); if((i&15)==0) for(int q=0;q<4;q++) g.mat[q]=Math.max(g.mat[q],200); } totalSteps+=n;
