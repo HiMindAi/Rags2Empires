@@ -136,3 +136,4 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - **Ground auras (v127):** a pulsing glow under units tells them apart at a glance: green for undead, gold for tamed beasts, orange for a shapeshifted hero.
 - **Dread (v128):** the living fear a necromancer. Every undead troop in your armies adds 2% to shop and potion prices (up to +20%), and raising a fallen comrade as undead costs a little honour. Shown on the Necromancy screen.
 - **Witch Hunters (v129):** with six or more undead in your armies, near a town or village you don't own, zealots ride out every couple of minutes (up to four at a time) to destroy you.
+- **Hunter bounties (v130):** every third witch-hunter wave is led by a tougher boss Inquisitor. Hunters drop a gold bounty when killed (25 per level, 120 per level for the Inquisitor).

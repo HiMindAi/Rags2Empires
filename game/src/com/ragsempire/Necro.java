@@ -39,6 +39,8 @@ public final class Necro {
     // ---- combat hooks ----
     public void onKill(Game.Unit killer,Game.Unit t){ if(killer==null||!killer.undead||t==null||t.kind!=2||killer.team==null||!raisable(t.cls)||t.prey()) return; float ch=tideChance(); if(ch<=0f||undeadTotal()>=cap()||g.rng.nextFloat()>=ch) return;
         String nm=t.nem>0&&g.nemesis.of(t)!=null?g.nemesis.of(t).name:null; raiseAt(killer.team,t.cls,1,t.level,t.x,t.z,nm); t.hp=Math.max(t.hp,1f); }
+    /** bounty for the zealots sent against you */
+    public void onFoeKilled(Game.Unit killer,Game.Unit t){ if(t==null||t.kind!=2||t.name==null) return; boolean inq="Inquisitor".equals(t.name); if(!inq&&!"Witch Hunter".equals(t.name)) return; if(killer==null||killer.kind==2) return; int gold=(inq?120:25)*Math.max(1,t.level); g.gold+=gold; g.floatText(t.x,t.y+2.5f,t.z,"+"+gold+"g",0xffd24a); if(inq) g.say("The Inquisitor falls. His purse holds "+gold+" gold."); }
     public void onSoldierDown(Game.Unit t){ if(t==null||t.kind!=1||t.undead||t.beast||t.team==null) return; int r=rank(Trees.R_RITES); if(r<=0||undeadTotal()>=cap()||g.rng.nextFloat()>=0.15f*r) return; boolean lead=false; for(Game.Unit m:t.team.members) if(m.kind==0&&m.sk[Trees.R_THRALL]>0) lead=true; if(!lead) return;
         Game.Unit u=raiseAt(t.team,-1,Math.max(1,Math.min(3,t.cls)),t.level,t.x,t.z,t.name); u.hp=u.maxhp*0.6f; g.say(t.name+" rises again, bound to your will."); }
     /** Atlas battle: undead in the winning force convert fallen enemies. */
@@ -97,6 +99,7 @@ public final class Necro {
     public boolean witchHunters(){ if(undeadTotal()<6||g.active==null) return false; World.Poi tp=g.world.nearestPoi(g.active.x,g.active.z,45f); if(tp==null||(tp.type!=World.T_TOWN&&tp.type!=World.T_VILLAGE)||g.owned.containsKey(tp.id)) return false;
         int alive=0; for(Game.Unit u:g.units) if(!u.dead&&u.kind==2&&"Witch Hunter".equals(u.name)) alive++; if(alive>=4) return false;
         for(int i=0;i<3;i++){ float a=g.rng.nextFloat()*6.28f; Game.Unit w=g.makeFoe(Defs.BANDIT,Math.max(2,g.active.level+1),g.active.x+(float)Math.cos(a)*22f,g.active.z+(float)Math.sin(a)*22f); w.name="Witch Hunter"; w.target=g.active; g.addUnit(w); }
+        if((hunted+1)%3==0){ Game.Unit q=g.makeFoe(Defs.ORC,Math.max(3,g.active.level+2),g.active.x+24f,g.active.z); q.name="Inquisitor"; q.boss=true; q.maxhp=q.maxhp*1.8f; q.hp=q.maxhp; q.target=g.active; g.addUnit(q); g.say("An Inquisitor leads them, wreathed in holy fire!"); }
         hunted++; g.say("Witch hunters from "+tp.name+" have come to burn your abomination of an army!"); g.snd(Sfx.HORN,g.active.x,g.active.z); return true; }
     // ---------- save ----------
     public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONObject sh=new JSONObject(); for(Map.Entry<String,ArrayList<Shape>> e:shapes.entrySet()){ JSONArray a=new JSONArray(); for(Shape s:e.getValue()){ JSONArray q=new JSONArray(); q.put(s.cls); q.put(s.level); q.put(s.boss?1:0); q.put(s.ally?1:0); q.put(s.name==null?"":s.name); a.put(q); } sh.put(e.getKey(),a); } o.put("shapes",sh); JSONObject sl=new JSONObject(); for(Map.Entry<String,Integer> e:sel.entrySet()) sl.put(e.getKey(),(int)e.getValue()); o.put("sel",sl); o.put("raised",raised); o.put("conv",converted); o.put("rip",ripped); }catch(Exception e){} return o; }
