@@ -51,8 +51,9 @@ public class NecroTest { static int f=0; static void chk(boolean b,String m){ if
   // altar
   { Game g=fresh(); Game.Unit h=g.active; World.Poi p=g.world.poiOfRegion(0,0); Game.Own o=new Game.Own(); g.owned.put(p.id,o); o.troops[1]=4; o.troops[2]=2; o.troops[3]=1; o.homes=2;
    chk(g.necro.altarBlock(p)!=null&&g.necro.garrisonBlock(p)!=null,"altar locked"); h.sk[Trees.R_ALTAR]=1; chk(g.necro.altarBlock(p)==null&&g.necro.buildAltar(p)&&o.altar==1,"built");
-   chk(g.necro.convertGarrison(p)&&o.stock()==0&&g.necro.undeadTotal()==7,"garrison converted "+g.necro.undeadTotal()); int up=g.armyUpkeepMin();
-   float al=g.align; float heat=0; ArrayList<Folk.Npc> res=g.folk.town.residentsAt(p); int cc=g.necro.citizenCount(p); chk(cc>0&&g.necro.convertCitizens(p),"citizens"); chk(o.loy<10&&o.depop>0&&g.necro.undeadTotal()>=7+cc-0&&g.align<al,"penalties");
+   h.sk[Trees.R_THRALL]=1; h.sk[Trees.R_BOND]=3; { Game gr=g; int u0=gr.necro.undeadTotal(); int gold0=gr.gold; chk(gr.necro.riteBlock(p)==null&&gr.necro.riteOfBones(p)&&gr.necro.undeadTotal()==u0+5&&gr.gold==gold0-300,"rite of bones"); gr.gold=10; chk(gr.necro.riteBlock(p)!=null,"rite needs gold"); gr.gold=1000000; }
+   chk(g.necro.convertGarrison(p)&&o.stock()==0&&g.necro.undeadTotal()==12,"garrison converted "+g.necro.undeadTotal()); int up=g.armyUpkeepMin();
+   float al=g.align; float heat=0; ArrayList<Folk.Npc> res=g.folk.town.residentsAt(p); int cc=g.necro.citizenCount(p); chk(cc>0&&g.necro.convertCitizens(p),"citizens"); chk(o.loy<10&&o.depop>0&&g.necro.undeadTotal()>=12+cc-0&&g.align<al,"penalties");
    chk(g.armyUpkeepMin()==up,"still no upkeep"); chk(g.necro.citizenBlock(p)!=null||g.necro.citizenCount(p)>=0,"post");
    // save/load
    h.sk[Trees.K_RIP]=1; h.sk[Trees.R_THRALL]=1; g.necro.raiseAt(h.team,Defs.WRAITH,1,5,h.x,h.z,null); Necro.Shape sp=new Necro.Shape(); sp.cls=Defs.WOLF; sp.level=4; sp.name="w"; g.necro.shapesOf(h).add(sp); int ud=g.necro.undeadTotal();
