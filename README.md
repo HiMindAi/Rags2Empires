@@ -144,3 +144,4 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - **Feats (v135):** 28 milestones (kills, exploration, settlements, crowns, arena, delves, fishing, alchemy, beasts, necromancy, decrees and more) unlock automatically. Each gives a permanent +1% income. Feats screen with progress bars, from the hub or Journal.
 - **Journal header (v136):** the Journal's row of shortcut buttons (Feats, Court, Alchemy, Necromancy, Beasts, War Room) now resizes to fit the screen width instead of running off the edge.
 - **Phoenix Draught (v137):** a fifth alchemy brew (250 gold). For ten minutes the first hero to fall is instantly raised at half health, once.
+- **Grave-Callers (v138):** about three in ten enemy mages are now Grave-Callers who raise slain foes nearby as hostile skeletons (up to five). Kill the caller and his dead crumble to dust.

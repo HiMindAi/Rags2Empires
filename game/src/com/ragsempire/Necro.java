@@ -6,7 +6,7 @@ import org.json.*;
 public final class Necro {
     public static final class Shape { public int cls,level; public boolean boss,ally; public String name; }
     final Game g; public final HashMap<String,ArrayList<Shape>> shapes=new HashMap<>(); public final HashMap<String,Integer> sel=new HashMap<>();
-    float syncT,hunterT=60f; public int hunted; public int raised,converted,ripped,citizensTaken;
+    float syncT,hunterT=60f,callerT=6f; public int hunted; public int raised,converted,ripped,citizensTaken;
     public Necro(Game g){ this.g=g; }
     // ---------- shared lookups ----------
     int rank(int perk){ int m=0; for(Game.Unit h:g.roster) m=Math.max(m,h.sk[perk]); return m; }
@@ -39,8 +39,14 @@ public final class Necro {
     // ---- combat hooks ----
     public void onKill(Game.Unit killer,Game.Unit t){ if(killer==null||!killer.undead||t==null||t.kind!=2||killer.team==null||!raisable(t.cls)||t.prey()) return; float ch=tideChance(); if(ch<=0f||undeadTotal()>=cap()||g.rng.nextFloat()>=ch) return;
         String nm=t.nem>0&&g.nemesis.of(t)!=null?g.nemesis.of(t).name:null; raiseAt(killer.team,t.cls,1,t.level,t.x,t.z,nm); t.hp=Math.max(t.hp,1f); }
+    /** enemy Grave-Callers raise slain foes as hostile skeletons; killing the caller breaks the spell */
+    public int graveCallers(){ if(g.active==null) return 0; int made=0; for(Game.Unit c:new ArrayList<>(g.units)){ if(c.dead||c.kind!=2||!"Grave-Caller".equals(c.name)||Game.dist2xz(c.x,c.z,g.active.x,g.active.z)>45f*45f) continue;
+            int minions=0; for(Game.Unit m:g.units) if(!m.dead&&m.kind==2&&m.name!=null&&m.name.startsWith("Risen ")&&Game.dist2xz(m.x,m.z,c.x,c.z)<30f*30f) minions++; if(minions>=5) continue;
+            Game.Corpse best=null; float bd=14f*14f; for(Game.Corpse k:g.corpses){ if(k.u==null||k.u.kind!=2||k.u==c||!raisable(k.u.cls)) continue; float d=Game.dist2xz(k.u.x,k.u.z,c.x,c.z); if(d<bd){ bd=d; best=k; } }
+            if(best==null) continue; Game.Unit s=g.makeFoe(Defs.SKELETON,Math.max(1,best.u.level),best.u.x,best.u.z); s.name="Risen "+best.u.name; s.target=g.active; g.addUnit(s); g.corpses.remove(best); made++; g.fx(2,s.x,s.y+1f,s.z,0,0,3f,0.7f,0x80ff80); g.floatText(s.x,s.y+2.4f,s.z,"RISES",0x80ff80); }
+        if(made>0) g.say("A Grave-Caller raises the fallen against you!"); return made; }
     /** bounty for the zealots sent against you */
-    public void onFoeKilled(Game.Unit killer,Game.Unit t){ if(t==null||t.kind!=2||t.name==null) return; boolean inq="Inquisitor".equals(t.name); if(!inq&&!"Witch Hunter".equals(t.name)) return; if(killer==null||killer.kind==2) return; int gold=(inq?120:25)*Math.max(1,t.level); g.gold+=gold; g.floatText(t.x,t.y+2.5f,t.z,"+"+gold+"g",0xffd24a); if(inq) g.say("The Inquisitor falls. His purse holds "+gold+" gold."); }
+    public void onFoeKilled(Game.Unit killer,Game.Unit t){ if(t==null||t.kind!=2||t.name==null) return; if("Grave-Caller".equals(t.name)){ int n=0; for(Game.Unit m:new ArrayList<>(g.units)){ if(!m.dead&&m.kind==2&&m.name!=null&&m.name.startsWith("Risen ")&&Game.dist2xz(m.x,m.z,t.x,t.z)<30f*30f){ g.hurt(killer,m,m.hp+9999f,0x80ff80,false); n++; } } if(n>0) g.say("The Grave-Caller falls and "+n+" of his dead crumble to dust."); return; } boolean inq="Inquisitor".equals(t.name); if(!inq&&!"Witch Hunter".equals(t.name)) return; if(killer==null||killer.kind==2) return; int gold=(inq?120:25)*Math.max(1,t.level); g.gold+=gold; g.floatText(t.x,t.y+2.5f,t.z,"+"+gold+"g",0xffd24a); if(inq) g.say("The Inquisitor falls. His purse holds "+gold+" gold."); }
     public void onSoldierDown(Game.Unit t){ if(t==null||t.kind!=1||t.undead||t.beast||t.team==null) return; int r=rank(Trees.R_RITES); if(r<=0||undeadTotal()>=cap()||g.rng.nextFloat()>=0.15f*r) return; boolean lead=false; for(Game.Unit m:t.team.members) if(m.kind==0&&m.sk[Trees.R_THRALL]>0) lead=true; if(!lead) return;
         Game.Unit u=raiseAt(t.team,-1,Math.max(1,Math.min(3,t.cls)),t.level,t.x,t.z,t.name); u.hp=u.maxhp*0.6f; g.say(t.name+" rises again, bound to your will."); }
     /** Atlas battle: undead in the winning force convert fallen enemies. */
@@ -97,6 +103,7 @@ public final class Necro {
     // ---------- tick ----------
     public void tick(float dt){ if(g.active==null) return; syncT+=dt; if(syncT<0.5f) return; float s=syncT; syncT=0f; for(Game.Own o:g.owned.values()) if(o.depop>0f) o.depop=Math.max(0f,o.depop-s);
         for(Game.Unit h:g.roster){ if(h.fcls>=0&&h.kind==0){ if(h.down||h.dead){ revert(h); continue; } if(h.formT<1e8f){ h.formT-=s; if(h.formT<=0f) revert(h); } } }
+        callerT-=s; if(callerT<=0f){ callerT=6f; graveCallers(); }
         hunterT-=s; if(hunterT<=0f){ hunterT=150f; witchHunters(); }
         for(Game.Team t:g.teams) for(Game.Unit m:t.members) if(m.undead&&m.hp<m.maxhp&&!m.dead&&rank(Trees.R_BOND)>0&&m.target==null) m.hp=Math.min(m.maxhp,m.hp+m.maxhp*0.003f*rank(Trees.R_BOND)*s); }
     /** zealots ride out against a necromancer seen near a settlement that is not yours */

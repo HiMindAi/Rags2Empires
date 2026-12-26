@@ -111,7 +111,7 @@ public final class Game {
         Unit u=new Unit(); u.kind=0;u.cls=cls;u.name=name;u.level=level; u.maxhp=computeMaxHp(u); u.hp=u.maxhp; u.speed=5.2f; lore.initSkills(u); return u; }
     public Unit makeFoe(int type,int level,float x,float z){
         Unit u=new Unit(); u.kind=2;u.cls=type;u.level=Math.max(1,level);u.name=Defs.FOE[type].name; u.x=x;u.z=z;u.y=world.height(x,z);
-        u.speed=Defs.FOE[type].speed*1.0f; u.maxhp=computeMaxHp(u); u.hp=u.maxhp; u.homeX=x;u.homeZ=z; u.face=rng.nextFloat()*6.28f; return u; }
+        u.speed=Defs.FOE[type].speed*1.0f; if(type==Defs.DMAGE&&rng.nextFloat()<0.3f) u.name="Grave-Caller"; u.maxhp=computeMaxHp(u); u.hp=u.maxhp; u.homeX=x;u.homeZ=z; u.face=rng.nextFloat()*6.28f; return u; }
     public Unit makeSoldier(int cls,int level,float x,float z){
         Unit u=new Unit(); u.kind=1; u.cls=cls<=0?1:cls; u.level=Math.max(1,level); u.name=u.cls==2?"Archer":u.cls==3?"Battle Mage":u.cls==1?"Footman":"Soldier";
         u.x=x;u.z=z;u.y=world.height(x,z); u.speed=4.8f; u.maxhp=computeMaxHp(u);u.hp=u.maxhp; return u; }
