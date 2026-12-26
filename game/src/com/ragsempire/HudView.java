@@ -916,7 +916,7 @@ public final class HudView extends View {
         float pw=u(210),top=u(46); rrect(c,0,top,pw,H-top,0xcc10141c,0x55ffffff); txt(c,"Companies & Armies",u(8),top+u(16),12,0xffd24a);
         listRect.set(u(4),top+u(22),pw-u(4),H-u(4)); inList=true; scroll=sL; float ly=listRect.top-scroll,rowH=u(52); c.save(); c.clipRect(listRect);
         for(final Game.Team t:g.commandTeams()){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean mine=t==g.playerTeam(); rrect(c,u(6),ly,pw-u(12),rowH-u(4),t.id==selTeam?0xcc304a6a:0x88202a3a,mine?0xffffffff:t.leader==null?0x99ff9a30:0x6640d0ff);
-                txt(c,t.name+(mine?" (you)":""),u(12),ly+u(15),12,0xffffff); txt(c,(t.heroes()>0?t.heroes()+"H ":"")+t.soldiers()+" troops · "+Game.ORDER_NAME[t.order],u(12),ly+u(30),10,0xaaddff);
+                txt(c,t.name+(mine?" (you)":""),u(12),ly+u(15),12,0xffffff); txt(c,(t.heroes()>0?t.heroes()+"H ":"")+t.soldiers()+" troops"+(t.undead()>0?" +"+t.undead()+" undead":"")+" · "+Game.ORDER_NAME[t.order],u(12),ly+u(30),10,0xaaddff);
                 txt(c,"Power "+fmtPow(g.teamPower(t)),u(12),ly+u(44),10,0xffd070); reg(u(6),ly,pw-u(12),rowH-u(4),()->{ selTeam=t.id; selPoi=null; atlasMode=0; atlasCx=t.x; atlasCz=t.z; }); }
             ly+=rowH; }
         c.restore(); listEnd(g.commandTeams().size()*rowH); sL=scroll; mL=scrollMax; inList=false; listRect.setEmpty();
@@ -961,7 +961,7 @@ public final class HudView extends View {
             float bw2=(bw-u(16))/3f; button(c,bx+u(4),y+u(31),bw2,u(25),"Control",0xcc2a6a4a,()->{ if(!m.down){ g.setActive(m); selTeam=m.team.id; g.command=true; showToast("Now controlling "+m.name.split(" ")[0]); } });
             boolean alone=m.team.members.size()==1; button(c,bx+u(8)+bw2,y+u(31),bw2,u(25),alone?"Own team":"Lead own",alone?0x88444444:0xcc6a4a8a,()->{ if(!alone){ g.heroOwnTeam(m); selTeam=m.team.id; } });
             boolean inM=m.team==g.playerTeam(); button(c,bx+u(12)+2*bw2,y+u(31),bw2,u(25),inM?"Yours":"To mine",inM?0x88444444:0xcc2a6a6a,()->{ if(!inM) g.assignHero(m,g.playerTeam()); }); y+=u(64); }
-        int[] cnt=new int[4]; int nbeast=0; for(Game.Unit m:t.members) if(m.beast) nbeast++; for(Game.Unit m:t.members) if(m.kind==1&&!m.beast) cnt[Math.min(3,m.cls==2?2:m.cls==3?3:1)]++; if(t.soldiers()>0){ txt(c,"Troops: "+cnt[1]+" footmen · "+cnt[2]+" archers · "+cnt[3]+" mages",bx,y+u(12),11,0xffffff); y+=u(20); }
+        int[] cnt=new int[4]; int nbeast=0; for(Game.Unit m:t.members) if(m.beast) nbeast++; for(Game.Unit m:t.members) if(m.kind==1&&!m.beast&&!m.undead) cnt[Math.min(3,m.cls==2?2:m.cls==3?3:1)]++; if(t.soldiers()+t.undead()>0){ txt(c,"Troops: "+cnt[1]+" footmen · "+cnt[2]+" archers · "+cnt[3]+" mages"+(t.undead()>0?"  ("+t.undead()+" undead, no upkeep)":""),bx,y+u(12),11,0xffffff); y+=u(20); }
         if(nbeast>0){ txt(c,"Beasts: "+nbeast,bx,y+u(12),11,0xffa0e0b0); y+=u(20); }
         float bw2=(bw-u(6))/2f; float by=y; int k=0;
         Object[][] acts={ {"Move to…",0xcc3a5a9a,(Runnable)()->{ atlasMode=1; }}, {"Attack site…",0xcc9a2a2a,(Runnable)()->{ atlasMode=2; }}, {"Garrison…",0xcc2a6a4a,(Runnable)()->{ atlasMode=3; }}, {"Hold",0xcc4a4a5a,(Runnable)()->{ g.orderHold(t); }},
