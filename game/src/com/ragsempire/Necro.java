@@ -11,6 +11,8 @@ public final class Necro {
     // ---------- shared lookups ----------
     int rank(int perk){ int m=0; for(Game.Unit h:g.roster) m=Math.max(m,h.sk[perk]); return m; }
     public int points(Game.Unit h,int tree){ return g.treeSpent(h,tree); }
+    /** corpses linger (18 s instead of 3.6 s) while a necromancer or skinwalker needs them, or an enemy Grave-Caller is about */
+    public boolean keepsCorpses(){ for(Game.Unit h:g.roster) if(h.sk[Trees.R_THRALL]>0||h.sk[Trees.K_RIP]>0) return true; for(Game.Unit u:g.units) if(!u.dead&&u.kind==2&&"Grave-Caller".equals(u.name)) return true; return false; }
     public boolean hasRes(){ for(Game.Unit h:g.roster) if(h.sk[Trees.R_THRALL]>0||points(h,Trees.TREE_RES)>0) return true; return false; }
     public boolean hasSkin(){ for(Game.Unit h:g.roster) if(points(h,Trees.TREE_SKIN)>0) return true; return false; }
     public boolean altarUnlocked(){ return rank(Trees.R_ALTAR)>0; }
@@ -85,7 +87,7 @@ public final class Necro {
         l.add(ns); ripped++; g.say("You have stolen the shape of a "+(boss?"mighty ":"")+Defs.FOE[cls].name+" (level "+level+")."); return true; }
     public boolean rip(Game.Unit h){ Game.Unit best=null; float bd=6.5f*6.5f; for(Game.Unit f:g.units){ if(f.dead||f.kind!=2) continue; float d=Game.dist2xz(f.x,f.z,h.x,h.z); if(d<bd){ bd=d; best=f; } }
         if(best!=null){ Game.Unit f=best; if(!learnable(h,f)){ g.say(f.boss?"Only a Perfect Mimic can steal such a shape.":"That creature has no shape to steal."); return false; } float fr=f.hp/Math.max(1f,f.maxhp); float th=threshold(h);
-            if(fr<=th){ g.fx(2,f.x,f.y+1f,f.z,0,0,3f,0.6f,0xd04040); g.floatText(f.x,f.y+2.8f,f.z,"SKINNED",0xff6060); addShape(h,f.cls,f.level,f.boss,false,f.name); g.hurt(h,f,f.hp+9999f,0xd04040,false); return true; }
+            if(fr<=th){ g.fx(2,f.x,f.y+1f,f.z,0,0,3f,0.6f,0xd04040); g.floatText(f.x,f.y+2.8f,f.z,"SKINNED",0xff6060); if(!addShape(h,f.cls,f.level,f.boss,false,f.name)){ g.say("You would gain nothing from this one."); return false; } g.hurt(h,f,f.hp+9999f,0xd04040,false); return true; }
             float dmg=g.atkDamage(h)*1.5f*(1f+0.1f*h.sk[Trees.K_EDGE]); g.hurt(h,f,dmg,0xd04040,false); g.say("The skin will not come yet: it must be below "+(int)(th*100)+"% health ("+(int)(fr*100)+"% now). You slash it instead."); return true; }
         Game.Corpse c=nearestCorpse(h.x,h.z,6f,false); if(c==null){ g.say("Nothing to skin nearby."); return false; } Game.Unit u=c.u; int cls=u.kind==2?u.cls:u.beast?u.bc:u.fcls>=0?u.fcls:u.cls==2?Defs.BARCHER:u.cls==3?Defs.DMAGE:Defs.BANDIT; if(!raisable(cls)||Defs.isLegend(cls)) return false; boolean boss=u.kind==2&&u.boss; if(boss&&h.sk[Trees.K_MIMIC]<=0){ g.say("Only a Perfect Mimic can steal such a shape."); return false; }
         if(addShape(h,cls,u.level,boss,u.kind!=2,u.name)) g.corpses.remove(c); return true; }

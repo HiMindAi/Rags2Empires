@@ -22,6 +22,8 @@ public final class Game {
         public Defs.Cls hc(){ return Defs.CLASS[cls]; }
         public Defs.Foe fc(){ return Defs.FOE[beast?bc:fcls>=0?fcls:cls]; }
         public boolean foeLike(){ return kind==2||beast||fcls>=0; }
+        /** class used to pick the foe model/behaviour: a beast's species, a form's foe class, else the unit class */
+        public int mcls(){ return beast?bc:fcls>=0?fcls:cls; }
         public float range(){ return kind==2||beast||(fcls>=0&&kind!=0)? fc().range : hc().range; }
         public int style(){ return kind==2||beast||(fcls>=0&&kind!=0)? fc().style : hc().style; }
         public float radius(){ return kind==2||beast||fcls>=0? 0.5f*fc().scale : 0.5f; }
@@ -368,7 +370,7 @@ public final class Game {
     public String perkBlock(Unit h,int perk){ if(h==null||h.kind!=0) return "Heroes only"; if(perk<0||perk>=Trees.NP) return "?"; if(h.sk[perk]>=Trees.MAX[perk]) return "Maxed"; int tr=Trees.tree(perk),req=Trees.TIER_REQ[Trees.tier(perk)]; if(treeSpent(h,tr)<req) return "Needs "+req+" points in "+Trees.TREE[tr]; if(skillPoints(h)<=0) return "No skill points"; return null; }
     public boolean trainPerk(Unit h,int perk){ if(perkBlock(h,perk)!=null) return false; h.sk[perk]++; { float hf=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*hf); } say(h.name+" learns "+Trees.NAME[perk]+(Trees.MAX[perk]>1?" (rank "+h.sk[perk]+")":"")+"."); snd(Sfx.LEVEL,h.x,h.z); fx(1,h.x,h.y,h.z,0,0,2.5f,0.8f,Trees.COL[Trees.tree(perk)]); return true; }
     public int respecSkillCost(Unit h){ return 60*h.level; }
-    public boolean respecSkills(Unit h){ if(h==null||skillSpent(h)==0||gold<respecSkillCost(h)) return false; gold-=respecSkillCost(h); Arrays.fill(h.sk,0); { float hf=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*hf); } if(h.team!=null&&h.team.stance>=3&&!stanceOk(h.team.stance)) h.team.stance=0; say(h.name+"'s skill trees are reset."); return true; }
+    public boolean respecSkills(Unit h){ if(h==null||skillSpent(h)==0||gold<respecSkillCost(h)) return false; gold-=respecSkillCost(h); necro.revert(h); Arrays.fill(h.sk,0); { float hf=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=computeMaxHp(h); h.hp=Math.max(1f,h.maxhp*hf); } if(h.team!=null&&h.team.stance>=3&&!stanceOk(h.team.stance)) h.team.stance=0; say(h.name+"'s skill trees are reset."); return true; }
     public boolean abilityUnlocked(Unit h,int i){ return h!=null&&h.kind==0&&h.sk[Trees.AB_PERK[i]]>0; }
     public int bribeCost(Unit h){ return 40*Math.max(1,h.level); }
     void treeKill(Unit kr,Unit t){ if(kr==null||kr.kind!=0) return; int so=kr.sk[Trees.N_SOUL]; if(so>0) kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*0.015f*so);
@@ -815,7 +817,7 @@ public final class Game {
         for(int i=0;i<logT.size();i++){ logT.set(i,logT.get(i)-dt); } while(!logT.isEmpty()&&logT.get(0)<=0){ log.remove(0); logT.remove(0); }
         manageSpawns(dt); specialTick(dt); lootTick(dt); manageEconomy(dt); manageTeams(dt); eventsTick(dt);
         for(int i=0;i<units.size();i++){ Unit u=units.get(i); if(!u.dead) updateUnit(u,dt); }
-        separate(); sea.tick(dt); bases.tick(dt); for(int i=corpses.size()-1;i>=0;i--){ Corpse cp=corpses.get(i); cp.age+=dt; if(cp.age>3.6f) corpses.remove(i); }
+        separate(); sea.tick(dt); bases.tick(dt); for(int i=corpses.size()-1;i>=0;i--){ Corpse cp=corpses.get(i); cp.age+=dt; if(cp.age>(necro.keepsCorpses()?18f:3.6f)) corpses.remove(i); }
         for(int i=units.size()-1;i>=0;i--){ Unit u=units.get(i); if(u.dead){ u.reviveT-=0; if(u.kind!=0){ if(u.hp<=0&&u.inWorld&&corpses.size()<40) corpses.add(new Corpse(u)); units.remove(i); } else if(u.kind==0&&!units.contains(u)) {} } }
         updateProjs(dt);
         for(int i=fxs.size()-1;i>=0;i--){ if((fxs.get(i).life-=dt)<=0) fxs.remove(i); }
@@ -1419,7 +1421,7 @@ public final class Game {
         if(src!=null&&src.kind!=2&&t.brokenT>0&&dmg>0&&!crit){ dmg*=1.5f; t.brokenT=0f; floatText(t.x,t.y+3.4f,t.z,"CRUSHING",0xff8040); }
         if(src!=null&&(src.nem>0||t.nem>0)) dmg=nemesis.adjust(src,t,dmg);
         float a=armor(t); float red=a/(a+25+5*attLv); if(t.guard>0) red=Math.min(0.9f,red+0.55f); dmg*=(1-Math.min(0.85f,red)); dmg=combatHit(src,t,dmg,crit);
-        t.hp-=dmg; t.flash=0.12f; if(t.hitT<=0&&dmg>=t.maxhp*0.04f) t.hitT=0.5f; snd(crit?Sfx.CRIT:Sfx.HIT,t.x,t.z); t.lastDmgT=0; floatText(t.x,t.y+2.2f,t.z,(crit?"!":"")+(int)Math.max(1,dmg),t.ally()?0xff6060:color);
+        t.hp-=dmg; if(src!=null&&src.kind==0&&src.fcls>=0&&src.sk[Trees.K_LAST]>0&&!src.dead) src.hp=Math.min(src.maxhp,src.hp+dmg*0.04f*src.sk[Trees.K_LAST]); t.flash=0.12f; if(t.hitT<=0&&dmg>=t.maxhp*0.04f) t.hitT=0.5f; snd(crit?Sfx.CRIT:Sfx.HIT,t.x,t.z); t.lastDmgT=0; floatText(t.x,t.y+2.2f,t.z,(crit?"!":"")+(int)Math.max(1,dmg),t.ally()?0xff6060:color);
         if(t.kind==2&&src!=null&&t.target==null) t.target=src; combatProc(src,t,dmg); stealthNoise(src,t,unaware0); treeAfter(src,t,dmg);
         if(t.hp>0) moraleCheck(t,src);
         if(t.hp<=0&&tryPhoenix(t)){ if(src!=null&&Aug.any(src)) augOnHit(src,t,dmg); return; }
@@ -1621,7 +1623,7 @@ public final class Game {
         return new float[]{fa/na,fb/nb}; }
     public void resolveAbstractBattle(Team t,World.Poi p){
         ArrayList<Unit> mine=new ArrayList<>(); for(Unit m:t.members) if(!m.dead&&!m.down) mine.add(m);
-        List<Unit> foes=buildGarrison(p); float[] res=quickBattle(mine,new ArrayList<>(foes)); boolean win=res[1]<=0f&&res[0]>0f; necro.atlasConvert(t,foes);
+        List<Unit> foes=buildGarrison(p); float[] res=quickBattle(mine,new ArrayList<>(foes)); boolean win=res[1]<=0f&&res[0]>0f; if(win) necro.atlasConvert(t,foes);
         int lost=0; for(Unit m:new ArrayList<>(t.members)){ if(m.dead||m.down) continue; if(m.hp<=0){ if(m.kind==0){ m.hp=1; m.down=true; m.reviveT=60f; } else { m.dead=true; t.members.remove(m); removeUnit(m); lost++; } } }
         if(win){ say(t.name+" took "+p.name+(lost>0?" ("+lost+" troops lost)":"")+"!"); awardTeam(t,p); capture(p,true); orderGarrison(t,p); }
         else { for(Unit m:new ArrayList<>(t.members)){ if(m.kind==0){ if(!m.down){ m.down=true; m.reviveT=60f; m.hp=1; } } else { m.dead=true; t.members.remove(m); removeUnit(m); lost++; } }

@@ -137,23 +137,23 @@ public final class Renderer implements GLSurfaceView.Renderer {
         for(int p=0;p<cs.length;p++){ int pc=usePt&&p<ptint.length?ptint[p]:col; System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0,yoff,0); float yw=key.startsWith("q")?-90f:animYaw; if(yw!=0) Matrix.rotateM(pm,0,yw,0,1,0); Matrix.scaleM(pm,0,h,h,h); Matrix.multiplyMM(mm,0,pm,0,poseBuf,p*16); bind(cs[p]); drawTint(cs[p],mm,pc,flash,1f); }
         animYaw=0f; bind(cube); return true; }
     private static String foeKey(Game.Unit u){ int hv=System.identityHashCode(u)>>>4;
-        switch(u.cls){ case Defs.WOLF: return Anim.get("qa_wolf")!=null?"qa_wolf":"an_dog"; case Defs.BEAR: return "an_polar"; case Defs.SKELETON: return hv%3==0?"sk_minion":hv%3==1?"sk_warrior":"sk_rogue"; case Defs.WRAITH: return "chr_ghost"; case Defs.ORC: case Defs.GOBLIN: case Defs.TROLL: return "chr_orc";
+        switch(u.mcls()){ case Defs.WOLF: return Anim.get("qa_wolf")!=null?"qa_wolf":"an_dog"; case Defs.BEAR: return "an_polar"; case Defs.SKELETON: return hv%3==0?"sk_minion":hv%3==1?"sk_warrior":"sk_rogue"; case Defs.WRAITH: return "chr_ghost"; case Defs.ORC: case Defs.GOBLIN: case Defs.TROLL: return "chr_orc";
             case Defs.GOLEM: return "chr_zombie"; case Defs.WYVERN: return "an_dragon"; case Defs.DMAGE: return "sk_mage"; case Defs.BANDIT: return (hv&1)==0?"kk_rogue":"kk_hood"; case Defs.BARCHER: return "kk_hood"; case Defs.WARLORD: return "kk_barb"; case Defs.GUARD_UNIT: return "kk_knight"; case Defs.SPIDER: return "qe_spider"; case Defs.RAT: return "qe_rat"; case Defs.WASP: return "qe_wasp"; case Defs.BULL: return "qa_bull"; case Defs.FOX: return "qa_fox"; case Defs.DEER: return "qa_deer"; case Defs.STAG: return "qa_stag"; case Defs.AUROCH: return "qa_cow"; case Defs.ALPACA: return "qa_alpaca"; case Defs.LEG0: return "qa_wolf"; case Defs.LEG0+1: return "qa_bull"; case Defs.LEG0+2: return "qe_spider"; case Defs.LEG0+3: return "qe_wasp"; case Defs.LEG0+4: return "qa_stag"; case Defs.LEG0+5: return "qa_fox"; default: return null; } }
     private boolean modelFoe(Game.Unit u,Defs.Foe f,float flash,boolean moving){
         String key=foeKey(u); if(key==null) return false; if(Anim.get(key)==null) return false; float h=1.8f,k=0.55f; int tint=f.color; boolean quad=false;
-        switch(u.cls){ case Defs.WOLF: h=(key.startsWith("qa_")?0.95f:1.05f); k=(key.startsWith("qa_")?0.3f:0.6f); quad=true; break; case Defs.BEAR: h=1.25f; k=0.75f; quad=true; break; case Defs.SKELETON: h=1.5f; k=0f; break; case Defs.WRAITH: h=1.9f; k=0.5f; break;
+        switch(u.mcls()){ case Defs.WOLF: h=(key.startsWith("qa_")?0.95f:1.05f); k=(key.startsWith("qa_")?0.3f:0.6f); quad=true; break; case Defs.BEAR: h=1.25f; k=0.75f; quad=true; break; case Defs.SKELETON: h=1.5f; k=0f; break; case Defs.WRAITH: h=1.9f; k=0.5f; break;
             case Defs.ORC: h=1.9f; k=0.15f; break; case Defs.GOBLIN: h=1.45f; k=0.45f; break; case Defs.TROLL: h=2.1f; k=0.5f; break; case Defs.GOLEM: h=2.0f; k=0.75f; break; case Defs.WYVERN: h=2.9f; k=0.3f; break; case Defs.DMAGE: h=1.55f; k=0.35f; break; case Defs.WARLORD: h=1.95f; k=0.3f; break; case Defs.BANDIT: case Defs.BARCHER: h=1.5f; k=0.12f; break; case Defs.GUARD_UNIT: h=1.55f; k=0.2f; break; case Defs.SPIDER: h=0.9f; k=0.25f; quad=true; break; case Defs.RAT: h=0.55f; k=0.3f; quad=true; break; case Defs.WASP: h=0.8f; k=0.2f; quad=true; break; case Defs.BULL: h=1.5f; k=0.3f; quad=true; break; case Defs.FOX: h=0.7f; k=0.2f; quad=true; break; case Defs.DEER: h=1.35f; k=0.08f; quad=true; break; case Defs.STAG: h=1.5f; k=0.08f; quad=true; break; case Defs.AUROCH: h=1.3f; k=0.12f; quad=true; break; case Defs.ALPACA: h=1.3f; k=0.05f; quad=true; break;
             case Defs.LEG0: h=0.95f; k=0.55f; quad=true; break; case Defs.LEG0+1: h=1.5f; k=0.5f; quad=true; break; case Defs.LEG0+2: h=0.9f; k=0.55f; quad=true; break; case Defs.LEG0+3: h=0.8f; k=0.5f; quad=true; break; case Defs.LEG0+4: h=1.5f; k=0.6f; quad=true; break; case Defs.LEG0+5: h=0.7f; k=0.65f; quad=true; break; default: h=1.8f; k=0.6f; }
         Anim.Model am=Anim.get(key); if(am==null) return false; int clip; float ph; float seed=u.x*0.37f+u.z*0.21f;
         if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.7f; }
-        else if(u.attackAnim>0){ clip=(quad||u.cls==Defs.WYVERN)?Anim.ATTACK:(f.style==1?Anim.SHOOT:f.style==2?Anim.CAST:(((int)(u.x*7))&1)==0?Anim.ATTACK:Anim.ATTACK2); ph=1f-u.attackAnim/0.3f; }
+        else if(u.attackAnim>0){ clip=(quad||u.mcls()==Defs.WYVERN)?Anim.ATTACK:(f.style==1?Anim.SHOOT:f.style==2?Anim.CAST:(((int)(u.x*7))&1)==0?Anim.ATTACK:Anim.ATTACK2); ph=1f-u.attackAnim/0.3f; }
         else if(u.hitT>0&&u.stun<=0&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=1f-u.hitT/0.5f; }
         else if(moving){ clip=(quad&&(!u.prey()||u.fleeT>0f||u.target!=null))?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
         else if(u.prey()&&((int)(clock/7+seed*3)&1)==0&&am.hasClip(Anim.SIT)){ clip=Anim.SIT; ph=(float)(clock/am.duration(Anim.SIT))+seed; }
         else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))+seed; }
-        float yoff=u.cls==Defs.WASP||u.cls==Defs.LEG0+3?1.1f+(float)Math.sin(clock*5+seed)*0.12f:u.cls==Defs.WRAITH?0.35f+(float)Math.sin(clock*1.6+seed)*0.1f:0f;
+        float yoff=u.mcls()==Defs.WASP||u.mcls()==Defs.LEG0+3?1.1f+(float)Math.sin(clock*5+seed)*0.12f:u.mcls()==Defs.WRAITH?0.35f+(float)Math.sin(clock*1.6+seed)*0.1f:0f;
         if(!drawAnim(key,clip,ph,h,k,tint,flash,yoff)) return false;
-        float wm=flash; switch(u.cls){
+        float wm=flash; switch(u.mcls()){
             case Defs.SKELETON: if(key.equals("sk_warrior")){ drawSlot(key,false,"sk_blade",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"sk_shield_s",h,yoff,0xffffff,0f,wm,1f,0f); } else if(key.equals("sk_minion")){ drawSlot(key,false,"sk_axe",h,yoff,0xffffff,0f,wm,1f,0f); } else { drawSlot(key,false,"sk_blade",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"sk_blade",h,yoff,0xffffff,0f,wm,1f,0f); } break;
             case Defs.DMAGE: drawSlot(key,false,"sk_staff",h,yoff,0xffffff,0f,wm*1.2f,1f,0f); break;
             case Defs.BANDIT: drawSlot(key,false,"k_dagger",h,yoff,0xffffff,0f,wm,1f,0f); drawSlot(key,true,"k_dagger",h,yoff,0xffffff,0f,wm,1f,0f); break;
@@ -164,7 +164,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             case Defs.ORC: drawHeld(key,false,"w_axe",0,1.0f,0.1f,h,yoff,0xa0a0a8,0.2f,flash); break;
             case Defs.TROLL: drawHeld(key,false,"w_hammer",0,1.5f,0.1f,h,yoff,0x808088,0.3f,flash); break;
             default: break; }
-        if(u.cls==Defs.WARLORD||(u.boss&&!Defs.isLegend(u.cls))) crownAt(h*1.0f+yoff,0.34f,u.boss&&u.cls!=Defs.WARLORD);
+        if(u.mcls()==Defs.WARLORD||(u.boss&&!Defs.isLegend(u.mcls()))) crownAt(h*1.0f+yoff,0.34f,u.boss&&u.mcls()!=Defs.WARLORD);
         return true; }
     private Chunk staticModel(String key){ Chunk c=staticModels.get(key); if(c!=null) return c; Models.Model mo=Models.get(key); if(mo==null) return null; MB m=new MB(); m.model(mo,0,0,0,0,1,1,1,0xffffff,0xffffff); c=upload(m); staticModels.put(key,c); return c; }
     /** Attach a CC0 weapon/shield model to a hand of the body drawn by the last drawAnim call (poseBuf still holds its pose). mode 0 = along the arm, 1 = upright, 2 = shield. */
@@ -264,9 +264,9 @@ public final class Renderer implements GLSurfaceView.Renderer {
                 float atk=u.attackAnim>0?(float)Math.sin((1-u.attackAnim/0.28f)*3.14f)*(-110):0; part(0.38f,1.33f,0,atk-15+(moving?-sw:0),0.17f,0.6f,0.17f,col,flash); part(-0.38f,1.33f,0,moving?sw:0,0.17f,0.6f,0.17f,col,flash);
                 if(f.style==1) part(-0.4f,0.9f,0.3f,-10,0.05f,1.0f,0.05f,0x6a4a2a,1f);
                 else if(f.style==2) { partBase(0.42f,0.4f,0.2f,0,0.06f,1.7f,0.06f,0x6a4a2a,1f); partBase(0.42f,2.0f,0.2f,0,0.2f,0.2f,0.2f,0xc080ff,1.6f); }
-                else { System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0.42f,0.75f,0.35f); Matrix.rotateM(pm,0,atk-15,1,0,0); Matrix.rotateM(pm,0,90,1,0,0); Matrix.scaleM(pm,0,0.08f,u.cls==Defs.TROLL?1.5f:u.cls==Defs.GOLEM?0.6f:0.9f,0.08f); drawTint(cube,pm,0xb0b4bc,1f,1f); }
-                if(u.cls==Defs.WARLORD||u.boss) crownAt(1.65f,0.34f,u.boss&&u.cls!=Defs.WARLORD);
-                if(u.cls==Defs.GOBLIN||u.cls==Defs.ORC||u.cls==Defs.TROLL||u.cls==Defs.GOLEM) { partBase(0,1.35f,0.17f,0,0.1f,0.08f,0.05f,0xff3020,1.8f); } } }
+                else { System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0.42f,0.75f,0.35f); Matrix.rotateM(pm,0,atk-15,1,0,0); Matrix.rotateM(pm,0,90,1,0,0); Matrix.scaleM(pm,0,0.08f,u.mcls()==Defs.TROLL?1.5f:u.mcls()==Defs.GOLEM?0.6f:0.9f,0.08f); drawTint(cube,pm,0xb0b4bc,1f,1f); }
+                if(u.mcls()==Defs.WARLORD||u.boss) crownAt(1.65f,0.34f,u.boss&&u.mcls()!=Defs.WARLORD);
+                if(u.mcls()==Defs.GOBLIN||u.mcls()==Defs.ORC||u.mcls()==Defs.TROLL||u.mcls()==Defs.GOLEM) { partBase(0,1.35f,0.17f,0,0.1f,0.08f,0.05f,0xff3020,1.8f); } } }
         else {
             animYaw=(u.kind==0&&u.riding&&!u.down)?90f:0f;
             if(u.kind==0&&u.riding&&!u.down&&drawAnim(Anim.get("qa_horse")!=null?"qa_horse":"an_horse",moving?Anim.RUN:Anim.IDLE,moving?u.anim*0.159f:0f,2.0f,Anim.get("qa_horse")!=null?0.45f:0.85f,u.mount>=3?0x303036:u.mount==2?0x8a5a36:0xd0a070,flash,0f)){ Matrix.translateM(base,0,0,1.2f,0); }
@@ -334,7 +334,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         if(title){ publishEmpty(); return; }
         synchronized(g){
             bind(cube);
-            for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) drawUnit(fu,g); for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age; drawUnit(cp.u,g); deadAge=-1f; }
+            for(Game.Unit u:g.units){ if(u.dead) continue; float dx=u.x-camX,dz=u.z-camZ; if(dx*dx+dz*dz>200*200) continue; drawUnit(u,g); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) drawUnit(fu,g); for(int ci=0;ci<g.corpses.size();ci++){ Game.Corpse cp=g.corpses.get(ci); float dx=cp.u.x-camX,dz=cp.u.z-camZ; if(dx*dx+dz*dz>200*200) continue; deadAge=cp.age>3.6f?2.5f:cp.age; drawUnit(cp.u,g); deadAge=-1f; }
             // beacons & banners
             drawPois(g); drawLandmarks(g); drawEvents(g); drawCaravans(g); drawArmies(g); drawCamps(g); drawSea(g); drawArena(g); drawMerchants(g); drawLoot(g); drawBobber(g);
             // projectiles

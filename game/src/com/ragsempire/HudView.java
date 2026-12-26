@@ -548,8 +548,8 @@ public final class HudView extends View {
         txt(c,h.name+" — Lv "+h.level+" "+Defs.CLASS[h.cls].name+"   ·   Skill points: "+g.skillPoints(h),x+u(88),y+u(21),13,g.skillPoints(h)>0?0xffffd060:0xffffff);
         final int rc=g.respecSkillCost(h); button(c,W-u(24)-u(150),y,u(150),u(30),"Reset ("+rc+"g)",g.skillSpent(h)>0&&g.gold>=rc?0xcc7a3a2a:0x88444444,()->{ if(!g.respecSkills(h)) showToast("Nothing to reset or not enough gold"); });
         float tw=(W-u(48)-u(5)*6)/7; for(int t=0;t<Trees.NT;t++){ final int tt=t; button(c,x+(t%7)*(tw+u(5)),y+u(38)+(t/7)*u(32),tw,u(28),Trees.TREE[t]+" "+g.treeSpent(h,t),(selTree==t?0xff000000:0x99000000)|(Trees.COL[t]&0xfefefe)>>1,()->{ selTree=tt; scroll=0; }); }
-        if(selTree<0||selTree>=Trees.NT) selTree=0; txt(c,Trees.TREE_BLURB[selTree]+"  Tier 2 needs 3 points in this tree, tier 3 needs 7. One skill point per level.",x,y+u(112),10,0xffaaddff);
-        listBegin(u(170)); float ly=listRect.top-scroll,rowH=u(66); c.save(); c.clipRect(listRect);
+        if(selTree<0||selTree>=Trees.NT) selTree=0; final float blY=y+u(38)+((Trees.NT+6)/7)*u(32)+u(12); txt(c,Trees.TREE_BLURB[selTree]+"  Tier 2 needs 3 points in this tree, tier 3 needs 7. One skill point per level.",x,blY,10,0xffaaddff);
+        listBegin(blY+u(6)); float ly=listRect.top-scroll,rowH=u(66); c.save(); c.clipRect(listRect);
         for(int i=0;i<Trees.PER;i++){ final int perk=selTree*Trees.PER+i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ String why=g.perkBlock(h,perk); boolean locked=why!=null&&why.startsWith("Needs"); rrect(c,u(24),ly,W-u(48),rowH-u(4),locked?0x66181a22:0x88202a3a,0x44000000|(Trees.COL[selTree]&0xffffff));
             int tier=Trees.tier(perk); txt(c,"T"+(tier+1)+"  "+Trees.NAME[perk]+(Trees.isActive(perk)?"  [ACTIVE]":"")+(perk==Trees.S_COMPANY||perk==Trees.C_WALL?"  [STANCE]":""),u(34),ly+u(18),13,locked?0x888888:0xff000000|Trees.COL[selTree]);
             wrap(c,Trees.DESC[perk],u(34),ly+u(32),W-u(48)-u(250),10);

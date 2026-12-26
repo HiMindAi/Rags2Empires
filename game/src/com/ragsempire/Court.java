@@ -16,7 +16,7 @@ public final class Court {
         if(k==LEVY){ g.gold-=200*g.owned.size(); for(Game.Own o:g.owned.values()){ int cap=Game.resCap(o); for(int i=0;i<2&&o.stock()<cap;i++){ o.troops[1+(o.stock()%3)]++; n++; } } g.say("The Emperor's levy musters "+n+" troops across the realm."); }
         else if(k==TRIBUTE){ int gold=(int)(g.incomePerMin*3f); g.gold+=gold; for(Game.Own o:g.owned.values()) o.loy=Math.max(0f,o.loy-10f); g.say("The provinces send "+gold+" gold in grand tribute, and mutter."); }
         else if(k==AMNESTY){ g.gold-=1000; for(int i=0;i<g.justice.heat.length;i++) g.justice.heat[i]=0f; g.say("By imperial decree, all crimes are forgiven."); }
-        else { for(Game.Unit h:g.roster){ if(h.dead) continue; h.hp=h.maxhp; g.cleanse(h); } g.blessT=Math.max(g.blessT,150f); g.say("A triumph is held in your honour. Your party is renewed."); }
+        else { for(Game.Unit h:g.roster){ if(h.dead||h.down) continue; h.hp=h.maxhp; g.cleanse(h); } g.blessT=Math.max(g.blessT,150f); g.say("A triumph is held in your honour. Your party is renewed."); }
         cd[k]=CD[k]; issued++; g.snd(Sfx.HORN,g.active.x,g.active.z); return true; }
     public void tick(float dt){ for(int i=0;i<N;i++) if(cd[i]>0f) cd[i]=Math.max(0f,cd[i]-dt); }
     public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONArray a=new JSONArray(); for(int i=0;i<N;i++) a.put((double)cd[i]); o.put("cd",a); o.put("n",issued); }catch(Exception e){} return o; }
