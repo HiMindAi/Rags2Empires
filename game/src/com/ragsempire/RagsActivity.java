@@ -39,16 +39,22 @@ public class RagsActivity extends Activity implements HudView.Host {
     @Override protected void onStop(){ saveNow(); super.onStop(); }
 
     private File saveFile(){ return new File(getFilesDir(),"rags_save.json"); }
-    @Override public boolean hasSave(){ return saveFile().exists(); }
+    @Override public boolean hasSave(){ return saveFile().exists()||new File(getFilesDir(),"rags_save.bak").exists(); }
     @Override public void saveNow(){
         Game g=game; if(g==null) return; String s; synchronized(g){ s=g.save(); } if(s==null) return;
-        try{ File t=new File(getFilesDir(),"rags_save.tmp"); FileOutputStream o=new FileOutputStream(t); o.write(s.getBytes("UTF-8")); o.close(); t.renameTo(saveFile()); }catch(IOException e){ }
+        try{ File t=new File(getFilesDir(),"rags_save.tmp"); FileOutputStream o=new FileOutputStream(t); o.write(s.getBytes("UTF-8")); o.close();
+            File cur=saveFile(); File bak=new File(getFilesDir(),"rags_save.bak"); if(cur.exists()){ bak.delete(); cur.renameTo(bak); }
+            if(!t.renameTo(cur)){ if(bak.exists()) bak.renameTo(cur); android.util.Log.w("Rags","save rename failed"); }
+        }catch(IOException e){ android.util.Log.w("Rags","save failed: "+e); }
     }
+    private Game readSave(File f){ try{ if(!f.exists()) return null; FileInputStream in=new FileInputStream(f); ByteArrayOutputStream bo=new ByteArrayOutputStream(); byte[] buf=new byte[8192]; int n; while((n=in.read(buf))>0) bo.write(buf,0,n); in.close(); return Game.load(bo.toString("UTF-8")); }catch(Exception e){ return null; } }
     @Override public void newGame(){ Game g=Game.newGame(System.nanoTime()&0xffffff); start(g); }
     @Override public void continueGame(){
-        try{ FileInputStream in=new FileInputStream(saveFile()); ByteArrayOutputStream bo=new ByteArrayOutputStream(); byte[] buf=new byte[8192]; int n; while((n=in.read(buf))>0) bo.write(buf,0,n); in.close();
-            Game g=Game.load(bo.toString("UTF-8")); if(g==null){ Toast.makeText(this,"Save could not be read - starting new game",Toast.LENGTH_LONG).show(); newGame(); return; } start(g);
-        }catch(IOException e){ newGame(); }
+        Game g=readSave(saveFile());
+        if(g==null){ File bak=new File(getFilesDir(),"rags_save.bak"); g=readSave(bak);
+            if(g!=null) Toast.makeText(this,"Latest save was unreadable - restored the previous one",Toast.LENGTH_LONG).show(); }
+        if(g==null){ File cur=saveFile(); if(cur.exists()) cur.renameTo(new File(getFilesDir(),"rags_save.bad")); Toast.makeText(this,"Save could not be read - starting new game",Toast.LENGTH_LONG).show(); newGame(); return; }
+        start(g);
     }
     private void start(Game g){ game=g; syncFromAtlas(); hud.game=g; rend.game=g; rend.titleMode=false; rend.commandView=false; hud.open(HudView.S_NONE); }
     @Override public void toTitle(){ game=null; rend.titleMode=true; rend.game=null; Game old=hud.game; hud.game=null; hud.open(HudView.S_TITLE); if(old!=null) old.paused=false; }
