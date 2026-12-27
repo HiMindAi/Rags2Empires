@@ -81,7 +81,7 @@ public final class Nemesis {
         if(t==null) return; Nem n=of(t);
         if(n!=null&&n.state==ALIVE){ n.state=SLAIN; slain++; n.u=null; int gold=bounty(n); g.gold+=gold; g.gainXp(killer,60+40*n.level); Item it=Item.gen(g.rng,n.level+2,0,4); it.name=n.name+"'s "+it.name; g.inv.add(it); g.say(n.full()+" is slain! Bounty "+gold+" gold, and you take "+it.name+"."); g.snd(Sfx.FANFARE,t.x,t.z); g.fx(1,t.x,t.y,t.z,0,0,5f,1.2f,0xffd040);
             if(n.victim!=null) g.say("Your fallen friend "+n.victim+" is avenged."); if(g.arenaWave<=0&&list.size()<40&&g.rng.nextFloat()<0.4f) avenger(n); }
-        if((t.boss||n!=null)&&killer!=null&&killer.kind==1&&!killer.dead&&!killer.down&&killer.team!=null&&!ascQ.contains(killer)){ ascQ.add(killer); ascFoe.add(n!=null?n.full():t.name); } }
+        if((t.boss||n!=null)&&killer!=null&&killer.kind==1&&!killer.beast&&!killer.undead&&killer.nem==0&&!killer.dead&&!killer.down&&killer.team!=null&&!ascQ.contains(killer)){ ascQ.add(killer); ascFoe.add(n!=null?n.full():t.name); } }
     public void onKillBy(Game.Unit killer,Game.Unit t){ if(killer==null||killer.kind!=1||t==null||t.kind!=2) return; int p=1+t.level/3; if(t.boss) p+=12; if(t.nem>0) p+=6; rankGain(killer,p); }
 
     /** A slain nemesis's lieutenant rises to avenge them. */

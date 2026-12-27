@@ -49,7 +49,7 @@ public final class Creed {
     public static int tier(float a){ return a>=75f?4:a>=40f?3:a>-40f?2:a>-75f?1:0; }
     public static final int[] MOOD_COLOR={0xff6040,0xe0a040,0xc8c8c8,0x80d8ff,0xffe070};
     /** +1 idealist, -1 ruthless, 0 pragmatist */
-    public int temper(Game.Unit h){ int l=Morality.lean(h.cls); if(l!=0) return l; return (Math.abs(h.name.hashCode())%3)-1; }
+    public int temper(Game.Unit h){ int l=Morality.lean(h.cls); if(l!=0) return l; return ((h.name.hashCode()&0x7fffffff)%3)-1; }
     public String temperName(Game.Unit h){ int t=temper(h); return t>0?"idealist":t<0?"hard-nosed":"pragmatist"; }
     public static float apprMul(float a){ int t=tier(a); return t==4?1.10f:t==3?1.04f:t==1?0.94f:t==0?0.85f:1f; }
     boolean companion(Game.Unit h){ return h!=null&&h.kind==0&&!g.roster.isEmpty()&&h!=g.roster.get(0); }
@@ -65,7 +65,7 @@ public final class Creed {
         {"I'd follow you through fire.","You are doing better than most would.","Proud to stand at your side."},
         {"I am yours, to the last breath.","Whatever comes, you will not face it alone.","You are the reason I still believe in anything."}};
     static final String[] TEMPER_LINE={"I like a leader who spares the weak. Do more of it.","Soft hearts lose wars. I admire a firm hand.","I judge by results. Win, and I will be happy."};
-    public String talk(Game.Unit h){ int hs=Math.abs((h.name+(int)(g.playTime/300f)).hashCode()); if(hs%4==3){ int t=temper(h); return TEMPER_LINE[t>0?0:t<0?1:2]; } return TALK[tier(h.appr)][hs%3]; }
+    public String talk(Game.Unit h){ int hs=(h.name+(int)(g.playTime/300f)).hashCode()&0x7fffffff; if(hs%4==3){ int t=temper(h); return TEMPER_LINE[t>0?0:t<0?1:2]; } return TALK[tier(h.appr)][hs%3]; }
     public int giftCost(Game.Unit h){ return 80+25*h.level; }
     public String giftBlock(Game.Unit h){ if(!companion(h)) return "Not a companion"; if(h.apprT>0f) return "They need time ("+(int)h.apprT+"s)"; if(g.gold<giftCost(h)) return "Need "+giftCost(h)+" gold"; if(h.appr>=95f) return "Already devoted"; return null; }
     public boolean gift(Game.Unit h){ if(giftBlock(h)!=null) return false; g.gold-=giftCost(h); h.apprT=300f; shift(h,10f); g.say("A thoughtful gift lifts "+h.name+"'s spirits."); return true; }

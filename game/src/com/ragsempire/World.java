@@ -138,7 +138,7 @@ public final class World {
 
     // ---- regions & points of interest ------------------------------------
     public static int floorDiv(float v,int d){ return (int)Math.floor(v/d); }
-    public int realmAt(float x,float z){ int rx=floorDiv(x,REG*3), rz=floorDiv(z,REG*3); return Math.abs(hash(rx,rz,seed+7))%Defs.REALM.length; }
+    public int realmAt(float x,float z){ int rx=floorDiv(x,REG*3), rz=floorDiv(z,REG*3); return (hash(rx,rz,seed+7)&0x7fffffff)%Defs.REALM.length; }
     public Poi poiNear(float x,float z){ Poi p=poiOfRegion(floorDiv(x,REG),floorDiv(z,REG)); return p==NONE?null:p; }
     public Poi poiOfRegion(int rx,int rz){
         long key=((long)rx<<32)^(rz&0xffffffffL); Poi p=pois.get(key); if(p!=null) return p;
@@ -150,7 +150,7 @@ public final class World {
     public static final String[] LAIR_BOSS={"","","","","","","","Bog Witch","Alpha Mauler","Warlord of Bones","Mine Tyrant","Magma Colossus","Frost Lich","Moonwraith"};
     public static boolean isLair(Poi p){ return p.type==T_RUIN&&p.biome>=B_SWAMP; }
     public static String typeName(Poi p){ return isLair(p)?LAIR[p.biome]:TYPE_NAME[p.type]; }
-    public static String placeName(int h){ h=Math.abs(h); return SYL1[h%SYL1.length]+SYL2[(h/31)%SYL2.length]; }
+    public static String placeName(int h){ h&=0x7fffffff; return SYL1[h%SYL1.length]+SYL2[(h/31)%SYL2.length]; }
 
     private Poi makePoi(int rx,int rz){
         boolean origin=rx==0&&rz==0;
