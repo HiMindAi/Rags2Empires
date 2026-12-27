@@ -381,7 +381,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         case World.K_TREE: mo=Models.pick("tree",4,v); if(mo==null) return false; { int cc=f.color!=0?f.color:0x2f7a30+((seed&7)<<8); float H=4.8f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,cc,0x8a8680); } return true;
         case World.K_PINE: mo=Models.pick("pine",3,v); if(mo==null) return false; { boolean snow=f.color==1; float H=6.2f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,snow?0xdfeee8:0x2a6a3c,0x8a8680); } return true;
         case World.K_CACTUS: mo=Models.pick("cactus",2,v); if(mo==null) return false; { float H=2.5f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,0x4a8a3a,0x8a8680); } return true;
-        case World.K_ROCK: mo=Models.pick("rock",4,v); if(mo==null) return false; { float W=(Math.floorMod(v,4)==3?1.5f:2.5f)*s; int sc=f.color!=0?f.color:0x8a8680; m.model(mo,f.x,f.y,f.z,f.rot,W,W*1.2f,W,0x587a44,sc); } return true;
+        case World.K_ROCK: mo=Models.pick("rock",4,v); if(mo==null) return false; { float W=(Defs.mod(v,4)==3?1.5f:2.5f)*s; int sc=f.color!=0?f.color:0x8a8680; m.model(mo,f.x,f.y,f.z,f.rot,W,W*1.2f,W,0x587a44,sc); } return true;
         case World.K_BUSH: mo=Models.pick("bush",3,v); if(mo==null) return false; { float W=2.0f; m.model(mo,f.x,f.y,f.z,f.rot,W,W,W,0x3f8a3a,0x8a8680); } return true;
         case World.K_SHROOM: mo=Models.pick("shroom",3,v); if(mo==null) return false; { float H=2.3f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,f.color!=0?f.color:0xc86a3a,0x8a8680); } return true;
         case World.K_TENT: mo=Models.pick("tent",2,v); if(mo==null) return false; { float H=3.0f*s; m.model(mo,f.x,f.y,f.z,f.rot,H,H,H,f.color,0x8a8680); } return true;

@@ -34,7 +34,9 @@ public class RagsActivity extends Activity implements HudView.Host {
     }
     @Override public void onWindowFocusChanged(boolean f){ super.onWindowFocusChanged(f); if(f) immersive(); }
     @Override protected void onResume(){ super.onResume(); gl.onResume(); immersive(); Sfx.start(); if(pendingImport){ pendingImport=false; syncFromAtlas(); } }
-    @Override protected void onPause(){ saveNow(); Sfx.stop(); gl.onPause(); super.onPause(); }
+    @Override protected void onPause(){ Sfx.stop(); gl.onPause(); super.onPause(); }
+    /** save when the app is really hidden (onPause also fires for the notification shade and dialogs, and saving settles arena fights and sieges) */
+    @Override protected void onStop(){ saveNow(); super.onStop(); }
 
     private File saveFile(){ return new File(getFilesDir(),"rags_save.json"); }
     @Override public boolean hasSave(){ return saveFile().exists(); }

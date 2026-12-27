@@ -2,6 +2,10 @@ package com.ragsempire;
 
 /** Static game definitions: classes, skills, enemies, weapon kinds. */
 public final class Defs {
+    /** non-negative modulo (Math.floorMod needs API 24) */
+    public static int mod(int a,int b){ int r=a%b; return r<0?r+b:r; }
+    public static long mod(long a,long b){ long r=a%b; return r<0?r+b:r; }
+
     private Defs() {}
 
     // ---- skills -------------------------------------------------------

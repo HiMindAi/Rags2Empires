@@ -320,7 +320,7 @@ public final class Folk {
     final HashMap<String,Integer> hbk=new HashMap<>();
     boolean hasActive(Npc n){ for(Active a:act.values()) if(a.q.npc.equals(n.id)) return true; return false; }
     public World.Poi home(Npc n){ World.Poi p=homes.get(n.id);
-        if(n.wander){ int b=(int)(g.time/960f); Integer ob=hbk.get(n.id); if(p!=null&&((ob!=null&&ob==b)||hasActive(n))) return p; ArrayList<World.Poi> c=cands(n); if(!c.isEmpty()){ int idx=(int)Math.floorMod(n.id.hashCode()*31L+b*7919L+g.world.seed,(long)c.size()); World.Poi q=c.get(idx); if(q==p&&c.size()>1) q=c.get((idx+1)%c.size()); p=q; homes.put(n.id,p); hbk.put(n.id,b); } return p; }
+        if(n.wander){ int b=(int)(g.time/960f); Integer ob=hbk.get(n.id); if(p!=null&&((ob!=null&&ob==b)||hasActive(n))) return p; ArrayList<World.Poi> c=cands(n); if(!c.isEmpty()){ int idx=(int)Defs.mod(n.id.hashCode()*31L+b*7919L+g.world.seed,(long)c.size()); World.Poi q=c.get(idx); if(q==p&&c.size()>1) q=c.get((idx+1)%c.size()); p=q; homes.put(n.id,p); hbk.put(n.id,b); } return p; }
         if(p!=null) return p; ArrayList<World.Poi> c=cands(n);
         if(c.isEmpty()){ p=g.world.nearestPoi(0,0,4000); } else { int best=Integer.MAX_VALUE; int start=Math.abs((int)((n.id.hashCode()*31L+g.world.seed)%c.size())); for(int k=0;k<c.size();k++){ World.Poi q=c.get((start+k)%c.size()); int cnt=0; for(World.Poi o:homes.values()) if(o==q) cnt++; if(cnt<best){ best=cnt; p=q; if(cnt==0) break; } } }
         if(p!=null) homes.put(n.id,p); return p; }

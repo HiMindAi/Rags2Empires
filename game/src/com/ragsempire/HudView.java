@@ -89,7 +89,7 @@ public final class HudView extends View {
         txt(c,(int)a.hp+"/"+(int)a.maxhp,x+u(182),y+u(33),10,0xffffff,Paint.Align.RIGHT,true);
         float ry=y+u(60); for(int i=0;i<g.roster.size()&&i<8;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,u(150),u(17),act?0xaa304060:0x88101018,act?0xffffd24a:0x33ffffff);
             txt(c,h.name.split(" ")[0]+" L"+h.level+(h.down?" ✝":"")+(h.team!=a.team?" ⚑":""),x+u(5),ry+u(12.5f),10,h.down?0xff6060:0xffffff); bar(c,x+u(92),ry+u(6),u(54),u(6),h.hp/h.maxhp,0x40d060);
-            Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.active=h; h.hasGoal=false; } }); ry+=u(18.5f); }
+            Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.setActive(h); } }); ry+=u(18.5f); }
         if(screen==S_NONE&&g.delveFloor>0) txt(c,"DELVE · Floor "+g.delveFloor+"/"+Game.DELVE_FLOORS+" · "+g.delveFoes.size()+" foes left",W/2f,u(84),13,0xff80c0ff,Paint.Align.CENTER,true);
         if(screen==S_NONE&&g.arenaWave>0&&!g.command) circleBtn(c,W/2f+u(190),u(78),u(18),"Yield",0x7a3a2a,0,null,null,()->g.yieldArena("You yield the ring."));
         if(screen==S_NONE&&g.arenaWave>0) txt(c,"ARENA · Round "+g.arenaWave+"/3 · "+g.arenaFoes.size()+" foes left",W/2f,u(84),13,0xffff9060,Paint.Align.CENTER,true);
@@ -224,10 +224,10 @@ public final class HudView extends View {
             txt(c,Defs.SLOT[i],x+u(6),y+u(13),10,0x99aabb); if(it!=null){ txt(c,it.name,x+u(6),y+u(27),12,it.color()); txt(c,it.stat(),x+lw-u(6),y+u(27),11,0xffffff,Paint.Align.RIGHT,true); } else txt(c,"— empty —",x+u(6),y+u(27),12,0x777788);
             reg(x,y,lw,u(34),()->{ g.unequip(h,slot); }); y+=u(38); }
         button(c,x,y,lw/2-u(3),u(34),"Use Potion",0xcc802040,()->{ int sv=g.potions; Game.Unit sa=g.active; g.active=h; if(!g.usePotion()) showToast("Can't use"); g.active=sa; });
-        button(c,x+lw/2+u(3),y,lw/2-u(3),u(34),"Make Active",0xcc2a6a4a,()->{ if(!h.down&&!h.dead) { g.active=h; } });
+        button(c,x+lw/2+u(3),y,lw/2-u(3),u(34),"Make Active",0xcc2a6a4a,()->{ if(!h.down&&!h.dead) { g.setActive(h); } });
         // right: inventory list
         float rx=x+lw+u(12),rw=W-rx-u(24); txt(c,"Pack ("+g.inv.size()+"/60) — tap to equip on "+h.name.split(" ")[0],rx,u(66),12,0xffffff);
-        listBegin(u(74)); ArrayList<Item> items=new ArrayList<>(g.inv); items.sort((a,b)->a.slot!=b.slot?a.slot-b.slot:Float.compare(b.power,a.power));
+        listBegin(u(74)); ArrayList<Item> items=new ArrayList<>(g.inv); Collections.sort(items,(a,b)->a.slot!=b.slot?a.slot-b.slot:Float.compare(b.power,a.power));
         float ly=listRect.top-scroll; float rowH=u(38); c.save(); c.clipRect(rx,listRect.top,rx+rw,listRect.bottom);
         for(final Item it:items){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean better=g.betterThanEquipped(h,it); rrect(c,rx,ly,rw,rowH-u(3),0x88202a3a,0x55000000|it.color());
             txt(c,it.name,rx+u(6),ly+u(15),12,it.color()); txt(c,Defs.SLOT[it.slot]+" · ilvl "+it.ilvl+" · "+it.stat()+(better?"  ▲":""),rx+u(6),ly+u(30),10,better?0x80ff80:0xaaaaaa);
@@ -246,7 +246,7 @@ public final class HudView extends View {
             txt(c,h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":"")+(i>0?"   ["+Creed.MOOD[Creed.tier(h.appr)]+"]":""),u(34),ly+u(18),14,0xffffff); txt(c,cl.desc,u(34),ly+u(34),11,0xaaaaaa);
             txt(c,"Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   HP "+(int)h.hp+"/"+(int)h.maxhp+"   Squad "+g.soldierCount(h)+"/"+g.squadCap(h),u(34),ly+u(50),11,0xaaddff);
             bar(c,u(34),ly+u(58),u(160),u(7),h.hp/h.maxhp,0x40d060); { String ql=g.questLine(h); if(ql.length()>0){ if(ql.length()>64) ql=ql.substring(0,63)+"…"; txt(c,ql,u(34),ly+u(86),10,h.qStage>=3?0xffd24a:0xc8e8a0); } }
-            float bx=W-u(24)-u(300); button(c,bx,ly+u(8),u(92),u(30),"Control",0xcc2a6a4a,()->{ if(!h.down) g.active=h; });
+            float bx=W-u(24)-u(300); button(c,bx,ly+u(8),u(92),u(30),"Control",0xcc2a6a4a,()->{ if(!h.down) g.setActive(h); });
             button(c,bx+u(98),ly+u(8),u(98),u(30),"Gear",0xcc3a4a6a,()->{ selHero=idx; open(S_INV); });
             button(c,bx+u(202),ly+u(8),u(98),u(30),"Talents"+(g.talentPoints(h)>0?" ("+g.talentPoints(h)+")":""),g.talentPoints(h)>0?0xcc8a6a1a:0xcc3a4a6a,()->{ selHero=idx; open(S_TAL); });
             final Game.Team pt2=g.playerTeam(); boolean inMine=h.team==pt2; boolean alone=h.team!=null&&h.team.members.size()==1;

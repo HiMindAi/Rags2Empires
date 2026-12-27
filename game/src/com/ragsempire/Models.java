@@ -8,7 +8,7 @@ final class Models {
     static final HashMap<String,Model> ALL=new HashMap<>();
     static Model get(String k){ return ALL.get(k); }
     /** variant lookup, e.g. get("tree",3) -> tree0..tree{n-1}; returns null when absent. */
-    static Model pick(String base,int count,int seed){ return ALL.get(base+Math.floorMod(seed,count)); }
+    static Model pick(String base,int count,int seed){ return ALL.get(base+Defs.mod(seed,count)); }
     static byte[] b64(String in){ int n=in.length(); int pad=in.endsWith("==")?2:in.endsWith("=")?1:0; byte[] o=new byte[n/4*3-pad]; int oi=0,acc=0,bits=0; for(int i=0;i<n;i++){ char c=in.charAt(i); int v=c>='A'&&c<='Z'?c-'A':c>='a'&&c<='z'?c-'a'+26:c>='0'&&c<='9'?c-'0'+52:c=='+'?62:c=='/'?63:-1; if(v<0) continue; acc=(acc<<6)|v; bits+=6; if(bits>=8){ bits-=8; if(oi<o.length) o[oi++]=(byte)((acc>>bits)&0xff); } } return o; }
     static {
         try{ StringBuilder sb=new StringBuilder(); for(String c:ModelData.B64) sb.append(c); byte[] z0=b64(sb.toString()); java.util.zip.Inflater inf=new java.util.zip.Inflater(); inf.setInput(z0); java.io.ByteArrayOutputStream bo=new java.io.ByteArrayOutputStream(z0.length*3); byte[] tmp=new byte[65536]; while(!inf.finished()){ int n=inf.inflate(tmp); if(n==0&&(inf.needsInput()||inf.needsDictionary())) break; bo.write(tmp,0,n); } byte[] d=bo.toByteArray(); int o=0;
