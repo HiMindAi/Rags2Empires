@@ -51,7 +51,8 @@ public final class Game {
     public final Creed creed=new Creed(this); public final Justice justice=new Justice(this); public final Faith faith=new Faith(this); public final Nemesis nemesis=new Nemesis(this); public final Beasts beasts=new Beasts(this); public final Necro necro=new Necro(this); public final Alchemy alch=new Alchemy(this); public final Court court=new Court(this); public final Intrigue intrigue=new Intrigue(this);
     /** permanent world changes made by saga quests */
     public final HashMap<String,Integer> boons=new HashMap<>(); public final int[] lordEpoch=new int[Defs.REALM.length]; public final ArrayList<String> chronicle=new ArrayList<>();
-    public static final String[] BOON_NAME={"","Blessed Spring","Watermill","Hallowed Ground","Iron Seal"},BOON_DESC={"","+15% income","+25% income","+8 contentment","+25% defence"};
+    public static final String[] BOON_NAME={"","Blessed Spring","Watermill","Hallowed Ground","Iron Seal","Apiary","Free Bridge","Toll Bridge"},BOON_DESC={"","+15% income","+25% income","+8 contentment","+25% defence","+20% income","+10% income, +5 contentment","+30% income, -6 contentment"};
+    static final float[] BOON_INC={1f,1.15f,1.25f,1f,1f,1.2f,1.1f,1.3f},BOON_LOY={0f,0f,0f,8f,0f,0f,5f,-6f};
     public int boonOf(World.Poi p){ Integer b=p==null?null:boons.get(p.id); return b==null?0:b; }
     public void chronicle(String s){ chronicle.add("Day "+(int)(time/960f+1f)+": "+s); while(chronicle.size()>60) chronicle.remove(0); } public final Feats feats=new Feats(this); public final Events townEvents=new Events(this); public final Lore lore=new Lore(this); public final Tavern tavern=new Tavern(this); public final Weather weather=new Weather(this); public final Wonders wonders=new Wonders(this); public final Folk folk=new Folk(this);
     public final HashMap<String,ArrayList<Unit>> garrisons=new HashMap<>();
@@ -598,7 +599,7 @@ public final class Game {
         dissentTick(s); auraT+=s; if(auraT>=2.5f){ auraT=0f; if(align>=70f) fx(1,active.x,active.y+0.1f,active.z,0,0,1.8f,1.0f,0xffe070); else if(align<=-70f) fx(1,active.x,active.y+0.1f,active.z,0,0,1.8f,1.0f,0xc02020); }
         if(ownedCount()>0){ float d=Morality.TAX_DRIFT[taxPolicy]/60f*s; if((d>0&&align<60f)||(d<0&&align>-60f)) align=Math.max(-100f,Math.min(100f,align+d)); }
         for(Map.Entry<String,Own> e:owned.entrySet()){ Own o=e.getValue(); World.Poi p=findPoi(e.getKey()); if(p==null) continue;
-            float target=Math.max(0f,Math.min(100f,58f+align*0.22f+Morality.TAX_LOY[taxPolicy]+(o.stock()>0?4f:0f)+(boonOf(p)==3?8f:0f)+modLoy())); float step=0.04f*s; if(o.loy<target) o.loy=Math.min(target,o.loy+step); else o.loy=Math.max(target,o.loy-step);
+            float target=Math.max(0f,Math.min(100f,58f+align*0.22f+Morality.TAX_LOY[taxPolicy]+(o.stock()>0?4f:0f)+BOON_LOY[boonOf(p)]+modLoy())); float step=0.04f*s; if(o.loy<target) o.loy=Math.min(target,o.loy+step); else o.loy=Math.max(target,o.loy-step);
             if(o.loy<25f){ o.riotT+=s; if(o.riotT>=60f){ o.riotT=0f; int lost=0; for(int c=1;c<=3;c++) if(o.troops[c]>0){ o.troops[c]--; lost=1; break; } int g=(int)Math.min(gold*0.03f,400f); gold-=g; o.loy=Math.min(100f,o.loy+8f); say("Riots in "+p.name+": "+g+"g looted"+(lost>0?" and a guard deserts":"")+". Ease the taxes or show mercy."); if(active!=null) snd(Sfx.HORN,p.x,p.z); } } else o.riotT=0f;
             if(o.loy>=80f){ o.volT+=s; if(o.volT>=90f){ o.volT=0f; if(o.stock()<resCap(o)+3){ o.troops[1]++; say("Volunteers rally to your banner in "+p.name+"."); } } } else o.volT=0f; }
         if(!mods.isEmpty()){ for(Iterator<Map.Entry<String,Float>> it=mods.entrySet().iterator();it.hasNext();){ Map.Entry<String,Float> e=it.next(); float rm=e.getValue()-s; if(rm<=0f){ say("The "+Dilemmas.modText(e.getKey())+" has passed."); it.remove(); } else e.setValue(rm); } }
@@ -813,7 +814,7 @@ public final class Game {
         else { if(starving){ starving=false; hungerT=desertT=0; say("The army is fed again."); } }
     }
     float incomeOf(World.Poi p,Own o){ float base=p.type==World.T_TOWN?9:p.type==World.T_VILLAGE?5:p.type==World.T_FORT?7:p.type==World.T_CAMP?3:2;
-        return base*(boonOf(p)==1?1.15f:boonOf(p)==2?1.25f:1f)*(1+0.35f*o.market+0.12f*o.sanctum+0.12f*o.forge)*(1+0.02f*p.level)*(1+(Terrain.GOLD[p.biome]-1f)*0.8f)*(o.special==3?1.55f:1f)*Morality.TAX_GOLD[taxPolicy]*(0.7f+0.5f*o.loy/100f)*modIncomeMul()*(1f+0.05f*pk(Trees.D_TAX)+0.10f*pk(Trees.D_PRINCE))*folk.legacy.mul("income")*townEvents.incomeMul(p.id)*(o.depop>0?0.4f:1f)*feats.incomeMul(); }
+        return base*BOON_INC[boonOf(p)]*(1+0.35f*o.market+0.12f*o.sanctum+0.12f*o.forge)*(1+0.02f*p.level)*(1+(Terrain.GOLD[p.biome]-1f)*0.8f)*(o.special==3?1.55f:1f)*Morality.TAX_GOLD[taxPolicy]*(0.7f+0.5f*o.loy/100f)*modIncomeMul()*(1f+0.05f*pk(Trees.D_TAX)+0.10f*pk(Trees.D_PRINCE))*folk.legacy.mul("income")*townEvents.incomeMul(p.id)*(o.depop>0?0.4f:1f)*feats.incomeMul(); }
     public World.Poi findPoi(String id){ String[] s=id.split(","); return world.poiOfRegion(Integer.parseInt(s[0]),Integer.parseInt(s[1])); }
     public float defenseOf(World.Poi p,Own o){ float d=defenseOf0(p,o); d*=1f+0.08f*pk(Trees.T_MASON); if(boonOf(p)==4) d*=1.25f; d+=o.barracks*28f*0.25f*pk(Trees.T_DRILL); if(mods.containsKey("fortify")) d*=1.5f; return d; }
     public float defenseOf0(World.Poi p,Own o){ float d=25+o.walls*35+o.barracks*28+o.keep*45+p.level*5+o.stock()*(3+p.level)+(o.special==1?70:o.special==2?45:o.special==6?15:0);
