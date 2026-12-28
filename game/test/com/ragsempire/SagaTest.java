@@ -8,7 +8,7 @@ public class SagaTest { static int f=0; static void chk(boolean b,String m){ if(
   for(String n:new String[]{"marn","hakon","ilvane","veyra","grettir","tamsin"}){ chk(Folk.NBY.containsKey(n),"npc "+n); }
   // terraform: marsh drained -> grass in the NPC's region
   { Game g=fresh(21); Folk fk=g.folk; World.Poi p=fk.home(Folk.NBY.get("marn")); chk(p!=null,"marn has a home"); int rx=Wonders.rx(p),rz=Wonders.rz(p); chk(finish(g,"marn2",0),"marn2 drain"); chk(g.world.terraAt(p.x,p.z)==World.B_GRASS,"region is grass now"); chk(!g.chronicle.isEmpty(),"chronicled");
-    Game l=Game.load(g.save()); chk(l!=null&&l.world.terraAt(p.x,p.z)==World.B_GRASS&&l.chronicle.size()==1,"terraform survives save"); }
+    Game l=Game.load(g.save()); chk(l!=null&&l.world.terraAt(p.x,p.z)==World.B_GRASS&&l.chronicle.size()==g.chronicle.size()&&g.chronicle.size()>=1,"terraform survives save"); }
   // other terraform choices
   { Game g=fresh(22); World.Poi p=g.folk.home(Folk.NBY.get("hakon")); chk(finish(g,"hakon2",1),"hakon2"); chk(g.world.terraAt(p.x,p.z)==World.B_VOLCANIC,"ridge burns"); }
   { Game g=fresh(23); World.Poi p=g.folk.home(Folk.NBY.get("ilvane")); chk(finish(g,"ilvane2",1),"ilvane2"); chk(g.world.terraAt(p.x,p.z)==World.B_SNOW,"deeper winter"); }

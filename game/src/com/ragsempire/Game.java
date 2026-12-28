@@ -52,6 +52,8 @@ public final class Game {
     /** permanent world changes made by saga quests */
     public final HashSet<Integer> relics=new HashSet<>();
     /** Roll an unfound relic fitting this item level; null when none are left. */
+    /** Hand over a specific relic as a quest reward; a relic already found is paid out in gold instead. */
+    public Item giveRelic(int i,int lv){ if(i<0||i>=Relics.N) return null; if(relics.contains(i)){ gold+=300+lv*20; say("You already hold "+Relics.name(i)+"; they pay you in gold instead."); return null; } relics.add(i); Item it=Relics.make(rng,i,lv); giveItem(it); say("RELIC AWARDED: "+it.name+"! "+Relics.lore(i)); chronicle("Was given the relic "+it.name+"."); if(active!=null) snd(Sfx.FANFARE,active.x,active.z); return it; }
     public Item rollRelic(int lv){ ArrayList<Integer> c=new ArrayList<>(); for(int i=0;i<Relics.N;i++) if(!relics.contains(i)&&Relics.minLevel(i)<=lv+4) c.add(i); if(c.isEmpty()) return null; int i=c.get(rng.nextInt(c.size())); relics.add(i); Item it=Relics.make(rng,i,lv); giveItem(it); say("RELIC FOUND: "+it.name+"! "+Relics.lore(i)); chronicle("Found the relic "+it.name+"."); if(active!=null) snd(Sfx.FANFARE,active.x,active.z); return it; }
     public final HashMap<String,Integer> boons=new HashMap<>(); public final int[] lordEpoch=new int[Defs.REALM.length]; public final ArrayList<String> chronicle=new ArrayList<>();
     public static final String[] BOON_NAME={"","Blessed Spring","Watermill","Hallowed Ground","Iron Seal","Apiary","Free Bridge","Toll Bridge"},BOON_DESC={"","+15% income","+25% income","+8 contentment","+25% defence","+20% income","+10% income, +5 contentment","+30% income, -6 contentment"};
