@@ -532,6 +532,7 @@ public final class HudView extends View {
         if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }
         for(Folk.Active a:new ArrayList<>(f.act.values())) y=questCard(c,g,a.q,x,y,w,true);
         { ArrayList<String[]> lg=f.legacy.list(); y+=u(4); txt(c,"Legacy of your choices ("+lg.size()+"/"+Legacy.BY.size()+")",x,y+u(14),13,0xffffd24a); y+=u(24); if(lg.isEmpty()){ txt(c,"Decisions you make in story quests leave lasting marks on the world.",x,y+u(10),10,0xff999999); y+=u(20); } for(String[] e:lg){ txt(c,e[1],x+u(4),y+u(11),11,0xffffe08a); y+=u(16); y=wrap(c,e[2],x+u(10),y,w-u(14),9)+u(4); } }
+        if(!g.chronicle.isEmpty()){ y+=u(4); txt(c,"Changes you made to the world ("+g.chronicle.size()+")",x,y+u(14),13,0xffffd24a); y+=u(24); for(int ci=g.chronicle.size()-1;ci>=0;ci--) y=wrap(c,g.chronicle.get(ci),x+u(10),y+u(2),w-u(14),10)+u(4); }
         txt(c,"Companion quests (only that companion can finish them)",x,y+u(14),13,0xffffd24a); y+=u(24); boolean any=false;
         for(Folk.Q q:Folk.QUESTS){ if(!q.npc.startsWith("@")||f.state(q)!=0) continue; if(f.acceptBlock(q)!=null&&!f.joinedHero(q.npc.substring(1))) continue; y=questCard(c,g,q,x,y,w,true); any=true; }
         if(!any){ txt(c,"Recruit the unique companions to unlock their personal quests.",x,y+u(10),10,0xff999999); y+=u(20); }
@@ -986,7 +987,7 @@ public final class HudView extends View {
         final boolean own=g.isOwned(q); txt(c,q.name+(own?" ★":""),bx,y+u(16),15,own?0xffe080:0xffffff); y+=u(22);
         txt(c,World.typeName(q)+" · level "+q.level+" · "+Defs.REALM[g.realmOf(q)]+" · "+Terrain.name(q.biome)+(g.unrestOf(q)>0?" · IN DISORDER":""),bx,y+u(12),11,g.unrestOf(q)>0?0xffffa040:0xaaddff); y+=u(18);
         float bw2=(bw-u(6))/2f;
-        if(own){ final Game.Own o=g.owned.get(q.id); txt(c,"Defense "+(int)g.defenseOf(q,o)+" · Income "+String.format("%.1f",g.incomeOf(q,o))+"/10s",bx,y+u(12),11,0xffd070); y+=u(18);
+        if(own){ final Game.Own o=g.owned.get(q.id); txt(c,"Defense "+(int)g.defenseOf(q,o)+" · Income "+String.format("%.1f",g.incomeOf(q,o))+"/10s",bx,y+u(12),11,0xffd070); y+=u(18); if(g.boonOf(q)>0){ txt(c,Game.BOON_NAME[g.boonOf(q)]+" - "+Game.BOON_DESC[g.boonOf(q)],bx,y+u(12),10,0xff9fe0a0); y+=u(16); }
             txt(c,"Reserve: "+o.troops[1]+" footmen · "+o.troops[2]+" archers · "+o.troops[3]+" mages  (cap "+Game.resCap(o)+")",bx,y+u(12),10,0xffffff); y+=u(20);
             String[] tn={"Footman","Archer","Mage"}; for(int i=0;i<3;i++){ final int cls=i+1; button(c,bx+(i%2)*(bw2+u(6)),y+(i/2)*u(34),bw2,u(30),"Hire "+tn[i]+" "+g.troopCost(q)+"g",g.gold>=g.troopCost(q)?0xcc7a5a1a:0x88444444,()->{ if(!g.recruitTroop(q,cls)) showToast("Reserve full or not enough gold"); }); } y+=u(70);
             button(c,bx,y,bw,u(32),"Form army from reserve ("+o.stock()+")",o.stock()>0?0xcc2a6a4a:0x88444444,()->{ Game.Team a=g.formArmy(q); if(a!=null) selTeam=a.id; else showToast("No troops in reserve"); }); y+=u(36);
