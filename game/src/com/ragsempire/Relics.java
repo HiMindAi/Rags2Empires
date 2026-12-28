@@ -35,6 +35,21 @@ public final class Relics {
         {"Loop of Ten Lives",4,0,16,"Nine are spent. It will not say which one you are on.",Aug.A_DOUBLE,0.08f,Aug.A_LAST,0.15f},
         {"Band of the Forge",4,0,8,"Still warm from the anvil.",Aug.A_MATS,0.35f,Aug.A_ATKSPD,0.08f}};
     public static final int N=R.length;
+    /** Relic sets: wearing 2 or 3 pieces adds bonuses. {name, pieces, 2-piece atom/value pairs, 3-piece atom/value pairs} */
+    static final String[] SET_NAME={"Emberlord","Shadowstep","Warden's Vow","Bloodmoon Pact","Wanderer's Road","Tempest"};
+    static final int[][] SET_PIECES={{7,19,27},{1,13,23},{4,12,16},{10,25,11},{21,18,5},{2,22,26}};
+    static final Object[][] SET_2={{Aug.A_BURN,0.2f},{Aug.A_SNEAKSPD,0.2f},{Aug.A_ARMOR,0.1f},{Aug.A_LIFESTEAL,0.04f},{Aug.A_SPEED,0.08f},{Aug.A_STUN,0.04f}};
+    static final Object[][] SET_3={{Aug.A_AURADMG,0.15f,Aug.A_BLAST,0.2f},{Aug.A_AMBUSH,0.5f,Aug.A_STEALTH,0.3f},{Aug.A_HP,0.25f,Aug.A_BLOCK,0.08f},{Aug.A_KILLHEAL,0.1f,Aug.A_BERSERK,0.2f},{Aug.A_XP,0.15f,Aug.A_SNEAKSPD,0.15f},{Aug.A_CHAIN,0.15f,Aug.A_SLOW,0.2f}};
+    /** Which set (index) a relic belongs to, or -1. */
+    public static int setOf(int legend){ int i=legend-FIRST; if(i<0||i>=N) return -1; for(int s=0;s<SET_PIECES.length;s++) for(int p:SET_PIECES[s]) if(p==i) return s; return -1; }
+    public static int worn(Item[] gear,int set){ int n=0; for(Item it:gear) if(it!=null&&setOf(it.legend)==set) n++; return n; }
+    static void addPairs(float[] am,Object[] pr){ for(int k=0;k+1<pr.length;k+=2) am[(Integer)pr[k]]+=(Float)pr[k+1]; }
+    /** Add the set bonuses earned by the hero's equipped relics. */
+    public static void applySets(float[] am,Item[] gear){ for(int s=0;s<SET_PIECES.length;s++){ int n=worn(gear,s); if(n>=2) addPairs(am,SET_2[s]); if(n>=3) addPairs(am,SET_3[s]); } }
+    static String pairsText(Object[] pr){ StringBuilder b=new StringBuilder(); for(int k=0;k+1<pr.length;k+=2){ if(k>0) b.append(", "); b.append(fmt((Integer)pr[k],(Float)pr[k+1])); } return b.toString(); }
+    public static String setStatus(Item[] gear,int s){ int n=worn(gear,s); return SET_NAME[s]+" "+n+"/3 — "+(n>=2?"[on] ":"")+"2pc: "+pairsText(SET_2[s])+"; "+(n>=3?"[on] ":"")+"3pc: "+pairsText(SET_3[s]); }
+    /** One-line set description for item cards, with progress for the given gear. */
+    public static String setLine(int legend,Item[] gear){ int s=setOf(legend); if(s<0) return ""; int n=gear==null?0:worn(gear,s); return "Set "+SET_NAME[s]+" ("+n+"/3): 2pc "+pairsText(SET_2[s])+"; 3pc "+pairsText(SET_3[s]); }
     /** Unique in-game appearance of a relic or legendary item. m = weapon model (null for armour), s scale, c tint, k tint strength, g glow multiplier, aura = ground glow rgb (0 none). */
     public static final class Look { public final String m; public final float s,k,g; public final int c,aura; Look(String m,float s,int c,float k,float g,int aura){ this.m=m; this.s=s; this.c=c; this.k=k; this.g=g; this.aura=aura; } }
     static final Look[] RL={
