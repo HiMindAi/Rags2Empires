@@ -19,4 +19,8 @@ public class IntrigueTest { static int f=0; static void chk(boolean b,String m){
   for(int i=0;i<300;i++){ Game.Own o=h.owned.get(p.id); o.loy=80f; int c0=h.intrigue.caught; h.intrigue.spyT=0f; h.intrigue.tick(0.1f); if(h.intrigue.caught>c0) catches++; else if(o.loy<80f) loyDrops++; }
   chk(catches>30&&loyDrops>30&&catches+loyDrops==300,"enemy spies caught "+catches+" / succeed "+loyDrops);
   Game q=Game.newGame(14); q.intrigue.ops=10; q.intrigue.caught=5; q.feats.t=5f; q.feats.tick(0.1f); chk(q.feats.done[28]&&q.feats.done[29],"spy feats");
+  Game d=Game.newGame(15); d.gold=5000; d.initRelations(); chk(!d.eligible(36)&&!d.eligible(38)&&d.eligible(35),"spy dilemma eligibility without net");
+  d.intrigue.net[3]=40f; chk(d.eligible(36),"eligible with net"); d.dRealm=3; d.dilemma=36; chk(d.resolveDilemma(2)&&d.intrigue.net[3]==60f,"pay double adds net "+d.intrigue.net[3]);
+  d.dilemma=36; d.dRealm=3; chk(d.resolveDilemma(0)&&d.intrigue.net[3]==40f,"execute cuts net"); d.dilemma=35; d.dRealm=3; chk(d.resolveDilemma(2)&&d.intrigue.intel[3]>=299f&&d.intrigue.net[3]==50f,"defector secrets");
+  chk(d.describeFx(Dilemmas.fx(35,0)).contains("informants"),"describe net: "+d.describeFx(Dilemmas.fx(35,0)));
   System.out.println("IntrigueTest FAILS="+f); } }

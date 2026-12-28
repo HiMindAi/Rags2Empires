@@ -606,9 +606,9 @@ public final class Game {
         if(dilemma<0){ dilemmaT-=s; if(dilemmaT<=0f) tryDilemma(); }
         moralWorldT-=s; if(moralWorldT<=0f) moralWorldEvent(); }
     boolean calmNow(){ return active!=null&&!active.down&&!active.dead&&!command&&!gathering&&!hostileNear(active,40f); }
-    boolean eligible(int id){ if(!Dilemmas.random(id)||id==lastDilemma) return false; switch(Dilemmas.cond(id)){ case 1: return ownedCount()>=1; case 3: return crowned; case 4: return active!=null&&active.level>=5; default: return true; } }
+    boolean eligible(int id){ if(!Dilemmas.random(id)||id==lastDilemma) return false; switch(Dilemmas.cond(id)){ case 1: return ownedCount()>=1; case 3: return crowned; case 4: return active!=null&&active.level>=5; case 5: for(int i=0;i<intrigue.net.length;i++) if(intrigue.net[i]>=10f) return true; return false; default: return true; } }
     void pickRealm(){ initRelations(); World.Poi np=active!=null?world.nearestPoi(active.x,active.z,400f):null; dRealm=np!=null?realmOf(np):rng.nextInt(Defs.REALM.length); }
-    void tryDilemma(){ if(!calmNow()){ dilemmaT=15f; return; } ArrayList<Integer> pool=new ArrayList<>(); for(int id=0;id<Morality.D_COUNT;id++) if(eligible(id)) pool.add(id); if(pool.isEmpty()){ dilemmaT=60f; return; } int id=pool.get(rng.nextInt(pool.size())); pickRealm(); dilemma=id; lastDilemma=id; dilemmaT=0f; if(active!=null) snd(Sfx.HORN,active.x,active.z); }
+    void tryDilemma(){ if(!calmNow()){ dilemmaT=15f; return; } ArrayList<Integer> pool=new ArrayList<>(); for(int id=0;id<Morality.D_COUNT;id++) if(eligible(id)) pool.add(id); if(pool.isEmpty()){ dilemmaT=60f; return; } int id=pool.get(rng.nextInt(pool.size())); pickRealm(); if(Dilemmas.cond(id)==5){ int bi=0; for(int i=1;i<intrigue.net.length;i++) if(intrigue.net[i]>intrigue.net[bi]) bi=i; dRealm=bi; } dilemma=id; lastDilemma=id; dilemmaT=0f; if(active!=null) snd(Sfx.HORN,active.x,active.z); }
     public String dilemmaTitle(int id){ return Dilemmas.title(id); }
     public String dilemmaLabel(int id,int opt){ return Dilemmas.label(id,opt); }
     public String dilemmaText(int id){ return Dilemmas.text(id).replace("%R",Defs.REALM[Math.max(0,Math.min(Defs.REALM.length-1,dRealm))]).replace("%L",lordName(Math.max(0,Math.min(Defs.REALM.length-1,dRealm)))); }
@@ -634,6 +634,7 @@ public final class Game {
                 case "potion": out.add(sgn(n)+" potion"); break; case "xp": out.add("XP"); break; case "item": out.add("+1 item"); break; case "honor": out.add(sgn(n)+(n>0?" honour":" shame")); break; case "loy": out.add("contentment "+sgn(n)); break;
                 case "troops": out.add(sgn(n)+" garrison troops"); break; case "soldiers": out.add("+"+(int)n+" soldiers join you"); break; case "heal": out.add("party healed"); break; case "hurt": out.add("-"+(int)n+"% hero health"); break;
                 case "rel": out.add(realm+" relations "+sgn(n)); break; case "war": out.add("WAR with "+realm); break; case "peace": out.add("peace with "+realm); break; case "ally": out.add("alliance with "+realm+" if they trust you"); break;
+                case "net": out.add(sgn(n)+" informants in "+realm); break; case "intel": out.add("intel on "+realm+" ("+Math.round(n/60f)+" min)"); break;
                 case "tax": out.add(n>0?"harsher taxes":"lighter taxes"); break; case "spawn": out.add("raiders attack ("+(int)n+")"); break; case "hunters": out.add("bounty hunters"); break;
                 case "mod": { int at=a.indexOf('@'); String nm=at<0?a:a.substring(0,at); float sec=at<0?600f:num(a.substring(at+1)); out.add(Dilemmas.modText(nm)+" ("+Math.round(sec/60f)+" min)"); break; }
                 case "flag": { String ft=Dilemmas.flagText(a); if(ft!=null) out.add("permanent: "+ft); break; }
@@ -657,6 +658,7 @@ public final class Game {
                 case "war": if(stance[r]!=ST_VASSAL&&stance[r]!=ST_WAR){ stance[r]=ST_WAR; say(lordName(r)+" of "+Defs.REALM[r]+" declares WAR on you!"); } break;
                 case "peace": if(stance[r]==ST_WAR){ stance[r]=ST_NEUTRAL; rel[r]=Math.max(rel[r],-5); say("Peace with "+Defs.REALM[r]+"."); } break;
                 case "ally": if(stance[r]==ST_NEUTRAL||stance[r]==ST_WAR){ rel[r]=Math.min(100,rel[r]+30); if(rel[r]>=50){ stance[r]=ST_ALLY; say(lordName(r)+" of "+Defs.REALM[r]+" signs an ALLIANCE with you!"); } else say(lordName(r)+" warms to you, but does not yet trust you enough for an alliance."); } break;
+                case "net": intrigue.net[r]=Math.max(0f,Math.min(100f,intrigue.net[r]+n)); break; case "intel": intrigue.intel[r]=Math.max(intrigue.intel[r],n); break;
                 case "tax": setTax(Math.max(0,Math.min(2,taxPolicy+(n>0?1:-1)))); break;
                 case "flag": flags.add(a); break; case "unflag": flags.remove(a); break;
                 case "follow": { int at=a.indexOf('@'); scheduleFollow((int)num(at<0?a:a.substring(0,at)),at<0?600f:num(a.substring(at+1))); break; }

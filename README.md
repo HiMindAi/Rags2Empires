@@ -155,3 +155,4 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - **Saved timers (v146):** arena, delve and alms cooldowns and Dark Altar depopulation timers now survive save/load (they used to reset).
 - **Spy Network (v147):** informants in every rival realm (recruit with gold, they slowly wither); covert ops: Gather Intel (-15% enemy strength for 5 min), Steal from the Treasury, Poison the Wells (weakens lords) - failure burns the network and angers the realm; enemy realms at war send spies to your towns (caught for a bounty, or loyalty drops). Hub button "Spy Network".
 - **Spy feats (v148):** two new feats, Spymaster (10 covert operations) and Counter-Intelligence (catch 5 enemy spies); 30 feats total.
+- **Spymaster encounters (v149):** four new moral dilemmas tied to the spy network (The Defector, The Double Agent, The Poisoned Cup, The Forged Letters) that grant or cost informants and intel; two new effect ops (net, intel).

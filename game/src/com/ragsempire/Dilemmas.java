@@ -62,6 +62,14 @@ final class Dilemmas {
             "Ransom them","gold:150;rel:-5","Release them","honor:3;rel:10","Put them to labour","gold:100;honor:-5;loy:-5;rel:-15"},
         /*34*/ {"The Hanging Tree","A village mob demands to hang a 'traitor' without trial. The man is shouting that he is innocent.",0,true,
             "Demand a fair trial","honor:3","Let them hang him","honor:-4;loy:3","Pardon him outright","honor:1;loy:-2"},
+        /*35*/ {"The Defector","A spymaster of %R steals into your camp at night, offering his network for a price - or for protection.",0,true,
+            "Buy his network","gold:-150;net:25;honor:-1","Send him back in chains","rel:20;honor:2","Take his secrets, then silence him","intel:300;net:10;honor:-3"},
+        /*36*/ {"The Double Agent","Your best informant in %R has begun sending suspiciously perfect reports. Someone is paying him more than you.",5,true,
+            "Execute him","net:-20;honor:-2","Turn him back with gold","gold:-80;intel:300","Pay him double","gold:-120;net:20"},
+        /*37*/ {"The Poisoned Cup","Your cupbearer is seized with a vial of poison stamped with the seal of %R.",3,true,
+            "Torture him for names","intel:300;rel:-10;honor:-4","Quietly execute him","honor:-1","Denounce %R before your court","rel:-30;honor:2;loy:5"},
+        /*38*/ {"The Forged Letters","Letters bearing your seal appear in %R, urging its people to rebel. Someone is framing you.",5,true,
+            "Send envoys to explain","gold:-100;rel:15","Forge some of your own","gold:-80;rel:-15;intel:200","Do nothing","rel:-20"},
     };
     static final int COUNT=FIRST+NEW.length;
     static Object[] row(int id){ return NEW[id-FIRST]; }
