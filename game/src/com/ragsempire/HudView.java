@@ -225,6 +225,7 @@ public final class HudView extends View {
             txt(c,Defs.SLOT[i],x+u(6),y+u(13),10,0x99aabb); if(it!=null){ txt(c,it.name,x+u(6),y+u(27),12,it.color()); txt(c,it.stat(),x+lw-u(6),y+u(27),11,0xffffff,Paint.Align.RIGHT,true); } else txt(c,"— empty —",x+u(6),y+u(27),12,0x777788);
             reg(x,y,lw,u(34),()->{ g.unequip(h,slot); }); y+=u(38); }
         for(int ss=0;ss<Relics.SET_NAME.length;ss++) if(Relics.worn(h.gear,ss)>0) y=wrap(c,Relics.setStatus(h.gear,ss),x,y,lw,10)+u(3);
+        if(Relics.legendsWorn(h.gear)>0) y=wrap(c,Relics.collectionLine(h.gear),x,y,lw,10)+u(3);
         button(c,x,y,lw/2-u(3),u(34),"Use Potion",0xcc802040,()->{ int sv=g.potions; Game.Unit sa=g.active; g.active=h; if(!g.usePotion()) showToast("Can't use"); g.active=sa; });
         button(c,x+lw/2+u(3),y,lw/2-u(3),u(34),"Make Active",0xcc2a6a4a,()->{ if(!h.down&&!h.dead) { g.setActive(h); } });
         // right: inventory list

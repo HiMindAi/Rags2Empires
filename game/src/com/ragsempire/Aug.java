@@ -86,6 +86,7 @@ public final class Aug {
             if(it.legend>=Relics.FIRST){ Relics.apply(am,it.legend); continue; }
             switch(it.legend){ case 1: am[A_TAKEN]+=0.12f; break; case 2: am[A_DMG]+=0.25f; break; case 3: am[A_SPEED]+=0.15f; break; case 4: am[A_LIFESTEAL]+=0.05f; break; case 5: am[A_REGEN]+=0.015f; am[A_XP]+=0.15f; break; default: am[A_BURN]+=0.35f; } }
         if(u.kind==0){ boolean any=false; for(Item it:u.gear) if(it!=null&&Relics.setOf(it.legend)>=0) any=true; if(any){ if(am==null) am=new float[NA]; Relics.applySets(am,u.gear); } }
+        if(u.kind==0&&Relics.legendsWorn(u.gear)>=2){ if(am==null) am=new float[NA]; Relics.applyCollection(am,u.gear); }
         if(u.kind==0&&u.tal[7]>0){ if(am==null) am=new float[NA]; am[SIG_ATOM[u.cls%SIG_ATOM.length]]+=sigVal(u.cls,u.tal[7]); }
         u.am=am==null?ZERO:am; }
 }

@@ -18,6 +18,12 @@ public class SetTest { static int f=0; static void chk(boolean b,String m){ if(!
   chk(Math.abs(ad3-own3AD-0.15f)<1e-4,"3pc aura dmg bonus");
   h.gear[4]=null; Aug.apply(h); chk(Math.abs(h.am[Aug.A_AURADMG]-ad2)<1e-4,"bonus lost when piece removed");
   chk(Relics.setStatus(h.gear,0).contains("2/3")&&Relics.setStatus(h.gear,0).contains("[on] 2pc"),"status text "+Relics.setStatus(h.gear,0));
+  { Game g2=Game.newGame(62); Game.Unit h2=g2.active; Aug.apply(h2); float d0=h2.am[Aug.A_DMG],x0=h2.am[Aug.A_XP];
+    Item a1=Item.gen(r,12,2,5); a1.legend=1; h2.gear[2]=a1; Aug.apply(h2); float d1=h2.am[Aug.A_DMG]; float x1=h2.am[Aug.A_XP];
+    Item a2=Item.gen(r,12,0,5); a2.legend=2; h2.gear[0]=a2; Aug.apply(h2); float d2=h2.am[Aug.A_DMG];
+    chk(Math.abs((d2-d1)-(0.25f+0.05f))<1e-4,"2 legends: own +0.25 dmg plus 0.05 collection, got "+(d2-d1)); chk(Math.abs(h2.am[Aug.A_XP]-x1)<1e-4,"no 3pc yet");
+    Item a3=Item.gen(r,12,4,5); a3.legend=4; h2.gear[4]=a3; Aug.apply(h2); chk(h2.am[Aug.A_XP]>=x1+0.1f-1e-4,"3 legends add xp");
+    chk(Relics.legendsWorn(h2.gear)==3&&Relics.collectionLine(h2.gear).contains("3/5"),"line "+Relics.collectionLine(h2.gear)); }
   Game l=Game.load(g.save()); chk(l!=null,"saves");
   System.out.println("FAILS="+f); }
 }

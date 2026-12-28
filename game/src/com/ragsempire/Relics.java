@@ -48,6 +48,11 @@ public final class Relics {
     public static void applySets(float[] am,Item[] gear){ for(int s=0;s<SET_PIECES.length;s++){ int n=worn(gear,s); if(n>=2) addPairs(am,SET_2[s]); if(n>=3) addPairs(am,SET_3[s]); } }
     static String pairsText(Object[] pr){ StringBuilder b=new StringBuilder(); for(int k=0;k+1<pr.length;k+=2){ if(k>0) b.append(", "); b.append(fmt((Integer)pr[k],(Float)pr[k+1])); } return b.toString(); }
     public static String setStatus(Item[] gear,int s){ int n=worn(gear,s); return SET_NAME[s]+" "+n+"/3 — "+(n>=2?"[on] ":"")+"2pc: "+pairsText(SET_2[s])+"; "+(n>=3?"[on] ":"")+"3pc: "+pairsText(SET_3[s]); }
+    /** The six legendary forge items form a collection: more worn at once, bigger bonuses. {atom,value,...} per tier 2..5 */
+    static final Object[][] COLL={{Aug.A_DMG,0.05f,Aug.A_HP,0.08f},{Aug.A_XP,0.1f,Aug.A_ARMOR,0.05f},{Aug.A_DODGE,0.04f,Aug.A_SPEED,0.06f},{Aug.A_DOUBLE,0.05f}};
+    public static int legendsWorn(Item[] gear){ int n=0; for(Item it:gear) if(it!=null&&it.legend>=1&&it.legend<FIRST) n++; return n; }
+    public static void applyCollection(float[] am,Item[] gear){ int n=legendsWorn(gear); for(int t=0;t<COLL.length&&t+2<=n;t++) addPairs(am,COLL[t]); }
+    public static String collectionLine(Item[] gear){ int n=legendsWorn(gear); StringBuilder b=new StringBuilder("Forged Legends "+n+"/5 - "); for(int t=0;t<COLL.length;t++){ if(t>0) b.append("; "); b.append(t+2).append("pc ").append(n>=t+2?"[on] ":"").append(pairsText(COLL[t])); } return b.toString(); }
     /** One-line set description for item cards, with progress for the given gear. */
     public static String setLine(int legend,Item[] gear){ int s=setOf(legend); if(s<0) return ""; int n=gear==null?0:worn(gear,s); return "Set "+SET_NAME[s]+" ("+n+"/3): 2pc "+pairsText(SET_2[s])+"; 3pc "+pairsText(SET_3[s]); }
     /** Unique in-game appearance of a relic or legendary item. m = weapon model (null for armour), s scale, c tint, k tint strength, g glow multiplier, aura = ground glow rgb (0 none). */
