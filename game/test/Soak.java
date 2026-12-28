@@ -21,7 +21,7 @@ public class Soak {
       Random r=new Random(seed*977L); Game g=Game.newGame(seed*31L); g.gold=300000;
       World.Poi home=g.world.poiOfRegion(0,0); g.claimByGold(home);
       for(int step=0;step<900;step++){
-        int act=r.nextInt(27); Game.Team any=g.teams.get(r.nextInt(g.teams.size()));
+        int act=r.nextInt(30); Game.Team any=g.teams.get(r.nextInt(g.teams.size()));
         try{
         switch(act){
           case 0: g.command=r.nextBoolean(); break;
@@ -51,6 +51,9 @@ public class Soak {
           case 24: if(!g.owned.isEmpty()){ World.Poi p=g.findPoi(new ArrayList<>(g.owned.keySet()).get(r.nextInt(g.owned.size()))); if(p!=null){ int k=r.nextInt(4); if(k==0) g.necro.buildAltar(p); else if(k==1) g.necro.convertGarrison(p); else if(k==2) g.necro.convertCitizens(p); else g.necro.riteOfBones(p); } } break;
           case 25: { Game.Unit h=g.roster.get(r.nextInt(g.roster.size())); g.necro.rip(h); g.necro.shift(h); break; }
           case 26: g.necro.witchHunters(); break;
+          case 27: g.intrigue.recruit(r.nextInt(Defs.REALM.length)); break;
+          case 28: g.intrigue.run(r.nextInt(Defs.REALM.length),r.nextInt(Intrigue.N_OPS)); break;
+          case 29: g.gold+=500; break;
           default: break; }
         g.inX=r.nextFloat()-0.5f; g.inZ=r.nextFloat()-0.5f; g.attackHeld=r.nextInt(4)==0;
         int n=40+r.nextInt(120); for(int i=0;i<n;i++){ g.update(0.05f); if((i&15)==0) for(int q=0;q<4;q++) g.mat[q]=Math.max(g.mat[q],200); } totalSteps+=n;

@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -201,6 +201,7 @@ public final class HudView extends View {
         case S_NECRO: drawNecro(c,g); break;
         case S_ALCH: drawAlch(c,g); break;
         case S_COURT: drawCourt(c,g); break;
+        case S_SPY: drawSpy(c,g); break;
         case S_FEATS: drawFeats(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
@@ -387,6 +388,16 @@ public final class HudView extends View {
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         y=wrap(c,ft.count()+" of "+Feats.NAME.length+" feats earned: permanent +"+ft.count()+"% income.",x,y+u(6),w,12)+u(6);
         for(int i=0;i<Feats.NAME.length;i++){ float hh=u(46); if(vis(y,hh)){ boolean d=ft.done[i]; rrect(c,x,y,w,hh,d?0x55406020:0x44303a40,d?0xffffd24a:0x44ffffff); txt(c,(d?"[x] ":"[ ] ")+Feats.NAME[i],x+u(10),y+u(18),13,d?0xffffe0a0:0xffd0d0d0); txt(c,Feats.DESC[i],x+u(10),y+u(36),10,0xffb0b0b0); if(!d) bar(c,x+w-u(190),y+u(14),u(170),u(10),ft.progress(i)/(float)ft.need(i),0xff6a9a4a); else txt(c,"done",x+w-u(60),y+u(24),11,0xffffe0a0); } y+=hh+u(4); }
+        y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
+    }
+    void drawSpy(Canvas c,Game g){
+        final Intrigue in=g.intrigue; panel(c,"Spy Network",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL));
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        y=wrap(c,"Informants in rival realms feed your agents. Gold "+g.gold+".  Operations: "+in.ops+" · enemy spies caught: "+in.caught+". Allies and vassals cannot be spied on. Networks slowly wither.",x,y+u(6),w,11)+u(6);
+        for(int i=0;i<Defs.REALM.length;i++){ final int r=i; float hh=u(112); if(vis(y,hh)){ rrect(c,x,y,w,hh,0x44303a40,0x44ffffff);
+            txt(c,Defs.REALM[r]+" - "+Game.ST_NAME[g.stance[r]],x+u(10),y+u(20),14,0xffffe0a0); txt(c,"Informants "+(int)in.net[r]+"/100"+(in.intel[r]>0?"  ·  Intel "+(int)in.intel[r]+"s":"")+(in.opCd[r]>0?"  ·  Lying low "+(int)in.opCd[r]+"s":""),x+u(10),y+u(40),10,0xffc8d0d8);
+            final String rb=in.recruitBlock(r); button(c,x+w-u(170),y+u(8),u(160),u(28),"Recruit "+in.recruitCost(r)+"g",rb==null?0xcc2a6a4a:0x88444444,()->{ String b=in.recruitBlock(r); if(b!=null) showToast(b); else in.recruit(r); });
+            float bw3=(w-u(20)-u(12))/3f; for(int k=0;k<Intrigue.N_OPS;k++){ final int kk=k; String ob=in.opBlock(r,k); button(c,x+u(10)+k*(bw3+u(6)),y+u(56),bw3,u(46),Intrigue.OP[k]+" "+in.opCost(k)+"g",ob==null?0xcc7a2a3a:0x88444444,()->{ String b=in.opBlock(r,kk); if(b!=null) showToast(b); else in.run(r,kk); }); } } y+=hh+u(6); }
         y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
     }
     void drawCourt(Canvas c,Game g){
@@ -985,6 +996,7 @@ public final class HudView extends View {
             { final int hl=o.homes; final int hc=g.homesCost(q); button(c,bx,y,bw,u(30),"Civilian Homes "+hl+"/6 · "+hc+"g, "+Game.costText(g.homesMat(q))+(hl>=6?" (max)":""),hl<6&&g.gold>=hc&&g.canPay(g.homesMat(q))?0xcc2a6a4a:0x88444444,()->{ if(!g.buildHomes(q)) showToast("Not enough gold or materials"); }); y+=u(34); }
             button(c,bx,y,bw,u(30),"Feats - "+g.feats.count()+" of "+Feats.NAME.length+" earned",0xcc7a6a2a,()->open(S_FEATS)); y+=u(34);
             if(g.empire){ button(c,bx,y,bw,u(30),"Imperial Court - issue decrees",0xcc7a5a1a,()->open(S_COURT)); y+=u(34); }
+            button(c,bx,y,bw,u(30),"Spy Network - informants, intel, sabotage",0xcc4a3a6a,()->open(S_SPY)); y+=u(34);
             button(c,bx,y,bw,u(30),"Alchemy - brew potions, oils, flasks",0xcc2a7a6a,()->open(S_ALCH)); y+=u(34);
             if(g.necro.hasRes()||g.necro.hasSkin()){ button(c,bx,y,bw,u(30),"Necromancy - undead "+g.necro.undeadTotal()+"/"+g.necro.cap()+(o.altar>0?" · Dark Altar":""),0xcc5a2a7a,()->{ hubPoi=q; open(S_NECRO); }); y+=u(34); }
             if(g.beasts.bestPoints()>0||!g.beasts.list.isEmpty()){ button(c,bx,y,bw,u(30),"Beasts - Vet "+o.vet+" · Pen "+o.pen+" · Breeder "+o.breeder+" · Training "+o.trainer,0xcc3a7a4a,()->{ hubPoi=q; open(S_BEAST); }); y+=u(34); }
