@@ -203,13 +203,13 @@ public final class Renderer implements GLSurfaceView.Renderer {
             else if(u.guard>0){ clip=Anim.BLOCK; ph=(float)(clock/am.duration(Anim.BLOCK)); }
             else if(moving){ clip=u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
             else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))+seed; } }
-        Item arm=u.gear[2]; int torso=arm!=null?arm.matColor():c.color; float tk=arm!=null?0.55f:0.18f;
-        int legT=u.gear[3]!=null?u.gear[3].matColor():0xffffff; float lk=u.gear[3]!=null?0.5f:0f; int helm=u.gear[1]!=null?u.gear[1].matColor():0xffffff; float hk=u.gear[1]!=null?0.4f:0f;
+        Item arm=u.gear[2]; int torso=arm!=null?arm.matColor():c.color; float tk=arm!=null?0.55f:0.18f; Relics.Look lb=arm!=null?Relics.look(arm.legend):null; if(lb!=null){ torso=lb.c; tk=lb.k; }
+        int legT=u.gear[3]!=null?u.gear[3].matColor():0xffffff; float lk=u.gear[3]!=null?0.5f:0f; int helm=u.gear[1]!=null?u.gear[1].matColor():0xffffff; float hk=u.gear[1]!=null?0.4f:0f; Relics.Look lhm=u.gear[1]!=null?Relics.look(u.gear[1].legend):null; if(lhm!=null){ helm=lhm.c; hk=lhm.k; } Relics.Look lft=u.gear[3]!=null?Relics.look(u.gear[3].legend):null; if(lft!=null){ legT=lft.c; lk=lft.k; }
         for(int i=0;i<16;i++) ptint[i]=0xffffff;
         for(int p=0;p<roles.length()&&p<16;p++){ switch(roles.charAt(p)){ case '0': ptint[p]=mixCol(0xffffff,legT,lk); break; case '1': ptint[p]=mixCol(0xffffff,torso,tk); break; case '2': ptint[p]=mixCol(0xffffff,torso,tk*0.6f); break; case '3': ptint[p]=mixCol(0xffffff,helm,hk); break; default: break; } }
         float h=1.5f; usePt=true; boolean ok=drawAnim(key,clip,ph,h,0f,0xffffff,flash,0f); usePt=false; if(!ok) return false;
-        int wc=w!=null?w.matColor():0xffffff; float wr=w!=null&&w.rarity>=3?1.5f:1f; float wm_=flash*wr; float wk=w!=null?0.3f:0f; boolean knightish=key.equals("kk_knight"); int rar=w!=null?w.rarity:0; int vh=Math.abs(u.name!=null?u.name.hashCode():0);
-        switch(wt){ case 5: drawSlot(key,false,"k_crossbow_1handed",h,0f,wc,wk,wm_,1f,0f); break;
+        int wc=w!=null?w.matColor():0xffffff; float wr=w!=null&&w.rarity>=3?1.5f:1f; float wm_=flash*wr; float wk=w!=null?0.3f:0f; boolean knightish=key.equals("kk_knight"); int rar=w!=null?w.rarity:0; int vh=Math.abs(u.name!=null?u.name.hashCode():0); Relics.Look lw=w!=null?Relics.look(w.legend):null;
+        if(lw!=null&&lw.m!=null&&Models.get(lw.m)!=null){ drawSlot(key,false,lw.m,h,0f,lw.c,lw.k,flash*lw.g,lw.s,0f); if(wt==4) drawSlot(key,true,lw.m,h,0f,lw.c,lw.k,flash*lw.g,lw.s,0f); } else switch(wt){ case 5: drawSlot(key,false,"k_crossbow_1handed",h,0f,wc,wk,wm_,1f,0f); break;
             case 6: drawSlot(key,false,"k_staff",h,0f,w!=null?w.color():0xffffff,w!=null?0.5f:0f,flash*1.3f,1f,0f); break;
             case 4: { int dv=(System.identityHashCode(u)>>>5)&1; String dk=rar>=2&&Models.get("qw_dagger")!=null?(dv==0?"qw_dagger":"qw_dagger_2"):"k_dagger"; float ds=dk.startsWith("qw")?0.45f:1f; drawSlot(key,false,dk,h,0f,wc,wk*0.6f,wm_,ds,0f); drawSlot(key,true,dk,h,0f,wc,wk*0.6f,wm_,ds,0f); } break;
             case 3: if(rar>=2&&Models.get("qw_spear")!=null) drawSlot(key,false,"qw_spear",h,0f,wc,0.15f,wm_,0.32f,0f); else drawSlot(key,false,"w_spear",h,0f,wc,0.25f,wm_,2.8f,0.25f); break;
@@ -345,7 +345,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             for(Game.Proj p:g.projs){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,p.x,p.y,p.z); Matrix.scaleM(model,0,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.18f,p.type==3?0.55f:0.5f); Matrix.rotateM(model,0,(float)Math.toDegrees(Math.atan2(p.vx,p.vz)),0,1,0); drawTint(cube,model,p.color,1.5f,1f); }
             GLES20.glDepthMask(false);
             bind(disc);
-            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.foeLike()?0.5f*u.fc().scale*1.1f:0.55f); if(u.undead) aura(u.x,u.y,u.z,0.95f*(u.foeLike()?u.fc().scale:1f),0.2f,0.95f,0.45f,0.30f); else if(u.beast) aura(u.x,u.y,u.z,0.9f*u.fc().scale,1f,0.8f,0.25f,0.26f); else if(u.kind==0&&u.fcls>=0) aura(u.x,u.y,u.z,1.0f*u.fc().scale,1f,0.55f,0.15f,0.30f); } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
+            for(Game.Unit u:g.units){ if(u.dead) continue; shadow(u.x,u.y,u.z,u.foeLike()?0.5f*u.fc().scale*1.1f:0.55f); if(u.undead) aura(u.x,u.y,u.z,0.95f*(u.foeLike()?u.fc().scale:1f),0.2f,0.95f,0.45f,0.30f); else if(u.beast) aura(u.x,u.y,u.z,0.9f*u.fc().scale,1f,0.8f,0.25f,0.26f); else if(u.kind==0&&u.fcls>=0) aura(u.x,u.y,u.z,1.0f*u.fc().scale,1f,0.55f,0.15f,0.30f); else if(u.kind==0){ int ac=Relics.auraOf(u.gear); if(ac!=0) aura(u.x,u.y,u.z,0.95f,(ac>>16&255)/255f,(ac>>8&255)/255f,(ac&255)/255f,0.26f); } } for(Game.Unit fu:g.folk.figures(camX,camZ,110f)) shadow(fu.x,fu.y,fu.z,0.55f);
             // water
             drawWater(world);
             // fx rings

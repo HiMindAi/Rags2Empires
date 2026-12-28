@@ -35,6 +35,48 @@ public final class Relics {
         {"Loop of Ten Lives",4,0,16,"Nine are spent. It will not say which one you are on.",Aug.A_DOUBLE,0.08f,Aug.A_LAST,0.15f},
         {"Band of the Forge",4,0,8,"Still warm from the anvil.",Aug.A_MATS,0.35f,Aug.A_ATKSPD,0.08f}};
     public static final int N=R.length;
+    /** Unique in-game appearance of a relic or legendary item. m = weapon model (null for armour), s scale, c tint, k tint strength, g glow multiplier, aura = ground glow rgb (0 none). */
+    public static final class Look { public final String m; public final float s,k,g; public final int c,aura; Look(String m,float s,int c,float k,float g,int aura){ this.m=m; this.s=s; this.c=c; this.k=k; this.g=g; this.aura=aura; } }
+    static final Look[] RL={
+        new Look("qw_sword_golden",0.29f,0xffe9a0,0.35f,1.9f,0xffd870),
+        new Look("qw_dagger_2",0.45f,0x2a2a3a,0.7f,1f,0),
+        new Look("qw_spear",0.32f,0x80c8ff,0.6f,2f,0x70b8ff),
+        new Look("qw_axe_double",0.26f,0xd8d0b8,0.6f,1f,0),
+        new Look("qw_hammer_small",0.3f,0xd0a060,0.45f,1.3f,0),
+        new Look("k_crossbow_1handed",1f,0x405060,0.7f,1.3f,0),
+        new Look("k_staff",1f,0x70b050,0.85f,1.9f,0x60c040),
+        new Look("qw_claymore",0.24f,0xff6a20,0.6f,2.1f,0xff6a20),
+        new Look("qw_axe",0.28f,0x9ee0ff,0.7f,1.8f,0x9ee0ff),
+        new Look("qw_spear",0.4f,0x601020,0.7f,1.6f,0),
+        new Look("qw_dagger",0.45f,0x58d070,0.7f,1.6f,0x40d060),
+        new Look(null,1f,0x8a6a20,0.7f,1f,0),
+        new Look(null,1f,0xd89a30,0.7f,1f,0),
+        new Look(null,1f,0x1a1a28,0.8f,1f,0),
+        new Look(null,1f,0x6aa0ff,0.7f,1f,0x6aa0ff),
+        new Look(null,1f,0xffd830,0.8f,1f,0),
+        new Look(null,1f,0xc8d0e0,0.85f,1f,0),
+        new Look(null,1f,0xff5a1a,0.85f,1f,0xff7020),
+        new Look(null,1f,0x8a7a68,0.85f,1f,0),
+        new Look(null,1f,0x501810,0.85f,1f,0xff4010),
+        new Look(null,1f,0xfff0b0,0.85f,1f,0xffe890),
+        new Look(null,1f,0x6a4a28,0.85f,1f,0),
+        new Look(null,1f,0x4a78c8,0.85f,1f,0),
+        new Look(null,1f,0x22222a,0.85f,1f,0),
+        new Look(null,1f,0xffd840,0f,1f,0xffd840),
+        new Look(null,1f,0xc01830,0f,1f,0xc01830),
+        new Look(null,1f,0x60e0a0,0f,1f,0x60e0a0),
+        new Look(null,1f,0xff8830,0f,1f,0xff8830)};
+    static final Look[] LL={
+        new Look(null,1f,0xa8e0ff,0.85f,1f,0x9ee0ff),
+        new Look("qw_sword_big",0.24f,0xf0e060,0.55f,1.9f,0xf0e060),
+        new Look(null,1f,0xe8d8f8,0.85f,1f,0),
+        new Look(null,1f,0xe0b020,0f,1f,0xe0b020),
+        new Look(null,1f,0xffc860,0.7f,1f,0xffd080),
+        new Look(null,1f,0xe05a20,0.85f,1f,0xff6020)};
+    /** Appearance for an item's legend code, or null for ordinary gear. */
+    public static Look look(int legend){ if(legend>=1&&legend<FIRST) return legend-1<LL.length?LL[legend-1]:null; int i=legend-FIRST; return i>=0&&i<RL.length?RL[i]:null; }
+    /** Ground-aura colour of the hero's equipped uniques (0 if none). */
+    public static int auraOf(Item[] gear){ int[] ord={2,1,0,4,3}; for(int s:ord){ Item it=gear[s]; if(it==null) continue; Look l=look(it.legend); if(l!=null&&l.aura!=0) return l.aura; } return 0; }
     public static String name(int i){ return (String)R[i][0]; }
     public static String lore(int i){ return (String)R[i][4]; }
     public static int slot(int i){ return (Integer)R[i][1]; }
