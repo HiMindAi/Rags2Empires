@@ -26,7 +26,7 @@ public final class Item {
     }
     public static final int MAX_PLUS=10;
     public void tag(){ name=name.replaceAll(" \\[\\+\\d+\\]$",""); if(plus>0) name=name+" [+"+plus+"]"; }
-    public int color(){ return Defs.RARITY_COLOR[rarity]; }
+    public int color(){ if(legend>0){ Relics.Look l=Relics.look(legend); if(l!=null) return l.c; } return Defs.RARITY_COLOR[rarity]; }
     public int matColor(){ return Defs.MATERIAL_COLOR[Math.min(Defs.MATERIAL.length-1,ilvl/6)]; }
     public String stat(){ return (slot==0?String.format("%.0f dmg",power):slot==4?String.format("+%.0f%% dmg",power*0.8f):String.format("%.0f armor",power))+(legend>0?" · "+(legend<Relics.FIRST?Defs.LEG_EFFECT[legend-1]:Relics.effect(legend)):"")+(res>0?String.format(" · %d%% %s res",(int)(resv*100),RES_NAME[res]):""); }
 

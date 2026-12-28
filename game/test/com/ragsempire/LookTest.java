@@ -14,5 +14,5 @@ public class LookTest {
         ck(Relics.look(0)==null&&Relics.look(Relics.FIRST+Relics.N)==null&&Relics.look(99)==null,"no look for plain");
         Item[] g=new Item[5]; ck(Relics.auraOf(g)==0,"no aura bare");
         Item it=Relics.make(new Random(3),17,20); g[2]=it; ck(Relics.auraOf(g)==0xff7020,"phoenix aura "+Integer.toHexString(Relics.auraOf(g)));
-        System.out.println("models="+models+" missingInHeadless="+missing+" FAILS="+fails); }
+        ck(Relics.make(new Random(1),0,20).color()==0xffe9a0&&Item.gen(new Random(1),5,0,2).color()==Defs.RARITY_COLOR[2],"name colour"); System.out.println("models="+models+" missingInHeadless="+missing+" FAILS="+fails); }
 }
