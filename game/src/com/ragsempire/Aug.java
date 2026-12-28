@@ -83,6 +83,7 @@ public final class Aug {
     }
     public static String tierName(int k){ return k<LEGACY?"Legendary":TIER[k]==0?"Rare":TIER[k]==1?"Epic":"Mythic"; }
     public static void apply(Game.Unit u){ float[] am=null; for(int s=0;s<2;s++){ int k=u.aug[s]; if(k>=LEGACY&&k<N){ if(am==null) am=new float[NA]; for(int i=0;i<ATOMS[k].length;i++) am[ATOMS[k][i]]+=VALS[k][i]; } } if(u.kind==0) for(int g=0;g<5;g++){ Item it=u.gear[g]; if(it==null||it.legend<=0) continue; if(am==null) am=new float[NA];
+            if(it.legend>=Relics.FIRST){ Relics.apply(am,it.legend); continue; }
             switch(it.legend){ case 1: am[A_TAKEN]+=0.12f; break; case 2: am[A_DMG]+=0.25f; break; case 3: am[A_SPEED]+=0.15f; break; case 4: am[A_LIFESTEAL]+=0.05f; break; case 5: am[A_REGEN]+=0.015f; am[A_XP]+=0.15f; break; default: am[A_BURN]+=0.35f; } }
         if(u.kind==0&&u.tal[7]>0){ if(am==null) am=new float[NA]; am[SIG_ATOM[u.cls%SIG_ATOM.length]]+=sigVal(u.cls,u.tal[7]); }
         u.am=am==null?ZERO:am; }
