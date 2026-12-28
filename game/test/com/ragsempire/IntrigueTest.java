@@ -18,4 +18,5 @@ public class IntrigueTest { static int f=0; static void chk(boolean b,String m){
   Game h=Game.newGame(13); h.gold=0; World.Poi p=h.world.nearestPoi(h.active.x,h.active.z,400f); h.owned.put(p.id,new Game.Own()); h.stance[2]=Game.ST_WAR; int loyDrops=0,catches=0;
   for(int i=0;i<300;i++){ Game.Own o=h.owned.get(p.id); o.loy=80f; int c0=h.intrigue.caught; h.intrigue.spyT=0f; h.intrigue.tick(0.1f); if(h.intrigue.caught>c0) catches++; else if(o.loy<80f) loyDrops++; }
   chk(catches>30&&loyDrops>30&&catches+loyDrops==300,"enemy spies caught "+catches+" / succeed "+loyDrops);
+  Game q=Game.newGame(14); q.intrigue.ops=10; q.intrigue.caught=5; q.feats.t=5f; q.feats.tick(0.1f); chk(q.feats.done[28]&&q.feats.done[29],"spy feats");
   System.out.println("IntrigueTest FAILS="+f); } }

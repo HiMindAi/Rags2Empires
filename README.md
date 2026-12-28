@@ -154,3 +154,4 @@ Only CC0 or similarly permissive assets are used. No CC-BY-SA assets are include
 - **Save safety net (v145):** saves keep the previous file as a backup; an unreadable save is restored from it (or set aside as rags_save.bad) instead of being silently overwritten by a new game; write failures are logged.
 - **Saved timers (v146):** arena, delve and alms cooldowns and Dark Altar depopulation timers now survive save/load (they used to reset).
 - **Spy Network (v147):** informants in every rival realm (recruit with gold, they slowly wither); covert ops: Gather Intel (-15% enemy strength for 5 min), Steal from the Treasury, Poison the Wells (weakens lords) - failure burns the network and angers the realm; enemy realms at war send spies to your towns (caught for a bounty, or loyalty drops). Hub button "Spy Network".
+- **Spy feats (v148):** two new feats, Spymaster (10 covert operations) and Counter-Intelligence (catch 5 enemy spies); 30 feats total.
