@@ -4,10 +4,10 @@ import org.json.*;
 
 /** Wanderer's Trials: personal feats of the lone hero. Each completed trial pays out and permanently strengthens the hero you play. */
 public final class Trials {
-    public static final String[] NAME={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathon","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Last Stand","Trailblazer","Deep Delver","Champion Slayer"};
-    public static final String[] DESC={"Defeat 25 foes with no ally within 30 paces.","Defeat 10 foes in a row without taking a scratch.","Defeat 3 bosses.","Defeat 15 foes after dark.","Walk 15000 paces on foot.","Defeat 5 foes within 10 seconds.","Defeat 20 wild beasts.","Defeat 3 wyverns.","Defeat 20 undead.","Defeat 5 foes 4 or more levels above you.","Defeat 10 foes while below 30% health.","Explore 400 tiles of the world.","Reach depth 10 of the endless descent.","Slay 5 wandering champions."};
-    public static final int[] NEED={25,10,3,15,15000,5,20,3,20,5,10,400,10,5};
-    public static final int[] TIER={1,2,2,1,2,2,1,3,1,3,3,2,3,3};
+    public static final String[] NAME={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathon","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Last Stand","Trailblazer","Deep Delver","Champion Slayer","Treasure Hunter"};
+    public static final String[] DESC={"Defeat 25 foes with no ally within 30 paces.","Defeat 10 foes in a row without taking a scratch.","Defeat 3 bosses.","Defeat 15 foes after dark.","Walk 15000 paces on foot.","Defeat 5 foes within 10 seconds.","Defeat 20 wild beasts.","Defeat 3 wyverns.","Defeat 20 undead.","Defeat 5 foes 4 or more levels above you.","Defeat 10 foes while below 30% health.","Explore 400 tiles of the world.","Reach depth 10 of the endless descent.","Slay 5 wandering champions.","Unearth 5 hidden hoards."};
+    public static final int[] NEED={25,10,3,15,15000,5,20,3,20,5,10,400,10,5,5};
+    public static final int[] TIER={1,2,2,1,2,2,1,3,1,3,3,2,3,3,2};
     public static final int N=NAME.length;
     final Game g; public final float[] prog=new float[N]; public final boolean[] done=new boolean[N];
     float lastHp=-1f,lastX,lastZ; boolean haveXZ; int streak; final ArrayList<Float> recent=new ArrayList<>();
@@ -25,6 +25,7 @@ public final class Trials {
         g.say("TRIAL COMPLETE: "+NAME[i]+"! +"+gold+" gold, and your hero grows stronger (+1.5% damage and health)."); if(a!=null){ g.snd(Sfx.FANFARE,a.x,a.z); g.floatText(a.x,a.y+3f,a.z,"TRIAL: "+NAME[i],0xffffe080); }
         if(TIER[i]>=3&&g.rng.nextFloat()<0.6f) g.rollRelic(lv); g.chronicle("Completed the trial "+NAME[i]+"."); if(a!=null){ float f=a.maxhp>0?a.hp/a.maxhp:1f; Aug.apply(a); overlay(a); a.maxhp=g.computeMaxHp(a); a.hp=Math.max(1f,a.maxhp*f); } }
     public void onChampion(){ bump(13,1); }
+    public void onTreasure(){ bump(14,1); }
     /** Called for every foe death with the unit that struck the killing blow. */
     public void onKill(Game.Unit killer,Game.Unit t){ Game.Unit a=g.active; if(a==null||killer!=a||t.kind!=2) return;
         boolean alone=true; for(Game.Unit u:g.units) if(u!=a&&!u.dead&&(u.kind==1||u.kind==0||u.kind==3)&&Game.dist2xz(u.x,u.z,a.x,a.z)<30f*30f){ alone=false; break; }

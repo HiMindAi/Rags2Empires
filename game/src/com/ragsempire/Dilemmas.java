@@ -71,7 +71,7 @@ final class Dilemmas {
         /*38*/ {"The Forged Letters","Letters bearing your seal appear in %R, urging its people to rebel. Someone is framing you.",5,true,
             "Send envoys to explain","gold:-100;rel:15","Forge some of your own","gold:-80;rel:-15;intel:200","Do nothing","rel:-20"},
         /*39*/ {"The Dying Adventurer","A knight lies beside the road, bleeding out. He presses a battered pack into your hands and tries to speak.",6,true,
-            "Tend his wounds","heal;honor:3;xp:30","Take the pack and go","item:3;honor:-3","Bury him with his sword","honor:2;xp:20;relic:35"},
+            "Tend his wounds","heal;honor:3;xp:30","Take the pack and go","item:3;honor:-3","Bury him with his sword","honor:2;xp:20;relic:35;map:40"},
         /*40*/ {"The Crossroads Gambler","A hooded stranger rattles a cup of knucklebones at a lonely crossroads. 'Care to wager, traveller?'",6,true,
             "Play for a purse","wager:55","Play for something stranger","wager:35;relic:15","Decline politely","honor:1"},
         /*41*/ {"The Highway Duel","A veteran swordsman blocks the road in full armour and demands a duel for the right to pass.",6,true,
@@ -83,7 +83,7 @@ final class Dilemmas {
         /*44*/ {"The Fey Crossroads","Lights dance at a crossroads that was not there yesterday. A soft voice offers a wish in exchange for a memory.",6,true,
             "Wish for strength","mod:blessing@900;honor:-1","Wish for fortune","wager:60;relic:10","Walk away","honor:1"},
         /*45*/ {"The Abandoned Camp","A smouldering camp, packs strewn about, no owners in sight. They may return, or may not.",6,true,
-            "Search it carefully","item:2;gold:60","Take everything and burn it","item:3;gold:100;honor:-2","Leave it be","honor:1"},
+            "Search it carefully","item:2;gold:60;map:35","Take everything and burn it","item:3;gold:100;honor:-2;map:15","Leave it be","honor:1"},
         /*46*/ {"The Peddler's Curse","A bankrupt peddler offers his last treasure, an old trinket he swears is cursed, and begs you to buy it.",6,true,
             "Buy it","gold:-120;relic:40","Pay him generously","gold:-250;honor:2;relic:75","Refuse","honor:0"},
     };
