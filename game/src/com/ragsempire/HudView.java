@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -172,8 +172,8 @@ public final class HudView extends View {
               "'Unciv Empire' (Menu) opens the full Unciv strategy game with your realm exported: settlements, gold and learning carry in; tap Resume. Results are paid out when you come back."};
             float hy=u(70); for(String s:t){ hy=wrap(c,s,u(30),hy,W-u(60),13)+u(8); } break;
         case S_PAUSE: panel(c,"Menu",true); { float bw=u(240),bh=u(40),x0=W/2-bw-u(6),y0=u(60),x=x0,y=y0;
-            String[] names={"Resume","Inventory & Gear","Party & Squads","Kingdom","Diplomacy","Conscience","Resources & Trade","Augments","Save Game","Unciv Empire (grand strategy)","Main Menu"};
-            for(int i=0;i<names.length;i++){ final int k=i; button(c,x,y,bw,bh,names[i],0xcc2a3a5a,()->{ switch(k){ case 0: open(S_NONE); break; case 1: selHero=g.roster.indexOf(g.active); open(S_INV); break; case 2: open(S_PARTY); break; case 3: open(S_KING); break; case 4: open(S_DIPLO); break; case 5: open(S_MORAL); break; case 6: open(S_RES); break; case 7: augConfirm=-1; open(S_AUG); break; case 8: host.saveNow(); showToast("Game saved"); break; case 9: host.saveNow(); host.launchAtlas(); break; case 10: host.saveNow(); host.toTitle(); break; } }); y+=bh+u(7); if(k==5){ x=x0+bw+u(12); y=y0; } } } break;
+            String[] names={"Resume","Inventory & Gear","Party & Squads","Kingdom","Diplomacy","Conscience","Resources & Trade","Augments","Save Game","Unciv Empire (grand strategy)","Main Menu","Camp & Cook"};
+            for(int i=0;i<names.length;i++){ final int k=i; button(c,x,y,bw,bh,names[i],0xcc2a3a5a,()->{ switch(k){ case 0: open(S_NONE); break; case 1: selHero=g.roster.indexOf(g.active); open(S_INV); break; case 2: open(S_PARTY); break; case 3: open(S_KING); break; case 4: open(S_DIPLO); break; case 5: open(S_MORAL); break; case 6: open(S_RES); break; case 7: augConfirm=-1; open(S_AUG); break; case 8: host.saveNow(); showToast("Game saved"); break; case 9: host.saveNow(); host.launchAtlas(); break; case 10: host.saveNow(); host.toTitle(); break; case 11: open(S_FIRE); break; } }); y+=bh+u(7); if(k==5){ x=x0+bw+u(12); y=y0; } } } break;
         case S_INV: drawInv(c,g); break;
         case S_PARTY: drawParty(c,g); break;
         case S_KING: drawKing(c,g); break;
@@ -203,6 +203,7 @@ public final class HudView extends View {
         case S_COURT: drawCourt(c,g); break;
         case S_SPY: drawSpy(c,g); break;
         case S_TRIALS: drawTrials(c,g); break;
+        case S_FIRE: drawFire(c,g); break;
         case S_FEATS: drawFeats(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
@@ -403,6 +404,17 @@ public final class HudView extends View {
         y=wrap(c,tr.count()+" of "+Trials.N+" trials passed. Each one pays gold and XP and permanently adds +1.5% damage and health to the hero you play. Hard trials may also grant a relic.",x,y+u(6),w,12)+u(6);
         for(int i=0;i<Trials.N;i++){ float hh=u(50); if(vis(y,hh)){ boolean d=tr.done[i]; rrect(c,x,y,w,hh,d?0x55406020:0x44303a40,d?0xffffd24a:0x44ffffff); txt(c,(d?"[x] ":"[ ] ")+Trials.NAME[i]+"  "+"*****".substring(0,Trials.TIER[i]),x+u(10),y+u(18),13,d?0xffffe0a0:0xffd0d0d0); txt(c,Trials.DESC[i],x+u(10),y+u(38),10,0xffb0b0b0); if(!d){ bar(c,x+w-u(190),y+u(14),u(170),u(10),tr.prog[i]/(float)Trials.NEED[i],0xff6a9a4a); txt(c,(int)tr.prog[i]+"/"+Trials.NEED[i],x+w-u(190),y+u(36),10,0xffb0b0b0); } else txt(c,"passed",x+w-u(70),y+u(28),11,0xffffe0a0); } y+=hh+u(4); }
         y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
+    }
+    void drawFire(Canvas c,Game g){
+        final Camp cp=g.camp; panel(c,"Camp",true); button(c,W-u(280),u(14),u(170),u(32),"Back",0xcc3a4a6a,()->open(S_PAUSE));
+        float x=u(40),w=Math.min(W-u(80),u(560)),y=u(70);
+        y=wrap(c,"Rest by a fire anywhere in the wild: your party heals, companions grow closer, and you can cook a meal that strengthens everyone for 15 minutes. The fire burns for two minutes and goes out if you wander off or enemies come.",x,y,w,12)+u(10);
+        if(cp.active) txt(c,"Camp burning: "+(int)cp.t+"s left",x,y+u(14),14,0xffffb060); else { String b=cp.block(); txt(c,b==null?"You can make camp here.":b,x,y+u(14),14,b==null?0xffa0ffa0:0xffffa0a0); }
+        y+=u(28);
+        if(!cp.active){ final boolean can=cp.block()==null; button(c,x,y,w,u(38),"Make camp here",can?0xcc8a4a1a:0x88444444,()->{ if(cp.start()) open(S_NONE); else showToast(cp.block()); }); y+=u(48); }
+        else { button(c,x,y,w,u(34),"Put out the fire and move on",0xcc5a3a3a,()->{ cp.end("You put out the fire."); }); y+=u(44); }
+        txt(c,"Cooking  (food: "+(int)g.mat[0]+")"+(cp.mealT>0?"   Current meal: "+Camp.MEAL[cp.meal]+" ("+(int)(cp.mealT/60)+"m left)":""),x,y+u(14),13,0xffffe0a0); y+=u(26);
+        for(int k=0;k<Camp.MEAL.length;k++){ final int kk=k; final boolean can=cp.canCook(k); button(c,x,y,w,u(36),Camp.MEAL[k]+" - "+Camp.MEAL_DESC[k]+"  (cost "+Camp.COOK_FOOD[k]+" food)",can?0xcc3a6a3a:0x88444444,()->{ if(!cp.cook(kk)) showToast(cp.active?"Not enough food":"Light a fire first"); }); y+=u(42); }
     }
     void drawSpy(Canvas c,Game g){
         final Intrigue in=g.intrigue; panel(c,"Spy Network",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL));

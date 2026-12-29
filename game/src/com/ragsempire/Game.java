@@ -48,7 +48,7 @@ public final class Game {
     public final ArrayList<Proj> projs=new ArrayList<>(); public final ArrayList<Fx> fxs=new ArrayList<>(); public final ArrayList<FText> texts=new ArrayList<>();
     public final ArrayList<Item> inv=new ArrayList<>();
     public final HashMap<String,Own> owned=new HashMap<>(); public final HashSet<String> cleared=new HashSet<>(), hostile=new HashSet<>();
-    public final Bonds bonds=new Bonds(this); public final Champions champs=new Champions(this); public final Trials trials=new Trials(this); public final Creed creed=new Creed(this); public final Justice justice=new Justice(this); public final Faith faith=new Faith(this); public final Nemesis nemesis=new Nemesis(this); public final Beasts beasts=new Beasts(this); public final Necro necro=new Necro(this); public final Alchemy alch=new Alchemy(this); public final Court court=new Court(this); public final Intrigue intrigue=new Intrigue(this);
+    public final Bonds bonds=new Bonds(this); public final Champions champs=new Champions(this); public final Camp camp=new Camp(this); public final Trials trials=new Trials(this); public final Creed creed=new Creed(this); public final Justice justice=new Justice(this); public final Faith faith=new Faith(this); public final Nemesis nemesis=new Nemesis(this); public final Beasts beasts=new Beasts(this); public final Necro necro=new Necro(this); public final Alchemy alch=new Alchemy(this); public final Court court=new Court(this); public final Intrigue intrigue=new Intrigue(this);
     /** permanent world changes made by saga quests */
     public final HashSet<Integer> relics=new HashSet<>();
     /** Roll an unfound relic fitting this item level; null when none are left. */
@@ -983,7 +983,7 @@ public final class Game {
         if(u.poison>0){ u.poison-=dt; hurt(null,u,u.poisonDps*dt,0x60c040,false); if(u.dead) return; }
         augStatus(u,dt); if(u.dead) return; combatTick(u,dt); if(u.dead) return;
         if(u.kind==0&&u.lastDmgT>5f&&u.hp<u.maxhp) u.hp=Math.min(u.maxhp,u.hp+u.maxhp*0.01f*dt);
-        if(u.kind==0){ u.amT-=dt; if(u.amT<=0){ u.amT=1f; Aug.apply(u); bonds.overlay(u); trials.overlay(u); } }
+        if(u.kind==0){ u.amT-=dt; if(u.amT<=0){ u.amT=1f; Aug.apply(u); bonds.overlay(u); trials.overlay(u); camp.overlay(u); } }
         if(u.stun>0) return;
         if(u.kind==2) aiEnemy(u,dt); else aiAlly(u,dt);
         float h=world.height(u.x,u.z); u.y+=(h-u.y)*Math.min(1,dt*14);
