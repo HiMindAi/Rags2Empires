@@ -354,8 +354,9 @@ public final class Game {
     void deepReward(){ int f=delveFloor; int lv=delveLv()+f/2; if(f>deepBest){ deepBest=f; chronicle("Reached depth "+f+" of the endless descent."); } int gg=(int)(35*lv*(1+0.15f*Math.min(f,20))*3); gold+=gg; addXp(active,(long)(10L*lv*Math.min(f,30)));
         String extra=""; if(f%5==0){ Item it=Item.gen(rng,lv+4,rng.nextInt(5),Math.min(5,3+f/10)); giveItem(it); extra=" and "+it.name; if(rng.nextFloat()<0.25f) rollRelic(lv); if(rng.nextFloat()<0.5f) lore.grantTome(Math.max(1,Math.min(4,1+f/6)),"tome"); }
         else if(rng.nextFloat()<0.35f){ Item it=Item.gen(rng,lv+2,rng.nextInt(5),2+rng.nextInt(2)); giveItem(it); extra=" and "+it.name; }
+        if(f%5==0&&rng.nextFloat()<0.5f) treasure.give("found in the depths");
         say("Depth "+f+" cleared: "+gg+" gold"+extra+"."); }
-    void delveReward(){ if(delveDeep&&delveFloor>DELVE_FLOORS){ deepReward(); return; } if(delveFloor>=5) sea.onDelve(); if(rng.nextFloat()<Math.min(0.4f,0.07f*delveFloor)) lore.grantTome(Math.max(1,Math.min(4,1+delveFloor/2+Math.max(1,active.level)/15)),"tome"); int f=delveFloor; int lv=delveLv(); int gg=(int)(35*lv*f*(1+0.15f*f)); gold+=gg; addXp(active,(long)(8L*lv*f));
+    void delveReward(){ if(delveDeep&&delveFloor>DELVE_FLOORS){ deepReward(); return; } if(delveFloor>=5){ sea.onDelve(); if(rng.nextFloat()<0.35f) treasure.give("found in the guardian's vault"); } if(rng.nextFloat()<Math.min(0.4f,0.07f*delveFloor)) lore.grantTome(Math.max(1,Math.min(4,1+delveFloor/2+Math.max(1,active.level)/15)),"tome"); int f=delveFloor; int lv=delveLv(); int gg=(int)(35*lv*f*(1+0.15f*f)); gold+=gg; addXp(active,(long)(8L*lv*f));
         if(f==3||f==5||f==4){ Item it=Item.gen(rng,lv+f,rng.nextInt(5),f==5?4:f==4?3:2+rng.nextInt(2)); giveItem(it); say("Floor "+f+" cleared: "+gg+" gold and "+it.name+"."); }
         else say("Floor "+f+" cleared: "+gg+" gold.");
         if(f==4){ potions+=2; giveMat(new float[]{0,0,10+4*lv,10+4*lv}); say("The vault holds potions and ore!"); }
@@ -801,6 +802,9 @@ public final class Game {
     public float[] yieldOf0(World.Poi p,Own o){ float[] y=new float[4]; float k=TYPE_SCALE[Math.min(4,p.type)]*(1+0.3f*o.workshop)*(1+0.03f*p.level)*(1f+routeBonus(p.id)); for(int i=0;i<4;i++) y[i]=YF[p.biome][i]*k*(i==0?1.6f:1f); if(o.special==4) y[0]*=1.7f; else if(o.special==6){ y[3]*=1.5f; y[2]*=1.3f; } if(mods.containsKey("famine")) y[0]*=0.6f; if(mods.containsKey("harvest")) y[0]*=1.4f; return y; }
     public int matCap(){ int c=300+80*ownedCount(); for(Own o:owned.values()) c+=120*o.keep; return (int)(c*(1f+0.15f*pk(Trees.T_GRANARY))); }
     static final int[][] MC={{0,10,25,0},{10,25,0,10},{0,20,10,0},{0,15,40,25},{0,30,20,15}};
+    public static final int MAP_PRICE=150;
+    /** Buy a treasure map from a local cartographer. */
+    public boolean buyMap(){ if(treasure.maps.size()>=Treasure.MAX){ say("You cannot carry more maps."); return false; } if(gold<MAP_PRICE){ say("A map costs "+MAP_PRICE+" gold."); return false; } if(!treasure.give("bought from a cartographer")) return false; gold-=MAP_PRICE; return true; }
     public int[] matCost(int kind,int lv){ int[] c=new int[4]; double m=Math.pow(1.5,lv); for(int i=0;i<4;i++) c[i]=(int)Math.round(MC[kind][i]*m); return c; }
     public String matText(int[] c){ StringBuilder b=new StringBuilder(); for(int i=0;i<4;i++) if(c[i]>0){ if(b.length()>0) b.append(", "); b.append(c[i]).append(' ').append(MAT_NAME[i].toLowerCase()); } return b.toString(); }
     public boolean canPay(int[] c){ for(int i=0;i<4;i++) if(mat[i]+0.001f<c[i]) return false; return true; }

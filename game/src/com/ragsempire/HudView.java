@@ -1025,6 +1025,7 @@ public final class HudView extends View {
             button(c,bx,y,bw,u(30),"Feats - "+g.feats.count()+" of "+Feats.NAME.length+" earned",0xcc7a6a2a,()->open(S_FEATS)); y+=u(34);
             if(g.empire){ button(c,bx,y,bw,u(30),"Imperial Court - issue decrees",0xcc7a5a1a,()->open(S_COURT)); y+=u(34); }
             button(c,bx,y,bw,u(30),"Spy Network - informants, intel, sabotage",0xcc4a3a6a,()->open(S_SPY)); y+=u(34);
+            button(c,bx,y,bw,u(30),"Buy a treasure map - "+Game.MAP_PRICE+" gold ("+g.treasure.maps.size()+"/"+Treasure.MAX+" held)",g.treasure.maps.size()<Treasure.MAX&&g.gold>=Game.MAP_PRICE?0xcc6a4a1a:0x88444444,()->{ if(g.buyMap()) showToast("Treasure map bought"); }); y+=u(34);
             button(c,bx,y,bw,u(30),"Wanderer's Trials - "+g.trials.count()+" of "+Trials.N+" passed",0xcc6a5a2a,()->open(S_TRIALS)); y+=u(34);
             button(c,bx,y,bw,u(30),"Alchemy - brew potions, oils, flasks",0xcc2a7a6a,()->open(S_ALCH)); y+=u(34);
             if(g.necro.hasRes()||g.necro.hasSkin()){ button(c,bx,y,bw,u(30),"Necromancy - undead "+g.necro.undeadTotal()+"/"+g.necro.cap()+(o.altar>0?" · Dark Altar":""),0xcc5a2a7a,()->{ hubPoi=q; open(S_NECRO); }); y+=u(34); }

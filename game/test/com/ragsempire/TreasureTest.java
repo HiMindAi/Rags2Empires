@@ -20,4 +20,6 @@ public class TreasureTest { static int f=0; static void chk(boolean b,String m){
   Game tr=Game.newGame(144); for(int i=0;i<5;i++) tr.trials.onTreasure(); chk(tr.trials.done[14],"treasure hunter trial");
   // save/load keeps maps (guardian state resets)
   Game l=Game.load(h.save()); chk(l!=null&&l.treasure.maps.size()==1&&Math.abs(l.treasure.maps.get(0).x-hm.x)<0.01f&&l.treasure.maps.get(0).state==0,"saved maps");
+  { Game b=Game.newGame(150); b.gold=100; chk(!b.buyMap()&&b.treasure.maps.isEmpty()&&b.gold==100,"cannot afford"); b.gold=1000; chk(b.buyMap()&&b.treasure.maps.size()==1&&b.gold==1000-Game.MAP_PRICE,"bought"); b.buyMap(); b.buyMap(); int g1=b.gold; chk(!b.buyMap()&&b.gold==g1&&b.treasure.maps.size()==3,"pack full costs nothing");
+    int vault=0; for(int i=0;i<200;i++){ Game d=Game.newGame(600+i); d.active.level=6; d.delvePoi=d.world.poiOfRegion(0,0); d.delveFloor=5; d.delveReward(); if(d.treasure.maps.size()==1) vault++; } chk(vault>40&&vault<110,"vault map chance ~35%: "+vault); }
   System.out.println("FAILS="+f); } }
