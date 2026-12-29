@@ -4,10 +4,10 @@ import org.json.*;
 
 /** Wanderer's Trials: personal feats of the lone hero. Each completed trial pays out and permanently strengthens the hero you play. */
 public final class Trials {
-    public static final String[] NAME={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathon","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Last Stand","Trailblazer"};
-    public static final String[] DESC={"Defeat 25 foes with no ally within 30 paces.","Defeat 10 foes in a row without taking a scratch.","Defeat 3 bosses.","Defeat 15 foes after dark.","Walk 15000 paces on foot.","Defeat 5 foes within 10 seconds.","Defeat 20 wild beasts.","Defeat 3 wyverns.","Defeat 20 undead.","Defeat 5 foes 4 or more levels above you.","Defeat 10 foes while below 30% health.","Explore 400 tiles of the world."};
-    public static final int[] NEED={25,10,3,15,15000,5,20,3,20,5,10,400};
-    public static final int[] TIER={1,2,2,1,2,2,1,3,1,3,3,2};
+    public static final String[] NAME={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathon","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Last Stand","Trailblazer","Deep Delver"};
+    public static final String[] DESC={"Defeat 25 foes with no ally within 30 paces.","Defeat 10 foes in a row without taking a scratch.","Defeat 3 bosses.","Defeat 15 foes after dark.","Walk 15000 paces on foot.","Defeat 5 foes within 10 seconds.","Defeat 20 wild beasts.","Defeat 3 wyverns.","Defeat 20 undead.","Defeat 5 foes 4 or more levels above you.","Defeat 10 foes while below 30% health.","Explore 400 tiles of the world.","Reach depth 10 of the endless descent."};
+    public static final int[] NEED={25,10,3,15,15000,5,20,3,20,5,10,400,10};
+    public static final int[] TIER={1,2,2,1,2,2,1,3,1,3,3,2,3};
     public static final int N=NAME.length;
     final Game g; public final float[] prog=new float[N]; public final boolean[] done=new boolean[N];
     float lastHp=-1f,lastX,lastZ; boolean haveXZ; int streak; final ArrayList<Float> recent=new ArrayList<>();
@@ -34,7 +34,7 @@ public final class Trials {
     public void tick(float dt){ Game.Unit a=g.active; if(a==null||a.dead) return;
         if(lastHp>=0f&&a.hp<lastHp-0.01f) streak=0; lastHp=a.hp;
         if(haveXZ&&!a.riding){ float d=(float)Math.sqrt(Game.dist2xz(a.x,a.z,lastX,lastZ)); if(d<8f) bump(4,d); } lastX=a.x; lastZ=a.z; haveXZ=true;
-        best(11,g.explored.size()); }
+        best(11,g.explored.size()); best(12,g.deepBest); }
     public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONArray p=new JSONArray(),d=new JSONArray(); for(int i=0;i<N;i++){ p.put((double)prog[i]); d.put(done[i]); } o.put("p",p); o.put("d",d); }catch(Exception e){} return o; }
     public void load(JSONObject o){ Arrays.fill(prog,0f); Arrays.fill(done,false); streak=0; recent.clear(); lastHp=-1f; haveXZ=false; if(o==null) return; JSONArray p=o.optJSONArray("p"),d=o.optJSONArray("d"); for(int i=0;i<N;i++){ if(p!=null&&i<p.length()) prog[i]=(float)p.optDouble(i,0); if(d!=null&&i<d.length()) done[i]=d.optBoolean(i); } }
 }
