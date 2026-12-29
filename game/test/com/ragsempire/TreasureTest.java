@@ -22,4 +22,9 @@ public class TreasureTest { static int f=0; static void chk(boolean b,String m){
   Game l=Game.load(h.save()); chk(l!=null&&l.treasure.maps.size()==1&&Math.abs(l.treasure.maps.get(0).x-hm.x)<0.01f&&l.treasure.maps.get(0).state==0,"saved maps");
   { Game b=Game.newGame(150); b.gold=100; chk(!b.buyMap()&&b.treasure.maps.isEmpty()&&b.gold==100,"cannot afford"); b.gold=1000; chk(b.buyMap()&&b.treasure.maps.size()==1&&b.gold==1000-Game.MAP_PRICE,"bought"); b.buyMap(); b.buyMap(); int g1=b.gold; chk(!b.buyMap()&&b.gold==g1&&b.treasure.maps.size()==3,"pack full costs nothing");
     int vault=0; for(int i=0;i<200;i++){ Game d=Game.newGame(600+i); d.active.level=6; d.delvePoi=d.world.poiOfRegion(0,0); d.delveFloor=5; d.delveReward(); if(d.treasure.maps.size()==1) vault++; } chk(vault>40&&vault<110,"vault map chance ~35%: "+vault); }
+  { int cr=0; boolean good=true; Game game=null; for(int i=0;i<60;i++){ game=Game.newGame(700+i); game.active.level=5; game.treasure.give("x"); Treasure.Map mm=game.treasure.maps.isEmpty()?null:game.treasure.maps.get(0); if(mm!=null&&mm.clue!=null){ cr++; String hl=game.treasure.hudLine(); good&=hl.startsWith("Cryptic map: From ")&&mm.clue.contains("paces"); } }
+    chk(cr>8&&cr<40,"about a third are cryptic: "+cr); chk(good,"cryptic hud line shows clue");
+    Game cg=null; for(int i=0;i<200&&cg==null;i++){ Game q=Game.newGame(800+i); q.active.level=5; q.treasure.give("x"); if(!q.treasure.maps.isEmpty()&&q.treasure.maps.get(0).clue!=null) cg=q; }
+    chk(cg!=null,"found a cryptic map to test"); if(cg!=null){ Treasure.Map cm=cg.treasure.maps.get(0); String clue=cm.clue; cg.active.x=cm.x+100f; cg.active.z=cm.z; chk(!cg.treasure.hudLine().startsWith("Cryptic")&&cg.treasure.hudLine().contains("paces"),"clue gives way to distance when close");
+      Game rl=Game.load(cg.save()); chk(rl!=null&&rl.treasure.maps.size()==1&&clue.equals(rl.treasure.maps.get(0).clue),"clue saved"); } }
   System.out.println("FAILS="+f); } }
