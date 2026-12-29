@@ -617,7 +617,7 @@ public final class Game {
         if(dilemma<0){ dilemmaT-=s; if(dilemmaT<=0f) tryDilemma(); }
         moralWorldT-=s; if(moralWorldT<=0f) moralWorldEvent(); }
     boolean calmNow(){ return active!=null&&!active.down&&!active.dead&&!command&&!gathering&&!hostileNear(active,40f); }
-    boolean eligible(int id){ if(!Dilemmas.random(id)||id==lastDilemma) return false; switch(Dilemmas.cond(id)){ case 1: return ownedCount()>=1; case 3: return crowned; case 4: return active!=null&&active.level>=5; case 5: for(int i=0;i<intrigue.net.length;i++) if(intrigue.net[i]>=10f) return true; return false; default: return true; } }
+    boolean eligible(int id){ if(!Dilemmas.random(id)||id==lastDilemma) return false; switch(Dilemmas.cond(id)){ case 1: return ownedCount()>=1; case 3: return crowned; case 4: return active!=null&&active.level>=5; case 6: return active!=null&&active.level>=2; case 5: for(int i=0;i<intrigue.net.length;i++) if(intrigue.net[i]>=10f) return true; return false; default: return true; } }
     void pickRealm(){ initRelations(); World.Poi np=active!=null?world.nearestPoi(active.x,active.z,400f):null; dRealm=np!=null?realmOf(np):rng.nextInt(Defs.REALM.length); }
     void tryDilemma(){ if(!calmNow()){ dilemmaT=15f; return; } ArrayList<Integer> pool=new ArrayList<>(); for(int id=0;id<Morality.D_COUNT;id++) if(eligible(id)) pool.add(id); if(pool.isEmpty()){ dilemmaT=60f; return; } int id=pool.get(rng.nextInt(pool.size())); pickRealm(); if(Dilemmas.cond(id)==5){ int bi=0; for(int i=1;i<intrigue.net.length;i++) if(intrigue.net[i]>intrigue.net[bi]) bi=i; dRealm=bi; } dilemma=id; lastDilemma=id; dilemmaT=0f; if(active!=null) snd(Sfx.HORN,active.x,active.z); }
     public String dilemmaTitle(int id){ return Dilemmas.title(id); }
@@ -642,7 +642,7 @@ public final class Game {
     public String describeFx(String dsl){ if(dsl==null||dsl.isEmpty()) return "Nothing happens"; float gs=fxGoldScale(),ms=fxMatScale(); String realm=Defs.REALM[Math.max(0,Math.min(Defs.REALM.length-1,dRealm))]; ArrayList<String> out=new ArrayList<>(); boolean later=false;
         for(String op:dsl.split(";")){ if(op.isEmpty()) continue; int ci=op.indexOf(':'); String k=ci<0?op:op.substring(0,ci),a=ci<0?"":op.substring(ci+1); float n=num(a);
             switch(k){ case "gold": out.add(sgn((int)(n*gs))+"g"); break; case "food": out.add(sgn((int)(n*ms))+" food"); break; case "timber": out.add(sgn((int)(n*ms))+" timber"); break; case "stone": out.add(sgn((int)(n*ms))+" stone"); break; case "iron": out.add(sgn((int)(n*ms))+" iron"); break;
-                case "potion": out.add(sgn(n)+" potion"); break; case "xp": out.add("XP"); break; case "item": out.add("+1 item"); break; case "honor": out.add(sgn(n)+(n>0?" honour":" shame")); break; case "loy": out.add("contentment "+sgn(n)); break;
+                case "potion": out.add(sgn(n)+" potion"); break; case "xp": out.add("XP"); break; case "item": out.add("+1 item"); break; case "relic": out.add((int)n+"% chance of a relic"); break; case "wager": out.add((int)n+"% to win gold, else lose some"); break; case "honor": out.add(sgn(n)+(n>0?" honour":" shame")); break; case "loy": out.add("contentment "+sgn(n)); break;
                 case "troops": out.add(sgn(n)+" garrison troops"); break; case "soldiers": out.add("+"+(int)n+" soldiers join you"); break; case "heal": out.add("party healed"); break; case "hurt": out.add("-"+(int)n+"% hero health"); break;
                 case "rel": out.add(realm+" relations "+sgn(n)); break; case "war": out.add("WAR with "+realm); break; case "peace": out.add("peace with "+realm); break; case "ally": out.add("alliance with "+realm+" if they trust you"); break;
                 case "net": out.add(sgn(n)+" informants in "+realm); break; case "intel": out.add("intel on "+realm+" ("+Math.round(n/60f)+" min)"); break;
@@ -658,6 +658,8 @@ public final class Game {
                 case "food": addMat(0,n*ms); break; case "timber": addMat(1,n*ms); break; case "stone": addMat(2,n*ms); break; case "iron": addMat(3,n*ms); break;
                 case "potion": potions=Math.max(0,potions+(int)n); break;
                 case "xp": addXp(active,(long)(n*lv)); break;
+          case "relic": if(rng.nextFloat()*100f<n) rollRelic(lv); else say("Just an old trinket after all."); break;
+          case "wager": if(rng.nextFloat()*100f<n){ int w=(int)(200*gs); gold+=w; say("Luck is with you: +"+w+" gold."); } else { int w=Math.min(gold,(int)(100*gs)); gold-=w; say("Luck turns on you: -"+w+" gold."); } break;
                 case "item": giveItem(Item.gen(rng,lv+2,rng.nextInt(5),Math.max(1,(int)n))); break;
                 case "honor": deed(n,why); break;
                 case "loy": allLoy(n); break;

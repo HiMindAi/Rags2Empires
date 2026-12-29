@@ -4,7 +4,7 @@ package com.ragsempire;
 final class Dilemmas {
     private Dilemmas(){}
     static final int FIRST=7;
-    // cond: 0 always, 1 owns a settlement, 3 crowned, 4 hero level>=5.  rand=false: only reached through a scheduled follow-up.
+    // cond: 6 roadside (hero level>=2), 0 always, 1 owns a settlement, 3 crowned, 4 hero level>=5.  rand=false: only reached through a scheduled follow-up.
     static final Object[][] NEW={
         /*7*/ {"The Plague Ship","A merchant ship from %R docks, its crew coughing and pale. The harbourmaster begs you to decide before the sickness spreads.",0,true,
             "Quarantine the ship","gold:-80;honor:3","Let them trade","gold:150;honor:-2;mod:plague@600","Burn the ship","honor:-6;rel:-20;loy:3"},
@@ -70,6 +70,22 @@ final class Dilemmas {
             "Torture him for names","intel:300;rel:-10;honor:-4","Quietly execute him","honor:-1","Denounce %R before your court","rel:-30;honor:2;loy:5"},
         /*38*/ {"The Forged Letters","Letters bearing your seal appear in %R, urging its people to rebel. Someone is framing you.",5,true,
             "Send envoys to explain","gold:-100;rel:15","Forge some of your own","gold:-80;rel:-15;intel:200","Do nothing","rel:-20"},
+        /*39*/ {"The Dying Adventurer","A knight lies beside the road, bleeding out. He presses a battered pack into your hands and tries to speak.",6,true,
+            "Tend his wounds","heal;honor:3;xp:30","Take the pack and go","item:3;honor:-3","Bury him with his sword","honor:2;xp:20;relic:35"},
+        /*40*/ {"The Crossroads Gambler","A hooded stranger rattles a cup of knucklebones at a lonely crossroads. 'Care to wager, traveller?'",6,true,
+            "Play for a purse","wager:55","Play for something stranger","wager:35;relic:15","Decline politely","honor:1"},
+        /*41*/ {"The Highway Duel","A veteran swordsman blocks the road in full armour and demands a duel for the right to pass.",6,true,
+            "Accept the duel","spawn:2;xp:60;honor:1","Pay the toll","gold:-90","Cut him down without a word","spawn:3;xp:40;honor:-3"},
+        /*42*/ {"The Lost Child","A small child, separated from her village in the storm, begs you to take her home.",6,true,
+            "Carry her home","honor:4;xp:30;gold:30","Give her coin and directions","gold:-20;honor:1","Walk on","honor:-2"},
+        /*43*/ {"The Wandering Hermit","An old hermit offers to share what he has learned, if you share your bread.",6,true,
+            "Share your food and listen","food:-5;xp:80;honor:1","Ask for a remedy","potion:1;mod:blessing@600","Rob him","gold:80;honor:-4"},
+        /*44*/ {"The Fey Crossroads","Lights dance at a crossroads that was not there yesterday. A soft voice offers a wish in exchange for a memory.",6,true,
+            "Wish for strength","mod:blessing@900;honor:-1","Wish for fortune","wager:60;relic:10","Walk away","honor:1"},
+        /*45*/ {"The Abandoned Camp","A smouldering camp, packs strewn about, no owners in sight. They may return, or may not.",6,true,
+            "Search it carefully","item:2;gold:60","Take everything and burn it","item:3;gold:100;honor:-2","Leave it be","honor:1"},
+        /*46*/ {"The Peddler's Curse","A bankrupt peddler offers his last treasure, an old trinket he swears is cursed, and begs you to buy it.",6,true,
+            "Buy it","gold:-120;relic:40","Pay him generously","gold:-250;honor:2;relic:75","Refuse","honor:0"},
     };
     static final int COUNT=FIRST+NEW.length;
     static Object[] row(int id){ return NEW[id-FIRST]; }
