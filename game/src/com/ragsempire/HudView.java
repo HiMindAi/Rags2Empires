@@ -299,7 +299,7 @@ public final class HudView extends View {
         // trade routes
         float extra=0; txt(c,"TRADE ROUTES ("+g.routes.size()+"/"+g.routeCap()+" - each Market level adds a slot)  ·  +"+String.format("%.0f",g.routesGoldPerMin())+" gold/min",u(30),ly+u(14),11,0xffffd060); ly+=u(22); extra+=u(22);
         for(final Game.Route rt:new ArrayList<>(g.routes)){ World.Poi pa=g.findPoi(rt.a),pb=g.findPoi(rt.b); if(pa==null||pb==null) continue; if(ly+u(40)>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),u(36),0x66202a3a,rt.susp>0?0x66ff6040:0x4440d060);
-            txt(c,pa.name+" ⇄ "+pb.name+"  ("+(int)rt.dist+" m)",u(34),ly+u(15),12,0xffffff); txt(c,rt.susp>0?"SUSPENDED "+(int)rt.susp+"s"+(rt.ev!=null?" - bandits on the road!":""):"+"+String.format("%.1f",g.routeGoldPerMin(rt))+"g/min, +"+(int)(g.routeBonus(pa.id)*100)+"% yields",u(34),ly+u(29),10,rt.susp>0?0xffff8060:0xffa0e0a0);
+            txt(c,pa.name+" ⇄ "+pb.name+"  ("+(int)rt.dist+" m)",u(34),ly+u(15),12,0xffffff); txt(c,rt.susp>0?"SUSPENDED "+(int)rt.susp+"s"+(rt.ev!=null?" - bandits on the road!":""):"+"+String.format("%.1f",g.routeGoldPerMin(rt))+"g/min, +"+(int)(g.routeBonus(pa.id)*100)+"% yields"+(g.networkSize(rt.a)>=3?"  ·  chain of "+g.networkSize(rt.a)+" towns x"+String.format("%.2f",g.chainMul(rt)):""),u(34),ly+u(29),10,rt.susp>0?0xffff8060:0xffa0e0a0);
             button(c,W-u(24)-u(80),ly+u(6),u(74),u(24),"Close",0xcc7a3a3a,()->g.closeRoute(rt)); }
             ly+=u(40); extra+=u(40); }
         // candidate routes

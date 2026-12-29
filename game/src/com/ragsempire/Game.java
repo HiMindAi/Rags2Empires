@@ -1020,8 +1020,12 @@ public final class Game {
     public boolean canRoute(World.Poi a,World.Poi b){ return a!=null&&b!=null&&!a.id.equals(b.id)&&owned.containsKey(a.id)&&owned.containsKey(b.id)&&routeDist(a,b)<=900f&&routeOf(a.id,b.id)==null&&routes.size()<routeCap(); }
     public boolean openRoute(World.Poi a,World.Poi b){ if(!canRoute(a,b)) return false; int c=routeCost(a,b); if(gold<c) return false; gold-=c; Route r=new Route(); r.a=a.id; r.b=b.id; r.dist=routeDist(a,b); r.ambT=90f+rng.nextFloat()*90f; routes.add(r); say("Trade route opened between "+a.name+" and "+b.name+"."); return true; }
     public void closeRoute(Route r){ routes.remove(r); if(r.ev!=null){ events.remove(r.ev); for(Unit u:r.ev.guards) u.home=null; } }
-    public float routeGoldPerMin(Route r){ if(r.susp>0) return 0; Own oa=owned.get(r.a),ob=owned.get(r.b); if(oa==null||ob==null) return 0; return (5f+0.012f*r.dist+2f*(oa.market+ob.market))*folk.legacy.mul("route"); }
-    public float routeBonus(String poiId){ float b=0; for(Route r:routes) if(r.susp<=0&&(r.a.equals(poiId)||r.b.equals(poiId))) b+=0.12f; return Math.min(0.4f,b); }
+    /** Number of settlements linked into one connected trade network with the given one (routes that are suspended still link). */
+    public int networkSize(String poiId){ HashSet<String> seen=new HashSet<>(); ArrayList<String> q=new ArrayList<>(); seen.add(poiId); q.add(poiId); for(int i=0;i<q.size();i++){ String c=q.get(i); for(Route r:routes){ String o=r.a.equals(c)?r.b:(r.b.equals(c)?r.a:null); if(o!=null&&seen.add(o)) q.add(o); } } return seen.size(); }
+    /** Chained routes earn more: +15% per settlement beyond the first pair in the network, capped at +90%. */
+    public float chainMul(Route r){ return 1f+Math.min(0.9f,0.15f*Math.max(0,networkSize(r.a)-2)); }
+    public float routeGoldPerMin(Route r){ if(r.susp>0) return 0; Own oa=owned.get(r.a),ob=owned.get(r.b); if(oa==null||ob==null) return 0; return (5f+0.012f*r.dist+2f*(oa.market+ob.market))*folk.legacy.mul("route")*chainMul(r); }
+    public float routeBonus(String poiId){ float b=0; for(Route r:routes) if(r.susp<=0&&(r.a.equals(poiId)||r.b.equals(poiId))) b+=0.12f; if(b>0&&networkSize(poiId)>=4) b+=0.05f*Math.min(4,networkSize(poiId)-3); return Math.min(0.55f,b); }
     public float routesGoldPerMin(){ float s=0; for(Route r:routes) s+=routeGoldPerMin(r); return s; }
     void routesTick(float dt){
         routeAcc+=routesGoldPerMin()/60f*dt; if(routeAcc>=1f){ int gi=(int)routeAcc; routeAcc-=gi; gold+=gi; }
