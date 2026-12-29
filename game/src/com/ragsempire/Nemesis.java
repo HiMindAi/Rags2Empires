@@ -104,7 +104,7 @@ public final class Nemesis {
         int cls=s.cls>=1&&s.cls<=3?PICK[s.cls][g.rng.nextInt(PICK[s.cls].length)]:s.cls; if(cls<=0||cls>=Defs.CLASS.length) cls=1;
         int lv=Math.max(5,s.level+4+s.rank); String nm=g.randomName().split(" ")[0]+" "+ep; Game.Unit h=g.makeHero(nm,cls,lv); h.x=s.x; h.z=s.z; h.y=s.y; h.uniq=1+g.rng.nextInt(Folk.PASSIVE.length-1);
         Defs.Cls c=Defs.CLASS[cls]; Random r=new Random(nm.hashCode()); h.gear[0]=g.weaponOfType(r,c.pref,lv); h.gear[0].rarity=Math.max(h.gear[0].rarity,4); h.gear[2]=Item.gen(r,lv,2,0); h.gear[1]=Item.gen(r,lv,1,0); h.maxhp=g.computeMaxHp(h); h.hp=h.maxhp;
-        boolean inW=s.inWorld; s.dead=true; team.members.remove(s); g.removeUnit(s); g.roster.add(h); g.addToTeam(team,h); if(inW) g.addUnit(h); g.newQuest(h);
+        boolean inW=s.inWorld; g.roster.add(h); Game.Team dest=team.temp||!g.teams.contains(team)?(g.active!=null&&g.active.team!=null?g.active.team:team):team; g.addToTeam(dest,h); s.dead=true; team.members.remove(s); g.removeUnit(s); if(dest!=team&&dest.real){ inW=true; h.x=g.active.x+1f; h.z=g.active.z+1f; h.y=g.world.height(h.x,h.z); } if(inW) g.addUnit(h); g.newQuest(h);
         legends.add(nm+"|"+cls+"|"+foe); ascended++; g.say("Legend! "+s.name+" slew "+foe+" and rises as a hero: "+nm+" the "+c.name+" joins your company!"); g.snd(Sfx.FANFARE,h.x,h.z); g.fx(1,h.x,h.y,h.z,0,0,6f,1.4f,0xffd040); g.floatText(h.x,h.y+3f,h.z,"A HERO IS BORN",0xffffd040); }
 
     // ---------- tick ----------

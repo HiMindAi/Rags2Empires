@@ -46,6 +46,9 @@ public class NemesisTest { static int f=0; static void chk(boolean b,String m){ 
    g.align=-60f; g.gold=0; int bt=0; for(int i=0;i<4000&&n.state==Nemesis.TURNCOAT;i++) g.nemesis.tick(5f); chk(n.state==Nemesis.ALIVE&&n.betrayals==1&&n.u!=null&&n.u.kind==2&&n.u.target==g.active&&n.victim.equals(g.active.name),"betrays eventually"); chk(!g.active.team.members.contains(tc),"traitor leaves squad");
    // death in service
    Game g3=fresh(); Game.Unit o3=foe(g3,Defs.ORC,4,3f); Nemesis.Nem n3=g3.nemesis.promote(o3,2,"X"); n3.known=true; for(int i=0;i<30&&n3.state!=Nemesis.TURNCOAT;i++) g3.nemesis.parley(n3); Game.Unit tc3=n3.u; Game.Unit e=foe(g3,Defs.ORC,3,2f); tc3.hp=1; g3.hurt(e,tc3,99f,0xffffff,false); chk(n3.state==Nemesis.LOST,"turncoat can die"); }
+  // ---- soldier of a stale temporary garrison team ascends: the hero must land in the player's real team
+  { Game g=fresh(); Game.Team gt=g.newTeam("Garrison of Test"); gt.temp=true; gt.real=true; Game.Unit s=g.makeSoldier(1,5,g.active.x,g.active.z); g.addToTeam(gt,s); g.teams.remove(gt); int rs=g.roster.size(); g.nemesis.ascend(s,"Troll");
+   chk(g.roster.size()==rs+1,"ascended from stale team"); Game.Unit nh=g.roster.get(g.roster.size()-1); int in=0; for(Game.Team t:g.teams) if(t.members.contains(nh)) in++; chk(in==1&&nh.inWorld&&nh.team==g.active.team,"hero in exactly one live team, in world: in="+in+" inWorld="+nh.inWorld); }
   // ---- rivalry
   { Game g=fresh(); for(int i=0;i<2;i++){ Game.Unit o=foe(g,Defs.ORC,4+i*3,3f); g.nemesis.promote(o,2,null); o.dead=true; g.units.remove(o); g.nemesis.list.get(i).u=null; } int s0=g.nemesis.list.get(0).level+g.nemesis.list.get(1).level; boolean moved=false; for(int i=0;i<20;i++){ g.nemesis.rivalry(); if(g.nemesis.list.get(0).level+g.nemesis.list.get(1).level!=s0||g.nemesis.list.get(0).level!=4+2) { moved=true; break; } } chk(moved,"rivalry shifts levels"); }
   System.out.println("FAILS="+f); } }
