@@ -220,7 +220,11 @@ public final class HudView extends View {
         txt(c,h.name,x+lw/2,y+u(20),15,0xffffff,Paint.Align.CENTER,true); y+=u(46);
         txt(c,"Level "+h.level+" "+Defs.CLASS[h.cls].name+(h==g.active?" (active)":""),x,y,13,0xffd24a); y+=u(18);
         txt(c,"HP "+(int)h.hp+"/"+(int)h.maxhp+"   Damage "+(int)g.atkDamage(h)+"   Armor "+(int)g.armor(h),x,y,12,0xffffff); y+=u(16);
-        txt(c,"XP "+h.xp+"/"+Game.xpNeed(h.level)+"   Skills: "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s1]+", "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s2],x,y,11,0xaaddff); y+=u(22);
+        txt(c,"XP "+h.xp+"/"+Game.xpNeed(h.level)+"   Skills: "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s1]+", "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s2],x,y,11,0xaaddff); y+=u(18);
+        if(h!=g.active){ int bl=g.bonds.level(h),bt=g.bonds.trait(h); txt(c,"Bond: "+Bonds.TRAIT[bt]+"  Lv "+bl+"/"+Bonds.MAXLV+(bl<Bonds.MAXLV?"  ("+(int)g.bonds.xpOf(h)+"/"+(int)Bonds.nextNeed(bl)+")":"  SWORN"),x,y,12,0xffff90b0); y+=u(15);
+            y=wrap(c,Bonds.TRAIT_DESC[bt]+(bl>=3?" "+Bonds.PERK3[bt]+".":" Perk at Lv3: "+Bonds.PERK3[bt]+".")+(bl>=5?" "+Bonds.PERK5[bt]+".":" Lv5: "+Bonds.PERK5[bt]+"."),x,y,lw,10)+u(3);
+            if(bl<Bonds.MAXLV){ final boolean can=g.bonds.canGift(h); button(c,x,y,lw,u(26),"Give a gift ("+Bonds.giftCost(h)+" gold)",can?0xcc8a3a5a:0x88444455,()->{ g.bonds.gift(h); }); y+=u(30); } }
+        else y+=u(4);
         for(int i=0;i<5;i++){ final int slot=i; Item it=h.gear[i]; rrect(c,x,y,lw,u(34),0x88202a3a,it!=null?0xff000000|it.color():0x44ffffff);
             txt(c,Defs.SLOT[i],x+u(6),y+u(13),10,0x99aabb); if(it!=null){ txt(c,it.name,x+u(6),y+u(27),12,it.color()); txt(c,it.stat(),x+lw-u(6),y+u(27),11,0xffffff,Paint.Align.RIGHT,true); } else txt(c,"— empty —",x+u(6),y+u(27),12,0x777788);
             reg(x,y,lw,u(34),()->{ g.unequip(h,slot); }); y+=u(38); }

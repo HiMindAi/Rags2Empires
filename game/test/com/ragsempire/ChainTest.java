@@ -13,6 +13,6 @@ public class ChainTest { static int f=0; static void chk(boolean b,String m){ if
   Game h=Game.newGame(72); h.gold=100000; World.Poi[] pr=RouteTest.pair(h); h.capture(pr[0],false); h.capture(pr[1],false); h.openRoute(pr[0],pr[1]); Game.Route a=h.routes.get(0); float base=h.routeGoldPerMin(a); h.active.maxhp=h.active.hp=1e7f;
   Game.Route extra=new Game.Route(); extra.a=pr[1].id; extra.b="ghost"; extra.dist=100f; h.routes.add(extra); float chained=h.routeGoldPerMin(a); chk(Math.abs(chained-base*1.15f)<1e-3f,"income x1.15 "+base+" -> "+chained);
   float bonus2=h.routeBonus(pr[0].id); chk(bonus2>0&&bonus2<=0.55f,"bonus "+bonus2);
-  { Game k=Game.newGame(73); chk(Feats.NAME.length==33&&Feats.NAME[31].equals("Merchant League"),"feats added");
+  { Game k=Game.newGame(73); chk(Feats.NAME.length==35&&Feats.NAME[31].equals("Merchant League"),"feats added");
     for(String p:new String[]{"B","C","D","E"}) rt(k,"A",p); k.feats.tick(5f); chk(k.feats.done[31]&&!k.feats.done[32],"league at 5 towns (6th feat needs 6 routes)"); rt(k,"A","F"); rt(k,"A","G"); k.feats.tick(5f); chk(k.feats.done[32],"open roads at 6 routes"); }
   System.out.println("FAILS="+f); } }
