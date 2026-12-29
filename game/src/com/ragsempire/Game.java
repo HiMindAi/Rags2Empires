@@ -13,7 +13,7 @@ public final class Game {
         public final Item[] gear=new Item[5]; public final int[] aug={-1,-1}; public final int[] tal=new int[8]; public int mount; public boolean riding; public float dismountT; public float[] am=Aug.ZERO; public float burnT,burnDps,burnAcc,slowT,phoenixCd,augFxT,bulwarkCd,markT,auraT;
         public float mv,atkCd,sk1,sk2,stun,guard,warcry,poison,poisonDps,life,flash,anim,attackAnim,regenDelay,lastDmgT;
         public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public int skBonus; public final float[] abCd=new float[Trees.NAB];
-        public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home; public int rank,vk,nem; public boolean undead; public int fcls=-1; public float formT,formMul=1f,speed0; public boolean beast; public int bc,bid,btr; public float bq,bfury;
+        public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home; public int rank,vk,nem,champ; public boolean undead; public int fcls=-1; public float formT,formMul=1f,speed0; public boolean beast; public int bc,bid,btr; public float bq,bfury;
         public int squad,spec,specLv; public float specT; public float reviveT; public boolean down; public int soldierStyle;
         public boolean ally(){ return kind!=2; }
         public boolean prey(){ return kind==2&&Defs.isPrey(cls); }
@@ -48,7 +48,7 @@ public final class Game {
     public final ArrayList<Proj> projs=new ArrayList<>(); public final ArrayList<Fx> fxs=new ArrayList<>(); public final ArrayList<FText> texts=new ArrayList<>();
     public final ArrayList<Item> inv=new ArrayList<>();
     public final HashMap<String,Own> owned=new HashMap<>(); public final HashSet<String> cleared=new HashSet<>(), hostile=new HashSet<>();
-    public final Bonds bonds=new Bonds(this); public final Trials trials=new Trials(this); public final Creed creed=new Creed(this); public final Justice justice=new Justice(this); public final Faith faith=new Faith(this); public final Nemesis nemesis=new Nemesis(this); public final Beasts beasts=new Beasts(this); public final Necro necro=new Necro(this); public final Alchemy alch=new Alchemy(this); public final Court court=new Court(this); public final Intrigue intrigue=new Intrigue(this);
+    public final Bonds bonds=new Bonds(this); public final Champions champs=new Champions(this); public final Trials trials=new Trials(this); public final Creed creed=new Creed(this); public final Justice justice=new Justice(this); public final Faith faith=new Faith(this); public final Nemesis nemesis=new Nemesis(this); public final Beasts beasts=new Beasts(this); public final Necro necro=new Necro(this); public final Alchemy alch=new Alchemy(this); public final Court court=new Court(this); public final Intrigue intrigue=new Intrigue(this);
     /** permanent world changes made by saga quests */
     public final HashSet<Integer> relics=new HashSet<>();
     /** Roll an unfound relic fitting this item level; null when none are left. */
@@ -943,7 +943,7 @@ public final class Game {
         else if(type==Defs.BEAR&&r2<0.3f){ type=Defs.BULL; count=1; }
         else if(type==Defs.GOBLIN&&r2<0.3f){ type=b==World.B_SWAMP?Defs.SPIDER:Defs.RAT; }
         else if(type==Defs.BARCHER&&r2<0.3f){ type=Defs.WASP; count=3; }
-        for(int i=0;i<count;i++) units.add(makeFoe(type,lv,x+rng.nextFloat()*3,z+rng.nextFloat()*3));
+        for(int i=0;i<count;i++){ Unit fu=makeFoe(type,lv,x+rng.nextFloat()*3,z+rng.nextFloat()*3); if(i==0) champs.maybe(fu); units.add(fu); }
     }
     boolean ownedNear(float x,float z){ for(String id:owned.keySet()){ World.Poi p=findPoi(id); if(p.dist(x,z)<90) return true; } return false; }
 
@@ -1450,7 +1450,7 @@ public final class Game {
         dmg*=alch.mul(src,t);
         if(Aug.any(t)||Aug.any(src)||t.markT>0||bannerNear(src)){ dmg=augHurt(src,t,dmg); if(dmg<0) return; }
         if(src!=null&&src.kind!=2&&t.brokenT>0&&dmg>0&&!crit){ dmg*=1.5f; t.brokenT=0f; floatText(t.x,t.y+3.4f,t.z,"CRUSHING",0xff8040); }
-        if(src!=null&&(src.nem>0||t.nem>0)) dmg=nemesis.adjust(src,t,dmg);
+        if(src!=null&&(src.nem>0||t.nem>0)) dmg=nemesis.adjust(src,t,dmg); if((t.champ>0)||(src!=null&&src.champ>0)) dmg=champs.adjust(src,t,dmg);
         float a=armor(t); float red=a/(a+25+5*attLv); if(t.guard>0) red=Math.min(0.9f,red+0.55f); dmg*=(1-Math.min(0.85f,red)); dmg=combatHit(src,t,dmg,crit);
         t.hp-=dmg; if(src!=null&&src.kind==0&&src.fcls>=0&&src.sk[Trees.K_LAST]>0&&!src.dead) src.hp=Math.min(src.maxhp,src.hp+dmg*0.04f*src.sk[Trees.K_LAST]); t.flash=0.12f; if(t.hitT<=0&&dmg>=t.maxhp*0.04f) t.hitT=0.5f; snd(crit?Sfx.CRIT:Sfx.HIT,t.x,t.z); t.lastDmgT=0; floatText(t.x,t.y+2.2f,t.z,(crit?"!":"")+(int)Math.max(1,dmg),t.ally()?0xff6060:color);
         if(t.kind==2&&src!=null&&t.target==null) t.target=src; combatProc(src,t,dmg); stealthNoise(src,t,unaware0); treeAfter(src,t,dmg);
@@ -1461,7 +1461,7 @@ public final class Game {
     }
     void die(Unit killer,Unit t){
         if(t.prey()){ huntKill(killer,t); return; }
-        if(t.kind==2){ rout(t); t.dead=true; kills++; trials.onKill(killer,t); nemesis.onKillBy(killer,t); beasts.onKill(killer,t); nemesis.onFoeDeath(killer,t); folk.onKill(killer,t); necro.onKill(killer,t); necro.onFoeKilled(killer,t); popX=t.x; popY=t.y+1.2f; popZ=t.z; popOn=true; { int b=Math.max(0,Math.min(13,t.terr)); float m=(t.boss?6f:0.35f)*(0.6f+0.1f*t.level); if(t.home==null||t.boss) { float[] d=new float[4]; for(int i=0;i<4;i++) d[i]=YF[b][i]*m*(i==0?0.8f:0.5f)*(rng.nextFloat()<0.5f?1f:0f); { Unit km=killer!=null&&killer.kind==0?killer:active; float mm=(Aug.has(km,Aug.TREASURE)?1.3f:1f)*(1f+km.am[Aug.A_MATS]); if(mm!=1f) for(int i=0;i<4;i++) d[i]*=mm; } giveMat(d); } } snd(Sfx.FOE_DIE,t.x,t.z); snd(Sfx.COIN,t.x,t.z); Defs.Foe f=t.fc(); questKill(t); long xp=(long)(f.xp*(0.8f+0.2f*t.level)*(t.boss?4:1)*Terrain.XP[t.terr]); gainXp(killer!=null&&killer.kind==0?killer:active,xp);
+        if(t.kind==2){ rout(t); t.dead=true; kills++; trials.onKill(killer,t); champs.onKill(killer,t); nemesis.onKillBy(killer,t); beasts.onKill(killer,t); nemesis.onFoeDeath(killer,t); folk.onKill(killer,t); necro.onKill(killer,t); necro.onFoeKilled(killer,t); popX=t.x; popY=t.y+1.2f; popZ=t.z; popOn=true; { int b=Math.max(0,Math.min(13,t.terr)); float m=(t.boss?6f:0.35f)*(0.6f+0.1f*t.level); if(t.home==null||t.boss) { float[] d=new float[4]; for(int i=0;i<4;i++) d[i]=YF[b][i]*m*(i==0?0.8f:0.5f)*(rng.nextFloat()<0.5f?1f:0f); { Unit km=killer!=null&&killer.kind==0?killer:active; float mm=(Aug.has(km,Aug.TREASURE)?1.3f:1f)*(1f+km.am[Aug.A_MATS]); if(mm!=1f) for(int i=0;i<4;i++) d[i]*=mm; } giveMat(d); } } snd(Sfx.FOE_DIE,t.x,t.z); snd(Sfx.COIN,t.x,t.z); Defs.Foe f=t.fc(); questKill(t); long xp=(long)(f.xp*(0.8f+0.2f*t.level)*(t.boss?4:1)*Terrain.XP[t.terr]); gainXp(killer!=null&&killer.kind==0?killer:active,xp);
             int g=(int)((2+t.level*1.5f)*f.xp/10f*(0.6f+0.8f*rng.nextFloat())*(t.boss?3:1)*Terrain.GOLD[t.terr]); { Unit kr=killer!=null&&killer.kind==0?killer:active; if(Aug.has(kr,Aug.MIDAS)) g=(int)(g*1.5f); g=(int)(g*(1f+kr.am[Aug.A_GOLD])); g=(int)(g*(1f+0.06f*kr.tal[3]+0.06f*kr.sk[Trees.D_FORTUNE])); if(killer!=null&&killer.kind!=0&&killer.kind!=2) g=(int)(g*(1f+0.15f*lrk(killer,Trees.U_CREW))); if(kr.am[Aug.A_KILLHEAL]>0) kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*kr.am[Aug.A_KILLHEAL]); treeKill(kr,t); if(Aug.has(kr,Aug.SOUL)){ kr.hp=Math.min(kr.maxhp,kr.hp+kr.maxhp*0.15f); kr.sk1=kr.sk2=0; } } gold+=g; floatText(t.x,t.y+2.8f,t.z,"+"+g+"g",0xffd040); bountyKill(t); if(t.aug[0]>=0) grantRune(t.aug[0],t); if(t.aug[1]>=0) grantRune(t.aug[1],t); if(t.home!=null&&t.home.equals("march:rival")){ gainXp(active,(long)(t.level*60)); say("The rival wielder falls!"); }
             Unit kl=killer!=null&&killer.kind==0?killer:active; float dc=t.boss?1f:(0.14f+Terrain.LOOT[t.terr])*(Aug.has(kl,Aug.TREASURE)?1.3f:1f)*(1f+kl.am[Aug.A_LOOT]); float bf=(Aug.has(kl,Aug.BLAST)?0.4f:0f)+kl.am[Aug.A_BLAST]; if(bf>0&&!augRec){ augRec=true; try{ float bd=t.maxhp*bf; fx(1,t.x,t.y,t.z,0,0,6f,0.8f,0xff5000); for(Unit o:new ArrayList<>(units)){ if(o==t||o.dead||o.down||o.kind!=2||dist2xz(o.x,o.z,t.x,t.z)>36f) continue; hurt(kl,o,bd,0xff5000,false); } } finally { augRec=false; } }  if(rng.nextFloat()<dc){ int rar=t.boss?Math.max(1,rng.nextInt(5)):-1; giveItem(Item.gen(rng,t.level+(t.boss?2:0),rng.nextInt(5),rar)); }
             if(rng.nextFloat()<0.05f) { potions++; lootPop(t.x,t.y+1.2f,t.z,16,0); say("Found a healing potion."); }
