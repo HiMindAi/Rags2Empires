@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40,S_JOBS=41; String jobPoi;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40,S_JOBS=41,S_EVENTS=42; String jobPoi;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -208,6 +208,7 @@ public final class HudView extends View {
         case S_FIRE: drawFire(c,g); break;
         case S_DEST: drawDestiny(c,g); break;
         case S_JOBS: drawJobs(c,g); break;
+        case S_EVENTS: drawEvents(c,g); break;
         case S_FEATS: drawFeats(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
@@ -419,6 +420,23 @@ public final class HudView extends View {
                 if(!max) button(c,x+w-u(110),y+u(10),u(100),u(32),open?"Learn":"Locked",d.canBuy(i)?0xcc3a6a3a:0x88444444,()->{ d.buy(i); }); } y+=hh+u(4); } y+=u(8); }
         y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
     }
+    static String left(long ms){ long m=ms/60000L; return (m/1440)+"d "+((m/60)%24)+"h "+(m%60)+"m"; }
+    void drawEvents(Canvas c,Game g){
+        final LiveEvents ev=g.live; ev.sync(); panel(c,"Limited-Time Events",true);
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        txt(c,"LIMITED TIME! Ends in "+left(ev.msLeft())+"   -   Total price: $0.00",x,y+u(16),13,0xffff9060); y+=u(22);
+        y=wrap(c,"Everything here is free. Always. No gems, no timers to skip, no 'starter packs'. Just play, earn tokens, and spend them. Leftover tokens turn into gold when an event ends.",x,y+u(4),w,11)+u(10);
+        for(int ri=0;ri<ev.recs.size();ri++){ final LiveEvents.Rec r=ev.recs.get(ri); final int e=r.ev;
+            rrect(c,x,y,w,u(4),0xffe0a040,0); y+=u(10); txt(c,LiveEvents.NAME[e],x,y+u(16),16,0xffffd060); txt(c,LiveEvents.TOKEN[e]+": "+r.tok,x+w-u(220),y+u(16),14,0xff90e0ff); y+=u(26);
+            y=wrap(c,LiveEvents.FLAVOR[e],x,y+u(2),w,11)+u(4); y=wrap(c,"Earn: "+LiveEvents.HOW[e],x,y+u(2),w,11)+u(8);
+            txt(c,"Milestones",x,y+u(14),13,0xffffe0a0); y+=u(20); float mw=(w-u(4)*(LiveEvents.MS-1))/LiveEvents.MS;
+            if(vis(y,u(50))) for(int i=0;i<LiveEvents.MS;i++){ final int ii=i; boolean got=(r.ms&(1<<i))!=0; boolean can=ev.canClaim(r,i); float bx=x+i*(mw+u(4)); button(c,bx,y,mw,u(34),got?"Claimed":can?"Claim: "+LiveEvents.MSNAME[i]:LiveEvents.MSAT[i]+": "+LiveEvents.MSNAME[i],can?0xcc3a7a3a:got?0x88333333:0x88444466,()->{ ev.claim(r,ii); }); }
+            y+=u(42); txt(c,"Event shop",x,y+u(14),13,0xffffe0a0); y+=u(20);
+            for(int i=0;i<LiveEvents.SHOP;i++){ final int ii=i; float hh=u(32); if(vis(y,hh)){ boolean ok=ev.canBuy(r,i); txt(c,LiveEvents.SHOPNAME[i]+"   ("+r.bought[i]+"/"+LiveEvents.SHOPLIM[i]+")",x+u(6),y+u(21),12,ok?0xffffffff:0xff909090); button(c,x+w-u(190),y,u(190),u(28),"Buy: "+LiveEvents.SHOPCOST[i]+" "+LiveEvents.TOKEN[e],ok?0xcc3a6a7a:0x88444444,()->{ if(!ev.buy(r,ii)) showToast(r.bought[ii]>=LiveEvents.SHOPLIM[ii]?"Sold out for this event":ii==2&&g.treasure.maps.size()>=g.destiny.mapCap()?"Your map case is full":"Not enough "+LiveEvents.TOKEN[e]); }); } y+=hh+u(2); }
+            y+=u(14); }
+        txt(c,"New events arrive every 3 days (real time), even while you are away.",x,y+u(14),10,0xff909090); y+=u(30);
+        c.restore(); listEnd(y+scroll-listRect.top);
+    }
     void drawJobs(Canvas c,Game g){
         final World.Poi p=jobPoi==null?null:g.findPoi(jobPoi); if(p==null){ open(S_ATLAS); return; } final Jobs js=g.jobs;
         panel(c,"Job Board - "+p.name,true); button(c,W-u(280),u(14),u(170),u(32),"Back",0xcc3a4a6a,()->open(S_ATLAS));
@@ -583,7 +601,7 @@ public final class HudView extends View {
         String nd=t.needs(p2); y+=u(6); txt(c,"Who is still missing",x,y+u(12),13,0xffffd24a); y+=u(22); if(nd.length()==0) y=wrap(c,"Nothing more to unlock here right now.",x,y,w,10)+u(4); else for(String ln:nd.split("\n")){ y=wrap(c,"\u2022 "+ln,x+u(6),y,w-u(12),10)+u(2); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawJournal(Canvas c,Game g){
-        final Folk f=g.folk; panel(c,"Quest Journal",true); { ArrayList<String> nl=new ArrayList<>(); ArrayList<Integer> ns=new ArrayList<>(); ArrayList<Integer> nc2=new ArrayList<>(); nl.add("Feats ("+g.feats.count()+")"); ns.add(S_FEATS); nc2.add(0xcc7a6a2a); nl.add("Destiny ("+g.destiny.free()+")"); ns.add(S_DEST); nc2.add(0xcc7a3a3a); nl.add("Trials ("+g.trials.count()+")"); ns.add(S_TRIALS); nc2.add(0xcc6a5a2a); if(g.empire){ nl.add("Court"); ns.add(S_COURT); nc2.add(0xcc7a5a1a); } nl.add("Alchemy"); ns.add(S_ALCH); nc2.add(0xcc2a7a6a); nl.add("Necromancy"); ns.add(S_NECRO); nc2.add(0xcc5a2a7a); nl.add("Beasts"); ns.add(S_BEAST); nc2.add(0xcc3a7a4a); nl.add("War Room"); ns.add(S_NEM); nc2.add(0xcc7a3a3a);
+        final Folk f=g.folk; panel(c,"Quest Journal",true); { ArrayList<String> nl=new ArrayList<>(); ArrayList<Integer> ns=new ArrayList<>(); ArrayList<Integer> nc2=new ArrayList<>(); nl.add("Events ("+g.live.recs.size()+")"); ns.add(S_EVENTS); nc2.add(0xcc9a3a8a); nl.add("Feats ("+g.feats.count()+")"); ns.add(S_FEATS); nc2.add(0xcc7a6a2a); nl.add("Destiny ("+g.destiny.free()+")"); ns.add(S_DEST); nc2.add(0xcc7a3a3a); nl.add("Trials ("+g.trials.count()+")"); ns.add(S_TRIALS); nc2.add(0xcc6a5a2a); if(g.empire){ nl.add("Court"); ns.add(S_COURT); nc2.add(0xcc7a5a1a); } nl.add("Alchemy"); ns.add(S_ALCH); nc2.add(0xcc2a7a6a); nl.add("Necromancy"); ns.add(S_NECRO); nc2.add(0xcc5a2a7a); nl.add("Beasts"); ns.add(S_BEAST); nc2.add(0xcc3a7a4a); nl.add("War Room"); ns.add(S_NEM); nc2.add(0xcc7a3a3a);
             int cnt=nl.size(); float gap=u(8),avail=W-u(280)-u(190)+u(170); float bw2=Math.min(u(170),(avail-gap*(cnt-1))/cnt); for(int q=0;q<cnt;q++){ final int sc=ns.get(q); button(c,W-u(280)+u(170)-bw2-q*(bw2+gap),u(14),bw2,u(32),nl.get(q),nc2.get(q),()->open(sc)); } } listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"Active "+f.act.size()+"/8   ·   Completed "+f.doneCount()+"/"+Folk.QUESTS.size()+"   ·   Companions "+f.joined.size()+"/"+Folk.HEROES.size(),x,y+u(12),12,0xffe0e0ff); y+=u(26);
         if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }

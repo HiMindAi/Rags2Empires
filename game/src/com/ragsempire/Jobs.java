@@ -33,7 +33,7 @@ public final class Jobs {
     public boolean accept(World.Poi p,int idx){ ArrayList<Job> b=board(p); if(idx<0||idx>=b.size()||!near(p)||taken(p,idx)) return false; Job j=b.get(idx);
         if(j.kind==SUPPLY){ if(g.mat[j.mat]+0.001f<j.need) return false; g.mat[j.mat]-=j.need; takenKeys.add(key(p,idx)); pay(j); return true; }
         if(active.size()>=MAX_ACTIVE) return false; takenKeys.add(key(p,idx)); j.fresh=false; j.base=j.kind==CULL?g.kills:g.hunted; active.add(j); g.say("Job taken: "+j.title+" ("+j.reward+" gold)."); return true; }
-    void pay(Job j){ int lv=g.active!=null?g.active.level:1; g.gold+=j.reward; if(g.active!=null) g.gainXp(g.active,8L*lv+j.reward/4); done++; g.say("JOB DONE: "+j.title+". +"+j.reward+" gold."); g.trials.onJob();
+    void pay(Job j){ int lv=g.active!=null?g.active.level:1; g.gold+=j.reward; if(g.active!=null) g.gainXp(g.active,8L*lv+j.reward/4); done++; g.say("JOB DONE: "+j.title+". +"+j.reward+" gold."); g.trials.onJob(); g.live.onJob();
         if(done%5==0){ if(g.rng.nextFloat()<0.5f) g.treasure.give("a grateful client's tip"); else if(g.rng.nextFloat()<0.3f) g.rollRelic(lv); } }
     public void abandon(int i){ if(i>=0&&i<active.size()){ g.say("You drop the job: "+active.get(i).title+"."); active.remove(i); } }
     public String hudLine(){ if(active.isEmpty()) return null; Job j=active.get(0); String t=KIND[j.kind]+": ";
