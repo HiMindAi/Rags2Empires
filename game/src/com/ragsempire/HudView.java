@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40,S_JOBS=41,S_EVENTS=42,S_BEST=43; String jobPoi;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40,S_JOBS=41,S_EVENTS=42,S_BEST=43,S_EXPED=44; int expLeader,expDest; String jobPoi;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -211,6 +211,7 @@ public final class HudView extends View {
         case S_JOBS: drawJobs(c,g); break;
         case S_EVENTS: drawEvents(c,g); break;
         case S_BEST: drawBest(c,g); break;
+        case S_EXPED: drawExped(c,g); break;
         case S_FEATS: drawFeats(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
@@ -422,6 +423,18 @@ public final class HudView extends View {
                 if(!max) button(c,x+w-u(110),y+u(10),u(100),u(32),open?"Learn":"Locked",d.canBuy(i)?0xcc3a6a3a:0x88444444,()->{ d.buy(i); }); } y+=hh+u(4); } y+=u(8); }
         y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
     }
+    void drawExped(Canvas c,Game g){
+        final Expeditions ex=g.exped; panel(c,"Expeditions",true); listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        y=wrap(c,"Hire a party, name one of your heroes as its leader, and come back later. Parties run in real time (even while you are away from the game). A stronger leader improves the odds. Up to "+Expeditions.MAX+" at once.",x,y+u(8),w,12)+u(10);
+        final java.util.ArrayList<Game.Unit> el=ex.eligible(); if(expLeader>=el.size()) expLeader=0; final Game.Unit ld=el.isEmpty()?null:el.get(expLeader);
+        txt(c,"Leader: "+(ld==null?"no hero available (recruit one who is not your active hero)":ld.name+" (level "+ld.level+")"),x,y+u(16),13,0xffffe0a0); if(el.size()>1) button(c,x+w-u(150),y,u(150),u(28),"Next leader",0xcc3a4a6a,()->{ expLeader=(expLeader+1)%el.size(); }); y+=u(34);
+        txt(c,"Out in the field ("+ex.list.size()+"/"+Expeditions.MAX+")",x,y+u(14),14,0xff90e0ff); y+=u(24); if(ex.list.isEmpty()){ txt(c,"No parties out.",x,y+u(12),11,0xffb0b0b0); y+=u(20); }
+        for(int i=0;i<ex.list.size();i++){ final int ii=i; Expeditions.Exp e=ex.list.get(i); float hh=u(44); if(vis(y,hh)){ rrect(c,x,y,w,hh,0x44303a40,0x44ffffff); txt(c,Expeditions.NAME[e.dest]+"  (led by "+e.leader+")",x+u(10),y+u(18),12,0xffffffff); boolean rd=ex.ready(e); long m=ex.msLeft(e)/60000L,sec=(ex.msLeft(e)/1000L)%60; txt(c,rd?"Returned! Collect the haul.":"Back in "+m+"m "+sec+"s",x+u(10),y+u(35),10,rd?0xff90ff90:0xffb0b0b0); if(rd) button(c,x+w-u(130),y+u(7),u(120),u(30),"Collect",0xcc3a7a3a,()->{ ex.collect(ii); }); } y+=hh+u(4); }
+        y+=u(10); txt(c,"Destinations",x,y+u(14),14,0xff90e0ff); y+=u(24);
+        for(int d=0;d<Expeditions.N;d++){ final int dd=d; float hh=u(52); if(vis(y,hh)){ String bl=ex.block(d,ld); rrect(c,x,y,w,hh,0x44303a40,0x44ffffff); txt(c,Expeditions.NAME[d]+"  -  "+Expeditions.MINUTES[d]+" min",x+u(10),y+u(18),12,0xffffffff); txt(c,Expeditions.BLURB[d]+"  Odds "+(int)(ex.chance(d,ld)*100)+"%",x+u(10),y+u(38),10,0xffb0b0b0); button(c,x+w-u(150),y+u(10),u(140),u(32),"Send: "+Expeditions.COST[d]+"g",bl==null?0xcc3a6a7a:0x88444444,()->{ String b2=ex.block(dd,ld); if(b2!=null) showToast(b2); else ex.send(dd,ld); }); } y+=hh+u(4); }
+        txt(c,"Done: "+ex.done+"   Failed: "+ex.failed,x,y+u(18),11,0xff909090); y+=u(34);
+        c.restore(); listEnd(y+scroll-listRect.top);
+    }
     void drawBest(Canvas c,Game g){
         final Bestiary b=g.bestiary; panel(c,"Bestiary Mastery",true); listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         y=wrap(c,"Hunt each kind of foe to earn mastery: Novice at 10 kills, Veteran at 50, Master at 200. Every tier pays a reward and adds +0.3% damage and health. Tiers earned: "+b.tiers()+"/"+(Bestiary.N*Bestiary.TIER.length)+" (+"+String.format("%.1f",b.tiers()*0.3f)+"%).",x,y+u(8),w,12)+u(10);
@@ -613,7 +626,7 @@ public final class HudView extends View {
         String nd=t.needs(p2); y+=u(6); txt(c,"Who is still missing",x,y+u(12),13,0xffffd24a); y+=u(22); if(nd.length()==0) y=wrap(c,"Nothing more to unlock here right now.",x,y,w,10)+u(4); else for(String ln:nd.split("\n")){ y=wrap(c,"\u2022 "+ln,x+u(6),y,w-u(12),10)+u(2); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawJournal(Canvas c,Game g){
-        final Folk f=g.folk; panel(c,"Quest Journal",true); { ArrayList<String> nl=new ArrayList<>(); ArrayList<Integer> ns=new ArrayList<>(); ArrayList<Integer> nc2=new ArrayList<>(); nl.add("Bestiary ("+g.bestiary.tiers()+")"); ns.add(S_BEST); nc2.add(0xcc3a6a3a); nl.add("Events ("+g.live.recs.size()+")"); ns.add(S_EVENTS); nc2.add(0xcc9a3a8a); nl.add("Feats ("+g.feats.count()+")"); ns.add(S_FEATS); nc2.add(0xcc7a6a2a); nl.add("Destiny ("+g.destiny.free()+")"); ns.add(S_DEST); nc2.add(0xcc7a3a3a); nl.add("Trials ("+g.trials.count()+")"); ns.add(S_TRIALS); nc2.add(0xcc6a5a2a); if(g.empire){ nl.add("Court"); ns.add(S_COURT); nc2.add(0xcc7a5a1a); } nl.add("Alchemy"); ns.add(S_ALCH); nc2.add(0xcc2a7a6a); nl.add("Necromancy"); ns.add(S_NECRO); nc2.add(0xcc5a2a7a); nl.add("Beasts"); ns.add(S_BEAST); nc2.add(0xcc3a7a4a); nl.add("War Room"); ns.add(S_NEM); nc2.add(0xcc7a3a3a);
+        final Folk f=g.folk; panel(c,"Quest Journal",true); { ArrayList<String> nl=new ArrayList<>(); ArrayList<Integer> ns=new ArrayList<>(); ArrayList<Integer> nc2=new ArrayList<>(); nl.add("Expeditions ("+g.exped.list.size()+(g.exped.readyCount()>0?"!":"")+")"); ns.add(S_EXPED); nc2.add(0xcc7a6a3a); nl.add("Bestiary ("+g.bestiary.tiers()+")"); ns.add(S_BEST); nc2.add(0xcc3a6a3a); nl.add("Events ("+g.live.recs.size()+")"); ns.add(S_EVENTS); nc2.add(0xcc9a3a8a); nl.add("Feats ("+g.feats.count()+")"); ns.add(S_FEATS); nc2.add(0xcc7a6a2a); nl.add("Destiny ("+g.destiny.free()+")"); ns.add(S_DEST); nc2.add(0xcc7a3a3a); nl.add("Trials ("+g.trials.count()+")"); ns.add(S_TRIALS); nc2.add(0xcc6a5a2a); if(g.empire){ nl.add("Court"); ns.add(S_COURT); nc2.add(0xcc7a5a1a); } nl.add("Alchemy"); ns.add(S_ALCH); nc2.add(0xcc2a7a6a); nl.add("Necromancy"); ns.add(S_NECRO); nc2.add(0xcc5a2a7a); nl.add("Beasts"); ns.add(S_BEAST); nc2.add(0xcc3a7a4a); nl.add("War Room"); ns.add(S_NEM); nc2.add(0xcc7a3a3a);
             int cnt=nl.size(); float gap=u(8),avail=W-u(280)-u(190)+u(170); float bw2=Math.min(u(170),(avail-gap*(cnt-1))/cnt); for(int q=0;q<cnt;q++){ final int sc=ns.get(q); button(c,W-u(280)+u(170)-bw2-q*(bw2+gap),u(14),bw2,u(32),nl.get(q),nc2.get(q),()->open(sc)); } } listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"Active "+f.act.size()+"/8   ·   Completed "+f.doneCount()+"/"+Folk.QUESTS.size()+"   ·   Companions "+f.joined.size()+"/"+Folk.HEROES.size(),x,y+u(12),12,0xffe0e0ff); y+=u(26);
         if(f.act.isEmpty()){ txt(c,"No active quests. Talk to the named people in towns and villages (hub > People).",x,y+u(10),10,0xff999999); y+=u(24); }
