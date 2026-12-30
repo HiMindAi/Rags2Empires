@@ -2,7 +2,7 @@ package com.ragsempire;
 public class JobsTest { static int f=0; static void chk(boolean b,String m){ if(!b){ f++; System.out.println("FAIL "+m);} }
  static World.Poi town(Game g){ for(int i=-6;i<=6;i++) for(int j=-6;j<=6;j++){ World.Poi p=g.world.poiOfRegion(i,j); if(p!=null&&p.id!=null&&p.name!=null&&p.type==World.T_TOWN) return p; } return null; }
  public static void main(String[] x){
-  Game g=Game.newGame(171); World.Poi p=town(g); chk(p!=null,"town found"); if(p==null){ System.out.println("FAILS="+f); return; }
+  Game g=Game.newGame(171); g.live.dDay=g.live.day(); g.live.dMask=7; World.Poi p=town(g); chk(p!=null,"town found"); if(p==null){ System.out.println("FAILS="+f); return; }
   java.util.ArrayList<Jobs.Job> b=g.jobs.board(p); chk(b.size()==4&&b.get(3).kind==Jobs.SUPPLY,"4 jobs, last supply"); java.util.ArrayList<Jobs.Job> b2=g.jobs.board(p); chk(b.get(0).title.equals(b2.get(0).title)&&b.get(2).reward==b2.get(2).reward,"stable in epoch");
   g.playTime+=Jobs.EPOCH+1; java.util.ArrayList<Jobs.Job> b3=g.jobs.board(p); boolean diff=false; for(int i=0;i<4;i++) if(!b3.get(i).title.equals(b.get(i).title)) diff=true; chk(diff,"board changes next epoch");
   // near rules

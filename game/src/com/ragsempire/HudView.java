@@ -426,6 +426,9 @@ public final class HudView extends View {
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"LIMITED TIME! Ends in "+left(ev.msLeft())+"   -   Total price: $0.00",x,y+u(16),13,0xffff9060); y+=u(22);
         y=wrap(c,"Everything here is free. Always. No gems, no timers to skip, no 'starter packs'. Just play, earn tokens, and spend them. Leftover tokens turn into gold when an event ends.",x,y+u(4),w,11)+u(10);
+        ev.dailySync(); rrect(c,x,y,w,u(4),0xff60c0a0,0); y+=u(10); txt(c,"Daily challenges   -   streak: "+ev.streak+" day"+(ev.streak==1?"":"s")+" (every 7th day brings a relic)",x,y+u(16),14,0xff90f0c0); y+=u(26);
+        for(int i=0;i<LiveEvents.D_N;i++){ boolean dn=(ev.dMask&(1<<i))!=0; txt(c,(dn?"[done] ":"[ ] ")+ev.dailyText(i)+"   "+ev.dProg[i]+"/"+ev.dNeed[i]+"   reward "+ev.dailyReward()+" gold + 5 tokens",x+u(6),y+u(16),12,dn?0xff80c080:0xffffffff); y+=u(22); }
+        y+=u(14);
         for(int ri=0;ri<ev.recs.size();ri++){ final LiveEvents.Rec r=ev.recs.get(ri); final int e=r.ev;
             rrect(c,x,y,w,u(4),0xffe0a040,0); y+=u(10); txt(c,LiveEvents.NAME[e],x,y+u(16),16,0xffffd060); txt(c,LiveEvents.TOKEN[e]+": "+r.tok,x+w-u(220),y+u(16),14,0xff90e0ff); y+=u(26);
             y=wrap(c,LiveEvents.FLAVOR[e],x,y+u(2),w,11)+u(4); y=wrap(c,"Earn: "+LiveEvents.HOW[e],x,y+u(2),w,11)+u(8);
