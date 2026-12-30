@@ -34,4 +34,16 @@ public class LiveEventsTest { static int f=0; static void chk(boolean b,String m
   d.live.testNow=501L*86400000L+10; d.live.dailySync(); chk(d.live.dMask==0&&d.live.dDay==501,"next day resets"); for(int round=0;round<3;round++) for(int i=0;i<3;i++) if((d.live.dMask&(1<<i))==0){ int kd=d.live.dKind[i]; for(int n=0;n<d.live.dNeed[i];n++){ if(kd==0) d.live.onKill(foe(d,Defs.WOLF,false,false)); else if(kd==1) d.live.onJob(); else if(kd==2) d.live.onTreasure(); else d.live.onKill(foe(d,Defs.WOLF,true,false)); } } chk(d.live.streak==2,"consecutive day streak 2: "+d.live.streak);
   d.live.testNow=504L*86400000L+10; d.live.dailySync(); chk(d.live.streak==0,"missed days break streak");
   Game sv=Game.newGame(211); sv.live.testNow=600L*86400000L; sv.live.dailySync(); sv.live.dProg[0]=3; sv.live.streak=4; Game ld=Game.load(sv.save()); chk(ld!=null&&ld.live.dProg[0]==3&&ld.live.streak==4&&ld.live.dNeed[0]==sv.live.dNeed[0],"daily saved");
+  // world boss
+  Game wb=Game.newGame(230); wb.live.dDay=wb.live.day(); wb.live.dMask=7; LiveEvents L=wb.live; L.testNow=700L*LiveEvents.SLOT_MS+5; L.sync(); wb.active.level=10; World.Poi sp=L.wbSpot(); chk(sp!=null&&sp.id!=null,"boss spot"); chk(L.wbSpot()==sp,"spot cached");
+  chk(L.wbOpen()&&L.wbLine()!=null&&L.wbLine().startsWith("World Boss"),"boss line");
+  wb.active.x=sp.x+900; wb.active.z=sp.z; int n0=wb.units.size(); L.tick(2f); chk(L.wb==null&&wb.units.size()==n0,"far away: no spawn");
+  wb.active.x=sp.x+100; wb.active.z=sp.z; L.tick(2f); chk(L.wb!=null&&wb.units.contains(L.wb)&&L.wb.boss&&L.wb.champ>0&&L.wb.name.endsWith("(World Boss)"),"spawns when near"); Game.Unit boss=L.wb; chk(boss.maxhp>wb.computeMaxHp(boss)*3f,"extra tough: "+boss.maxhp);
+  wb.units.remove(boss); L.tick(2f); chk(L.wb!=null&&L.wb!=boss&&wb.units.contains(L.wb),"respawns if it despawned"); boss=L.wb;
+  int gw0=wb.gold,tk=0; for(LiveEvents.Rec z:L.recs) tk+=z.tok; boss.dead=true; boss.hp=0f; L.tick(2f); int tk2=0; for(LiveEvents.Rec z:L.recs) tk2+=z.tok; chk(wb.gold>=gw0+10*400+500&&tk2==tk+20*L.recs.size()&&L.wbDone==L.slot()&&!L.wbOpen()&&L.wbLine()==null,"reward once: tokens "+(tk2-tk));
+  int g1=wb.gold; L.tick(2f); chk(wb.gold==g1&&L.wb==null,"not again this rotation");
+  Game wl=Game.load(wb.save()); chk(wl!=null&&wl.live.wbDone==L.wbDone,"done flag saved");
+  L.testNow=701L*LiveEvents.SLOT_MS+5; L.sync(); chk(L.wbOpen(),"new rotation, new boss");
+  // stale boss from an older rotation is cleared
+  Game ws=Game.newGame(231); ws.live.dDay=ws.live.day(); ws.live.dMask=7; ws.live.testNow=800L*LiveEvents.SLOT_MS+5; ws.live.sync(); World.Poi s3=ws.live.wbSpot(); ws.active.x=s3.x+80; ws.active.z=s3.z; ws.live.tick(2f); Game.Unit old=ws.live.wb; chk(old!=null,"spawned"); ws.live.testNow=801L*LiveEvents.SLOT_MS+5; ws.live.sync(); ws.active.x=s3.x+9000; ws.live.tick(2f); chk(ws.live.wb==null&&!ws.units.contains(old),"old boss removed on rotation");
   System.out.println("FAILS="+f); } }

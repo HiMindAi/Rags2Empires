@@ -90,6 +90,7 @@ public final class HudView extends View {
         float ry=y+u(60); for(int i=0;i<g.roster.size()&&i<8;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,u(150),u(17),act?0xaa304060:0x88101018,act?0xffffd24a:0x33ffffff);
             txt(c,h.name.split(" ")[0]+" L"+h.level+(h.down?" ✝":"")+(h.team!=a.team?" ⚑":""),x+u(5),ry+u(12.5f),10,h.down?0xff6060:0xffffff); bar(c,x+u(92),ry+u(6),u(54),u(6),h.hp/h.maxhp,0x40d060);
             Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.setActive(h); } }); ry+=u(18.5f); }
+        { String wl=g.live.wbLine(); if(screen==S_NONE&&wl!=null) txt(c,wl,W/2f,u(134),12,0xffff8060,Paint.Align.CENTER,true); }
         { String jl=g.jobs.hudLine(); if(screen==S_NONE&&jl!=null) txt(c,jl,W/2f,u(118),12,0xff9ad0ff,Paint.Align.CENTER,true); }
         { String tl=g.treasure.hudLine(); if(screen==S_NONE&&tl!=null) txt(c,tl,W/2f,u(100),12,0xffffe060,Paint.Align.CENTER,true); }
         if(screen==S_NONE&&g.delveFloor>0) txt(c,"DELVE · "+(g.delveDeep?"Depth "+g.delveFloor+(g.delveFloor>Game.DELVE_FLOORS?" (best "+g.deepBest+")":"/endless"):"Floor "+g.delveFloor+"/"+Game.DELVE_FLOORS)+" · "+g.delveFoes.size()+" foes left",W/2f,u(84),13,0xff80c0ff,Paint.Align.CENTER,true);
@@ -433,6 +434,7 @@ public final class HudView extends View {
         listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         txt(c,"LIMITED TIME! Ends in "+left(ev.msLeft())+"   -   Total price: $0.00",x,y+u(16),13,0xffff9060); y+=u(22);
         y=wrap(c,"Everything here is free. Always. No gems, no timers to skip, no 'starter packs'. Just play, earn tokens, and spend them. Leftover tokens turn into gold when an event ends.",x,y+u(4),w,11)+u(10);
+        { rrect(c,x,y,w,u(4),0xffe06040,0); y+=u(10); txt(c,"World Boss  (same place for everyone, one per event rotation)",x,y+u(16),14,0xffff9060); y+=u(24); String wl=ev.wbLine(); y=wrap(c,wl!=null?wl+". It wakes when you come within 260 units. Reward: gold, 20 tokens for every live event, and a 50% chance of a relic.":"The world boss of this rotation has been slain. A new one arrives with the next event rotation.",x+u(6),y+u(2),w,12)+u(14); }
         ev.dailySync(); rrect(c,x,y,w,u(4),0xff60c0a0,0); y+=u(10); txt(c,"Daily challenges   -   streak: "+ev.streak+" day"+(ev.streak==1?"":"s")+" (every 7th day brings a relic)",x,y+u(16),14,0xff90f0c0); y+=u(26);
         for(int i=0;i<LiveEvents.D_N;i++){ boolean dn=(ev.dMask&(1<<i))!=0; txt(c,(dn?"[done] ":"[ ] ")+ev.dailyText(i)+"   "+ev.dProg[i]+"/"+ev.dNeed[i]+"   reward "+ev.dailyReward()+" gold + 5 tokens",x+u(6),y+u(16),12,dn?0xff80c080:0xffffffff); y+=u(22); }
         y+=u(14);
