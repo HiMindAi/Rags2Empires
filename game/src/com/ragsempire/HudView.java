@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40,S_JOBS=41,S_EVENTS=42,S_BEST=43,S_EXPED=44,S_SEASON=45; int expLeader,expDest; String jobPoi;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40,S_JOBS=41,S_EVENTS=42,S_BEST=43,S_EXPED=44,S_SEASON=45,S_PIT=46; String pitPoi; int expLeader,expDest; String jobPoi;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -213,6 +213,7 @@ public final class HudView extends View {
         case S_BEST: drawBest(c,g); break;
         case S_EXPED: drawExped(c,g); break;
         case S_SEASON: drawSeason(c,g); break;
+        case S_PIT: drawPit(c,g); break;
         case S_FEATS: drawFeats(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
@@ -423,6 +424,20 @@ public final class HudView extends View {
             for(int k=0;k<Destiny.PER;k++){ final int i=b*Destiny.PER+k; float hh=u(52); if(vis(y,hh)){ boolean open=d.prereq(i),max=d.r(i)>=Destiny.MAX[i]; rrect(c,x,y,w,hh,max?0x55406020:(open?0x44303a40:0x22202020),max?0xffffd24a:0x44ffffff); txt(c,Destiny.NAME[i]+"   "+d.r(i)+"/"+Destiny.MAX[i]+(Destiny.COST[i]>1?"   (costs "+Destiny.COST[i]+")":""),x+u(10),y+u(20),13,open?0xffffffff:0xff808080); txt(c,Destiny.DESC[i],x+u(10),y+u(40),10,open?0xffb0b0b0:0xff707070);
                 if(!max) button(c,x+w-u(110),y+u(10),u(100),u(32),open?"Learn":"Locked",d.canBuy(i)?0xcc3a6a3a:0x88444444,()->{ d.buy(i); }); } y+=hh+u(4); } y+=u(8); }
         y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
+    }
+    void drawPit(Canvas c,Game g){
+        final World.Poi p=pitPoi==null?null:g.findPoi(pitPoi); if(p==null){ open(S_ATLAS); return; } panel(c,"Arena Pit - "+p.name,true); button(c,W-u(280),u(14),u(170),u(32),"Back",0xcc3a4a6a,()->open(S_ATLAS));
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        int rk=g.arenaRank(); txt(c,"Rank: "+Game.RANK[rk]+"   -   fame "+g.fame+(rk+1<Game.FAME_AT.length?" (next rank at "+Game.FAME_AT[rk+1]+")":" (the top)"),x,y+u(18),15,0xffffe0a0); y+=u(26);
+        y=wrap(c,"Wins: "+g.arenaWins+"    Best gauntlet round: "+g.bestRound+"/8    Each rank adds +5% to arena prizes (now +"+(5*rk)+"%).",x,y,w,12)+u(10);
+        txt(c,"Mutators  (each one adds +25% prize and fame)",x,y+u(16),14,0xff90e0ff); y+=u(24);
+        for(int i=0;i<Game.MUT_NAME.length;i++){ final int ii=i; float hh=u(44); if(vis(y,hh)){ boolean on=(g.arenaMutSel&(1<<i))!=0; rrect(c,x,y,w,hh,on?0x55803a2a:0x44303a40,0x44ffffff); txt(c,Game.MUT_NAME[i],x+u(10),y+u(18),13,0xffffffff); txt(c,Game.MUT_DESC[i],x+u(10),y+u(36),10,0xffb0b0b0); button(c,x+w-u(110),y+u(7),u(100),u(30),on?"ON":"off",on?0xcc9a3a2a:0x88444466,()->{ g.arenaMutSel^=(1<<ii); }); } y+=hh+u(4); }
+        y+=u(6); txt(c,"Prize multiplier from mutators: x"+String.format("%.2f",g.mutMul(g.arenaMutSel)),x,y+u(14),12,0xffffe0a0); y+=u(26);
+        String b1=g.pitBlock(p,false),b2=g.pitBlock(p,true);
+        button(c,x,y,w,u(40),"Tournament: 3 rounds, fee "+g.arenaFee(p,false)+"g, prize "+(int)(g.arenaCost(p)*3*g.mutMul(g.arenaMutSel)*(1f+0.05f*rk))+"g",b1==null?0xcc7a3a3a:0x88444444,()->{ String why=g.pitBlock(p,false); if(why!=null) showToast(why); else if(g.startPit(p,false)) open(S_NONE); }); y+=u(48);
+        button(c,x,y,w,u(40),"Gauntlet: 8 rounds, bosses, fee "+g.arenaFee(p,true)+"g, prize "+(int)(g.arenaCost(p)*10*g.mutMul(g.arenaMutSel)*(1f+0.05f*rk))+"g",b2==null?0xcc8a2a5a:0x88444444,()->{ String why=g.pitBlock(p,true); if(why!=null) showToast(why); else if(g.startPit(p,true)) open(S_NONE); }); y+=u(48);
+        y=wrap(c,"Fall in the gauntlet and you still keep half a round's prize for every round cleared, plus fame. Mutators apply to land tournaments only.",x,y,w,11)+u(10);
+        c.restore(); listEnd(y+scroll-listRect.top);
     }
     void drawSeason(Canvas c,Game g){
         final Season se=g.season; se.sync(); panel(c,se.name()+" - Free Season Pass",true); listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
@@ -874,7 +889,7 @@ public final class HudView extends View {
             items.add(new Object[]{"Conquer by force (fight the guards)",0xcc9a2a2a,(Runnable)()->{ g.startConquest(p2); open(S_NONE); }}); }
         if(town&&g.mountCost(g.active)>=0) items.add(new Object[]{"Stable: buy "+Game.MOUNT_NAME[g.active.mount+1]+" — "+g.mountCost(g.active)+"g",g.gold>=g.mountCost(g.active)?0xcc6a4a2a:0x88444444,(Runnable)()->{ if(!g.buyMount(g.active)) showToast("Not enough gold"); }});
         if(town) items.add(new Object[]{"Give alms — "+g.almsCost(p2)+"g"+(g.almsCd>0?" ("+(int)g.almsCd+"s)":""),g.almsCd<=0&&g.gold>=g.almsCost(p2)?0xcc3a6a7a:0x88444444,(Runnable)()->{ if(!g.giveAlms(p2)) showToast(g.almsCd>0?"The poor have been given alms recently":"Not enough gold"); else showToast("The poor bless your name"); }});
-        if(p2.type==World.T_TOWN){ String ab=g.arenaBlock(p2); items.add(new Object[]{"Arena tournament — "+g.arenaCost(p2)+"g (3 rounds, wins: "+g.arenaWins+")",ab==null?0xcc7a3a3a:0x88444444,(Runnable)()->{ String why=g.arenaBlock(p2); if(why!=null) showToast(why); else if(g.startArena(p2)) open(S_NONE); }});
+        if(p2.type==World.T_TOWN){ items.add(new Object[]{"Arena Pit: gauntlet, mutators and fame ("+Game.RANK[g.arenaRank()]+")",0xcc8a4a2a,(Runnable)()->{ pitPoi=p2.id; open(S_PIT); }}); String ab=g.arenaBlock(p2); items.add(new Object[]{"Arena tournament — "+g.arenaCost(p2)+"g (3 rounds, wins: "+g.arenaWins+")",ab==null?0xcc7a3a3a:0x88444444,(Runnable)()->{ String why=g.arenaBlock(p2); if(why!=null) showToast(why); else if(g.startArena(p2)) open(S_NONE); }});
             if(g.sea.hasFlagship){ String nb=g.naumachiaBlock(p2); items.add(new Object[]{"Naumachia: flood the arena — "+g.naumachiaCost(p2)+"g (fleet battle, flagship needed)",nb==null?0xcc2a5a8a:0x88444444,(Runnable)()->{ String why=g.naumachiaBlock(p2); if(why!=null) showToast(why); else if(g.startArena(p2,true)) open(S_NONE); }});
                 String pb=g.naumachiaBlock(p2,true); items.add(new Object[]{"Prize match: board and capture "+g.sea.prizeName()+" — "+g.prizeMatchCost(p2)+"g",pb==null?0xcc8a6a1a:0x88444444,(Runnable)()->{ String why=g.naumachiaBlock(p2,true); if(why!=null) showToast(why); else if(g.startArena(p2,true,true)) open(S_NONE); }}); } }
         if(p2.type==World.T_RUIN&&own){ String db=g.delveBlock(p2); items.add(new Object[]{"Delve the depths — 5 floors (done: "+g.delves+")",db==null?0xcc3a5a7a:0x88444444,(Runnable)()->{ String why=g.delveBlock(p2); if(why!=null) showToast(why); else if(g.startDelve(p2)) open(S_NONE); }}); if(g.delves>=1){ items.add(new Object[]{"Endless descent — go deeper (best depth "+g.deepBest+")",db==null?0xcc5a3a7a:0x88444444,(Runnable)()->{ String why=g.delveBlock(p2); if(why!=null) showToast(why); else if(g.startDelve(p2,true)) open(S_NONE); }}); } }
