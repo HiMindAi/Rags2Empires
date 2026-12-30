@@ -34,12 +34,12 @@ public final class LiveEvents {
     public void sync(){ long s=slot(); int[] cur=pick(s);
         for(int i=recs.size()-1;i>=0;i--){ Rec r=recs.get(i); if(r.slot!=s){ recs.remove(i); int gold=r.tok*5*lv(); g.gold+=gold; g.say("EVENT OVER: "+NAME[r.ev]+" has ended."+(gold>0?" Your leftover "+r.tok+" "+TOKEN[r.ev]+" fetched "+gold+" gold.":"")); } }
         for(int e:cur) if(rec(e)==null){ Rec r=new Rec(); r.ev=e; r.slot=s; recs.add(r); g.say("LIMITED-TIME EVENT: "+NAME[e]+"! "+HOW[e]); } }
-    public void tick(float dt){ if(g.active==null) return; acc+=dt; if(acc<1f) return; acc=0f; sync(); dailySync(); wbTick(); }
+    public void tick(float dt){ if(g.active==null) return; acc+=dt; if(acc<1f) return; acc=0f; sync(); g.season.sync(); dailySync(); wbTick(); }
     void add(int ev,int n){ Rec r=rec(ev); if(r==null||n<=0) return; r.tok+=n; }
-    public void onKill(Game.Unit t){ if(t==null) return; int f=t.beast?t.bc:t.fcls>=0?t.fcls:t.cls; if(f<0||f>=18) f=0; boolean ch=t.champ>0; daily(0,1); if(ch) daily(3,1); if(recs.isEmpty()) return;
+    public void onKill(Game.Unit t){ if(t==null) return; int f=t.beast?t.bc:t.fcls>=0?t.fcls:t.cls; if(f<0||f>=18) f=0; boolean ch=t.champ>0; daily(0,1); if(ch) daily(3,1); g.season.add(ch?10:t.boss?8:1); if(recs.isEmpty()) return;
         for(Rec r:recs){ int e=r.ev; int n=KT[e][f]; if(ch&&(n>0||CHANY[e])) n+=CH[e]; if(t.boss&&(n>0||BSANY[e])) n+=BS[e]; if(ANY[e]>0&&g.rng.nextInt(4)==0) n+=ANY[e]; add(e,n); } }
-    public void onJob(){ daily(1,1); for(Rec r:recs) add(r.ev,JB[r.ev]+(r.ev==6?0:0)); }
-    public void onTreasure(){ daily(2,1); for(Rec r:recs) add(r.ev,TR[r.ev]); }
+    public void onJob(){ daily(1,1); g.season.add(15); for(Rec r:recs) add(r.ev,JB[r.ev]+(r.ev==6?0:0)); }
+    public void onTreasure(){ daily(2,1); g.season.add(30); for(Rec r:recs) add(r.ev,TR[r.ev]); }
     // ---- the world boss: one per slot, same place for everyone, spawns when you come near ----
     static final int[] WB_FOE={Defs.TROLL,Defs.GOLEM,Defs.WYVERN,Defs.WARLORD};
     public long wbDone=-1; public Game.Unit wb; long wbSlotCached=-1; World.Poi wbPoi;
@@ -53,7 +53,7 @@ public final class LiveEvents {
         if(wb!=null&&wb.slotTag!=s){ g.units.remove(wb); wb=null; }
         World.Poi q=wbSpot(); if(q==null||wb!=null) return; if(Math.hypot(g.active.x-q.x,g.active.z-q.z)>260f) return;
         int lv=Math.max(6,lv()+3); Game.Unit u=g.makeFoe(wbFoe(),lv,q.x+40f,q.z+40f); g.champs.promote(u,1+(int)(s%7)); u.maxhp*=3f; u.hp=u.maxhp; u.name=u.name+" (World Boss)"; u.slotTag=s; g.units.add(u); wb=u; g.say("WORLD BOSS: "+u.name+" stirs near "+q.name+"!"); }
-    void wbReward(){ int lv=lv(); int gold=lv*400+500; g.gold+=gold; for(Rec r:recs) r.tok+=20; g.say("WORLD BOSS SLAIN! +"+gold+" gold and 20 tokens for every live event."); if(g.rng.nextFloat()<0.5f){ if(g.rollRelic(lv)==null) g.gold+=1000; } else g.potions+=3; g.chronicle("Slew the world boss "+Defs.FOE[wbFoe()].name+"."); if(g.active!=null) g.snd(Sfx.FANFARE,g.active.x,g.active.z); }
+    void wbReward(){ int lv=lv(); int gold=lv*400+500; g.gold+=gold; for(Rec r:recs) r.tok+=20; g.season.add(150); g.say("WORLD BOSS SLAIN! +"+gold+" gold and 20 tokens for every live event."); if(g.rng.nextFloat()<0.5f){ if(g.rollRelic(lv)==null) g.gold+=1000; } else g.potions+=3; g.chronicle("Slew the world boss "+Defs.FOE[wbFoe()].name+"."); if(g.active!=null) g.snd(Sfx.FANFARE,g.active.x,g.active.z); }
     // ---- daily challenges: three free tasks per real day, with a streak ----
     public static final int D_N=3; public static final String[] DK={"Slay %d foes","Finish %d job%s","Unearth %d hoard%s","Slay %d champion%s"};
     public long dDay=-1; public final int[] dKind=new int[D_N],dNeed=new int[D_N],dProg=new int[D_N]; public int dMask,streak; public long lastClear=-1;
@@ -62,7 +62,7 @@ public final class LiveEvents {
         if(lastClear>=0&&lastClear<d-1) streak=0; }
     public String dailyText(int i){ int n=dNeed[i]; return String.format(DK[dKind[i]],n,n==1?"":"s"); }
     public int dailyReward(){ return 80+lv()*30; }
-    void daily(int kind,int n){ if(g.active==null) return; dailySync(); for(int i=0;i<D_N;i++) if(dKind[i]==kind&&(dMask&(1<<i))==0){ dProg[i]+=n; if(dProg[i]>=dNeed[i]){ dProg[i]=dNeed[i]; dMask|=1<<i; int gold=dailyReward(); g.gold+=gold; for(Rec r:recs) r.tok+=5; g.say("DAILY DONE: "+dailyText(i)+". +"+gold+" gold and 5 tokens for every live event."); if(dMask==(1<<D_N)-1) allDone(); } } }
+    void daily(int kind,int n){ if(g.active==null) return; dailySync(); for(int i=0;i<D_N;i++) if(dKind[i]==kind&&(dMask&(1<<i))==0){ dProg[i]+=n; if(dProg[i]>=dNeed[i]){ dProg[i]=dNeed[i]; dMask|=1<<i; int gold=dailyReward(); g.gold+=gold; for(Rec r:recs) r.tok+=5; g.season.add(25); g.say("DAILY DONE: "+dailyText(i)+". +"+gold+" gold and 5 tokens for every live event."); if(dMask==(1<<D_N)-1) allDone(); } } }
     void allDone(){ if(lastClear==dDay) return; streak=(lastClear==dDay-1)?streak+1:1; lastClear=dDay; int bonus=streak*lv()*30; g.gold+=bonus; g.say("ALL DAILIES DONE! Streak "+streak+": +"+bonus+" gold."); if(streak%7==0){ if(g.rollRelic(lv())==null) g.gold+=1000; } }
     public boolean canClaim(Rec r,int i){ return i>=0&&i<MS&&r.tok>=MSAT[i]&&(r.ms&(1<<i))==0; }
     public boolean claim(Rec r,int i){ if(r==null||!canClaim(r,i)) return false; r.ms|=1<<i; int lv=lv();
