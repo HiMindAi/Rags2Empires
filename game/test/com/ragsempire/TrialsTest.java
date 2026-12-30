@@ -27,4 +27,11 @@ public class TrialsTest { static int f=0; static void chk(boolean b,String m){ i
   gold=h.gold; int n=t2.count(); chk(n>=7&&h.gold>0&&Math.abs(t2.might()-0.015f*n)<1e-5,"rewards: "+n);
   Aug.apply(b); t2.overlay(b); float d1=b.am[Aug.A_DMG]; chk(d1>=t2.might()-1e-5,"might applied "+d1); chk(Aug.ZERO[Aug.A_DMG]==0f,"ZERO untouched");
   Game l=Game.load(h.save()); chk(l!=null&&l.trials.count()==n&&Math.abs(l.trials.prog[0]-t2.prog[0])<1e-3,"saved");
+  { Game tg=Game.newGame(95); Trials q=tg.trials; chk(Trials.TITLE.length==Trials.N&&Trials.TP_ATOM.length==Trials.N&&Trials.TP_VAL.length==Trials.N,"title tables");
+    for(int i=0;i<Trials.N;i++) chk(q.perkText(i).length()>0,"perk text "+i);
+    chk(!q.wear(0)&&q.titleSel==-1&&q.titleText()==null,"cannot wear an unearned title"); String mor=tg.epithet();
+    q.done[0]=true; chk(q.wear(0)&&"the Lone Wolf".equals(q.titleText())&&"the Lone Wolf".equals(tg.epithet()),"worn title becomes the epithet");
+    Aug.apply(tg.active); float e0=tg.active.am[Aug.A_DMG]; q.overlay(tg.active); float e1=tg.active.am[Aug.A_DMG]; chk(Math.abs(e1-e0-(q.might()+0.04f))<1e-4,"title perk applies "+(e1-e0));
+    Game ld=Game.load(tg.save()); chk(ld!=null&&ld.trials.titleSel==0&&"the Lone Wolf".equals(ld.epithet()),"title saved");
+    chk(q.wear(-1)&&q.titleText()==null&&tg.epithet().equals(mor),"removing restores the old epithet"); }
   System.out.println("FAILS="+f); } }

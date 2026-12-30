@@ -9,13 +9,21 @@ public final class Trials {
     public static final int[] NEED={25,10,3,15,15000,5,20,3,20,5,10,400,10,5,5};
     public static final int[] TIER={1,2,2,1,2,2,1,3,1,3,3,2,3,3,2};
     public static final int N=NAME.length;
+    /** A title for each trial, worn as an epithet; the worn title adds a small perk. */
+    public static final String[] TITLE={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathoner","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Unyielding","Trailblazer","Deep Delver","Champion Slayer","Treasure Hunter"};
+    public static final int[] TP_ATOM={Aug.A_DMG,Aug.A_DODGE,Aug.A_DMG,Aug.A_AMBUSH,Aug.A_SPEED,Aug.A_DOUBLE,Aug.A_HP,Aug.A_ARMOR,Aug.A_KILLHEAL,Aug.A_XP,Aug.A_LIFESTEAL,Aug.A_SPEED,Aug.A_HP,Aug.A_DMG,Aug.A_XP};
+    public static final float[] TP_VAL={0.04f,0.04f,0.05f,0.25f,0.06f,0.04f,0.08f,0.08f,0.06f,0.10f,0.04f,0.05f,0.12f,0.06f,0.08f};
+    public int titleSel=-1;
+    public String titleText(){ return titleSel>=0&&titleSel<N&&done[titleSel]?"the "+TITLE[titleSel]:null; }
+    public String perkText(int i){ return Relics.fmt(TP_ATOM[i],TP_VAL[i]); }
+    public boolean wear(int i){ if(i<-1||i>=N||(i>=0&&!done[i])) return false; titleSel=i; return true; }
     final Game g; public final float[] prog=new float[N]; public final boolean[] done=new boolean[N];
     float lastHp=-1f,lastX,lastZ; boolean haveXZ; int streak; final ArrayList<Float> recent=new ArrayList<>();
     public Trials(Game g){ this.g=g; }
     public int count(){ int n=0; for(boolean b:done) if(b) n++; return n; }
     /** Permanent bonus from finished trials. */
     public float might(){ return 0.015f*count(); }
-    public void overlay(Game.Unit h){ if(h!=g.active||h.kind!=0||count()==0) return; float[] a=h.am==Aug.ZERO?new float[Aug.NA]:h.am; a[Aug.A_DMG]+=might(); a[Aug.A_HP]+=might(); h.am=a; }
+    public void overlay(Game.Unit h){ if(h!=g.active||h.kind!=0||count()==0) return; float[] a=h.am==Aug.ZERO?new float[Aug.NA]:h.am; a[Aug.A_DMG]+=might(); a[Aug.A_HP]+=might(); if(titleSel>=0&&done[titleSel]) a[TP_ATOM[titleSel]]+=TP_VAL[titleSel]; h.am=a; }
     static boolean isBeast(int c){ return c==Defs.WOLF||c==Defs.BEAR||c==Defs.SPIDER||c==Defs.RAT||c==Defs.WASP||c==Defs.BULL; }
     static boolean isUndead(int c){ return c==Defs.SKELETON||c==Defs.WRAITH; }
     boolean night(){ return (float)Math.sin(g.dayFrac()*6.2832f-1.2f)<-0.15f; }
@@ -37,6 +45,6 @@ public final class Trials {
         if(lastHp>=0f&&a.hp<lastHp-0.01f) streak=0; lastHp=a.hp;
         if(haveXZ&&!a.riding){ float d=(float)Math.sqrt(Game.dist2xz(a.x,a.z,lastX,lastZ)); if(d<8f) bump(4,d); } lastX=a.x; lastZ=a.z; haveXZ=true;
         best(11,g.explored.size()); best(12,g.deepBest); }
-    public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONArray p=new JSONArray(),d=new JSONArray(); for(int i=0;i<N;i++){ p.put((double)prog[i]); d.put(done[i]); } o.put("p",p); o.put("d",d); }catch(Exception e){} return o; }
-    public void load(JSONObject o){ Arrays.fill(prog,0f); Arrays.fill(done,false); streak=0; recent.clear(); lastHp=-1f; haveXZ=false; if(o==null) return; JSONArray p=o.optJSONArray("p"),d=o.optJSONArray("d"); for(int i=0;i<N;i++){ if(p!=null&&i<p.length()) prog[i]=(float)p.optDouble(i,0); if(d!=null&&i<d.length()) done[i]=d.optBoolean(i); } }
+    public JSONObject save(){ JSONObject o=new JSONObject(); try{ JSONArray p=new JSONArray(),d=new JSONArray(); for(int i=0;i<N;i++){ p.put((double)prog[i]); d.put(done[i]); } o.put("p",p); o.put("d",d); o.put("t",titleSel); }catch(Exception e){} return o; }
+    public void load(JSONObject o){ Arrays.fill(prog,0f); Arrays.fill(done,false); titleSel=-1; streak=0; recent.clear(); lastHp=-1f; haveXZ=false; if(o==null) return; JSONArray p=o.optJSONArray("p"),d=o.optJSONArray("d"); for(int i=0;i<N;i++){ if(p!=null&&i<p.length()) prog[i]=(float)p.optDouble(i,0); if(d!=null&&i<d.length()) done[i]=d.optBoolean(i); } titleSel=o.optInt("t",-1); }
 }

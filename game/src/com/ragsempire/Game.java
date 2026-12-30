@@ -553,7 +553,7 @@ public final class Game {
     public float align; public int taxPolicy=1,conduct=1; public final ArrayList<String> deeds=new ArrayList<>();
     public int dilemma=-1; public float dilemmaT=240f,moralWorldT=420f,almsCd,moralSec,auraT; final float[] relDrift=new float[Defs.REALM.length];
     public int moralTier(){ return Morality.tier(align); }
-    public String epithet(){ return Morality.EPITHET[moralTier()]; }
+    public String epithet(){ String t=trials.titleText(); return t!=null?t:Morality.EPITHET[moralTier()]; }
     /** Record a moral deed. Positive = honourable, negative = cruel. Gains shrink as you near the extremes. */
     public void deed(float amt,String why){
         if(amt==0f) return; bonds.onDeed(amt); if(amt<0f) amt*=1f-0.25f*pk(Trees.U_SILVER); float old=align; float k=amt>0?1f-Math.max(0f,align)/140f:1f-Math.max(0f,-align)/140f; float app=amt*k; align=Math.max(-100f,Math.min(100f,align+app));
