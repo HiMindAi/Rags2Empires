@@ -27,7 +27,7 @@ public final class Bonds {
     public int level(Game.Unit h){ return levelFor(xpOf(h)); }
     public static float nextNeed(int level){ return level>=MAXLV?NEED[MAXLV-1]:NEED[level]; }
     boolean companion(Game.Unit h){ return h!=null&&h.kind==0&&g.active!=null&&h!=g.active&&g.roster.contains(h)&&!h.dead; }
-    public void add(Game.Unit h,float amt){ if(!companion(h)||amt==0f) return; int before=level(h); float v=Math.max(0f,Math.min(NEED[MAXLV-1]+50f,xpOf(h)+amt)); xp.put(h.name,v); int after=level(h); if(after>before){ scene(h,after); } if(after<before) g.say(h.name+" grows distant. (Bond lowered)"); refresh(h); }
+    public void add(Game.Unit h,float amt){ if(!companion(h)||amt==0f) return; if(amt>0f) amt*=g.destiny.bondMul(); int before=level(h); float v=Math.max(0f,Math.min(NEED[MAXLV-1]+50f,xpOf(h)+amt)); xp.put(h.name,v); int after=level(h); if(after>before){ scene(h,after); } if(after<before) g.say(h.name+" grows distant. (Bond lowered)"); refresh(h); }
     void scene(Game.Unit h,int lv){ int t=trait(h); sceneCount++; String[] L={"", "trusts you a little more.","shares a story of their past.","has made a vow to you.","would follow you into the dark.","is sworn to you for life."};
         g.say("BOND "+lv+": "+h.name+" the "+TRAIT[t]+" "+L[lv]+(lv==3?" Perk: "+PERK3[t]+".":"")+(lv==5?" Perk: "+PERK5[t]+".":"")); g.snd(Sfx.FANFARE,g.active.x,g.active.z); g.floatText(h.x,h.y+3f,h.z,"BOND "+lv,0xffff90b0); if(lv>=3) g.say(h.name+": \""+BANTER[t][g.rng.nextInt(4)]+"\""); }
     /** Bond points the hero's temperament assigns to a deed of the given size. */

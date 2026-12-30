@@ -9,7 +9,7 @@ public final class Treasure {
     final Game g; public final ArrayList<Map> maps=new ArrayList<>(); public int dug; float pulse;
     public Treasure(Game g){ this.g=g; }
     /** A new map to somewhere 250-700 paces away. Returns false if the pack is full or no site could be found. */
-    public boolean give(String why){ if(g.active==null||maps.size()>=MAX) return false;
+    public boolean give(String why){ if(g.active==null||maps.size()>=g.destiny.mapCap()) return false;
         for(int i=0;i<40;i++){ float a=g.rng.nextFloat()*6.2832f,d=250f+g.rng.nextFloat()*450f; float x=g.active.x+(float)Math.cos(a)*d,z=g.active.z+(float)Math.sin(a)*d;
             if(!g.world.walkable(x,z)||g.world.nearestPoi(x,z,60)!=null) continue; Map m=new Map(); m.x=x; m.z=z; m.lv=Math.max(1,g.active.level+g.rng.nextInt(3)); maps.add(m);
             if(g.rng.nextFloat()<0.35f) makeClue(m);
