@@ -86,6 +86,22 @@ final class Dilemmas {
             "Search it carefully","item:2;gold:60;map:35","Take everything and burn it","item:3;gold:100;honor:-2;map:15","Leave it be","honor:1"},
         /*46*/ {"The Peddler's Curse","A bankrupt peddler offers his last treasure, an old trinket he swears is cursed, and begs you to buy it.",6,true,
             "Buy it","gold:-120;relic:40","Pay him generously","gold:-250;honor:2;relic:75","Refuse","honor:0"},
+        /*47*/ {"The Toll Bridge","A troll-sized man with a very small sign has declared himself the owner of the only bridge for a mile.",6,true,
+            "Pay the toll","gold:-40","Haggle him down","gold:-15;xp:20","Throw him in the river","honor:-2;xp:30;spawn:2"},
+        /*48*/ {"The Travelling Bard","A bard offers to sing your deeds across the realm for a modest fee, or a story worth singing.",6,true,
+            "Pay his fee","gold:-60;honor:2;xp:50","Tell him of your battles","xp:40;honor:1","Silence him","honor:-3"},
+        /*49*/ {"The Wounded Wolf","A great grey wolf, caught in a poacher's trap, watches you with wary yellow eyes.",6,true,
+            "Free it","honor:3;xp:40;mod:blessing@600","Put it out of its misery","honor:0;xp:15","Take the pelt","gold:70;honor:-3"},
+        /*50*/ {"The Buried Chest","A farmer swears his grandfather buried a chest at the foot of the old oak, and will give you half if you dig.",6,true,
+            "Dig for it","map:70;gold:50","Pay him for the secret","gold:-30;map:100","Ignore the tale","honor:0"},
+        /*51*/ {"The Hungry Village","A village at the roadside has had no harvest. Gaunt faces watch your pack.",6,true,
+            "Share your food","food:-10;honor:4;xp:40","Sell them grain at a fair price","food:-10;gold:60;honor:1","Say nothing and pass","honor:-2"},
+        /*52*/ {"The Lonely Shrine","A mossy shrine stands in a clearing, its offering bowl empty.",6,true,
+            "Leave a coin","gold:-20;mod:blessing@500;honor:1","Pray for guidance","xp:60","Steal from the bowl","gold:40;honor:-3"},
+        /*53*/ {"The Rival Adventurer","A cocky young adventurer insists you share the same dungeon map, and the same glory.",6,true,
+            "Share the map","map:60;honor:2;xp:30","Race him to it","spawn:2;xp:50","Rob him in the night","map:100;honor:-4"},
+        /*54*/ {"The Strange Egg","A mottled egg the size of a melon sits in a nest of scorched grass. It is warm.",6,true,
+            "Take it to a hatchery","gold:150;relic:12","Sell it to a merchant","gold:200","Smash it","honor:-1;xp:20"},
     };
     static final int COUNT=FIRST+NEW.length;
     static Object[] row(int id){ return NEW[id-FIRST]; }
