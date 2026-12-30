@@ -8,7 +8,7 @@ import java.util.*;
 /** 2D overlay: HUD, touch controls and all menu screens. Game state access is always under synchronized(game). */
 public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
-    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40;
+    static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40,S_JOBS=41; String jobPoi;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
     private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
@@ -90,6 +90,7 @@ public final class HudView extends View {
         float ry=y+u(60); for(int i=0;i<g.roster.size()&&i<8;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,u(150),u(17),act?0xaa304060:0x88101018,act?0xffffd24a:0x33ffffff);
             txt(c,h.name.split(" ")[0]+" L"+h.level+(h.down?" ✝":"")+(h.team!=a.team?" ⚑":""),x+u(5),ry+u(12.5f),10,h.down?0xff6060:0xffffff); bar(c,x+u(92),ry+u(6),u(54),u(6),h.hp/h.maxhp,0x40d060);
             Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.setActive(h); } }); ry+=u(18.5f); }
+        { String jl=g.jobs.hudLine(); if(screen==S_NONE&&jl!=null) txt(c,jl,W/2f,u(118),12,0xff9ad0ff,Paint.Align.CENTER,true); }
         { String tl=g.treasure.hudLine(); if(screen==S_NONE&&tl!=null) txt(c,tl,W/2f,u(100),12,0xffffe060,Paint.Align.CENTER,true); }
         if(screen==S_NONE&&g.delveFloor>0) txt(c,"DELVE · "+(g.delveDeep?"Depth "+g.delveFloor+(g.delveFloor>Game.DELVE_FLOORS?" (best "+g.deepBest+")":"/endless"):"Floor "+g.delveFloor+"/"+Game.DELVE_FLOORS)+" · "+g.delveFoes.size()+" foes left",W/2f,u(84),13,0xff80c0ff,Paint.Align.CENTER,true);
         if(screen==S_NONE&&g.arenaWave>0&&!g.command) circleBtn(c,W/2f+u(190),u(78),u(18),"Yield",0x7a3a2a,0,null,null,()->g.yieldArena("You yield the ring."));
@@ -206,6 +207,7 @@ public final class HudView extends View {
         case S_TRIALS: drawTrials(c,g); break;
         case S_FIRE: drawFire(c,g); break;
         case S_DEST: drawDestiny(c,g); break;
+        case S_JOBS: drawJobs(c,g); break;
         case S_FEATS: drawFeats(c,g); break;
         case S_HUB: drawHub(c,g); break;
         case S_SHOP: drawShop(c,g); break;
@@ -415,6 +417,23 @@ public final class HudView extends View {
         for(int b=0;b<Destiny.BRANCH.length;b++){ if(vis(y,u(40))){ txt(c,Destiny.BRANCH[b]+" path",x,y+u(18),16,0xff000000|Destiny.COL[b]); txt(c,Destiny.BLURB[b],x,y+u(34),10,0xffb0b0b0); } y+=u(46);
             for(int k=0;k<Destiny.PER;k++){ final int i=b*Destiny.PER+k; float hh=u(52); if(vis(y,hh)){ boolean open=d.prereq(i),max=d.r(i)>=Destiny.MAX[i]; rrect(c,x,y,w,hh,max?0x55406020:(open?0x44303a40:0x22202020),max?0xffffd24a:0x44ffffff); txt(c,Destiny.NAME[i]+"   "+d.r(i)+"/"+Destiny.MAX[i]+(Destiny.COST[i]>1?"   (costs "+Destiny.COST[i]+")":""),x+u(10),y+u(20),13,open?0xffffffff:0xff808080); txt(c,Destiny.DESC[i],x+u(10),y+u(40),10,open?0xffb0b0b0:0xff707070);
                 if(!max) button(c,x+w-u(110),y+u(10),u(100),u(32),open?"Learn":"Locked",d.canBuy(i)?0xcc3a6a3a:0x88444444,()->{ d.buy(i); }); } y+=hh+u(4); } y+=u(8); }
+        y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
+    }
+    void drawJobs(Canvas c,Game g){
+        final World.Poi p=jobPoi==null?null:g.findPoi(jobPoi); if(p==null){ open(S_ATLAS); return; } final Jobs js=g.jobs;
+        panel(c,"Job Board - "+p.name,true); button(c,W-u(280),u(14),u(170),u(32),"Back",0xcc3a4a6a,()->open(S_ATLAS));
+        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        if(!js.near(p)){ y=wrap(c,"You have wandered away from the board. Return to "+p.name+" to take jobs.",x,y+u(10),w,13)+u(10); }
+        txt(c,"Your jobs ("+js.active.size()+"/"+Jobs.MAX_ACTIVE+")   -   completed: "+js.done,x,y+u(16),14,0xffffe0a0); y+=u(26);
+        if(js.active.isEmpty()){ txt(c,"None. Take a job below.",x,y+u(12),11,0xffb0b0b0); y+=u(20); }
+        for(int i=0;i<js.active.size();i++){ final int ii=i; Jobs.Job j=js.active.get(i); float hh=u(46); if(vis(y,hh)){ rrect(c,x,y,w,hh,0x44303a40,0x44ffffff); txt(c,j.title+"  ("+j.reward+"g)",x+u(10),y+u(18),12,0xffffffff); String pr=j.kind==Jobs.COURIER?(int)Math.max(0,j.timer)+"s left":(j.kind==Jobs.CULL?Math.max(0,g.kills-j.base):Math.max(0,g.hunted-j.base))+"/"+j.need; txt(c,Jobs.KIND[j.kind]+" - "+pr,x+u(10),y+u(36),10,0xffb0b0b0); button(c,x+w-u(110),y+u(8),u(100),u(30),"Drop",0xcc6a2a2a,()->{ js.abandon(ii); }); } y+=hh+u(4); }
+        y+=u(8); txt(c,"On the board",x,y+u(16),14,0xffffe0a0); y+=u(26); java.util.ArrayList<Jobs.Job> bd=js.board(p);
+        for(int i=0;i<bd.size();i++){ final int ii=i; Jobs.Job j=bd.get(i); float hh=u(46); if(vis(y,hh)){ boolean tk=js.taken(p,i); rrect(c,x,y,w,hh,tk?0x22202020:0x44303a40,0x44ffffff); txt(c,j.title,x+u(10),y+u(18),12,tk?0xff808080:0xffffffff); txt(c,Jobs.KIND[j.kind]+" - pays "+j.reward+" gold"+(j.kind==Jobs.COURIER?" - "+(int)j.timer+"s to deliver":""),x+u(10),y+u(36),10,0xffb0b0b0);
+            if(tk) txt(c,"taken",x+w-u(80),y+u(28),11,0xff808080); else { boolean ok=js.near(p)&&(j.kind==Jobs.SUPPLY?g.mat[j.mat]+0.001f>=j.need:js.active.size()<Jobs.MAX_ACTIVE); button(c,x+w-u(130),y+u(8),u(120),u(30),j.kind==Jobs.SUPPLY?"Deliver":"Take job",ok?0xcc3a6a3a:0x88444444,()->{ if(!js.accept(p,ii)) showToast(j.kind==Jobs.SUPPLY?"You do not have the goods":"No room for another job"); }); } } y+=hh+u(4); }
+        txt(c,"Board refreshes in "+(int)(Jobs.EPOCH-(g.playTime%Jobs.EPOCH))+"s",x,y+u(14),10,0xff909090); y+=u(30);
+        txt(c,"Tavern dice  (gold: "+g.gold+")   won "+js.diceWon+" / lost "+js.diceLost,x,y+u(16),14,0xffffe0a0); y+=u(26);
+        if(!js.diceMsg.isEmpty()){ txt(c,(js.lastDie1>0?"You: "+js.lastDie1+"+"+js.lastDie2+"   House: "+js.lastHouse1+"+"+js.lastHouse2+"   ":"")+js.diceMsg,x,y+u(12),12,0xffd0d0ff); y+=u(22); }
+        if(vis(y,u(34))){ float bwb=(w-u(18))/Jobs.BETS.length; for(int k=0;k<Jobs.BETS.length;k++){ final int bet=Jobs.BETS[k]; button(c,x+k*(bwb+u(6)),y,bwb,u(32),"Bet "+bet,g.gold>=bet&&js.near(p)?0xcc6a3a7a:0x88444444,()->{ if(js.near(p)) js.play(bet); else showToast("Sit down at the tavern first"); }); } } y+=u(42);
         y+=u(10); c.restore(); listEnd(y+scroll-listRect.top);
     }
     void drawFire(Canvas c,Game g){
@@ -1025,6 +1044,7 @@ public final class HudView extends View {
         final boolean own=g.isOwned(q); txt(c,q.name+(own?" ★":""),bx,y+u(16),15,own?0xffe080:0xffffff); y+=u(22);
         txt(c,World.typeName(q)+" · level "+q.level+" · "+Defs.REALM[g.realmOf(q)]+" · "+Terrain.name(q.biome)+(g.unrestOf(q)>0?" · IN DISORDER":""),bx,y+u(12),11,g.unrestOf(q)>0?0xffffa040:0xaaddff); y+=u(18);
         float bw2=(bw-u(6))/2f;
+        if(q.type==World.T_TOWN||q.type==World.T_VILLAGE){ button(c,bx,y,bw,u(30),"Job Board & Tavern"+(g.jobs.near(q)?"":" (travel here first)"),g.jobs.near(q)?0xcc6a5a2a:0xcc4a4a4a,()->{ if(g.jobs.near(q)){ jobPoi=q.id; open(S_JOBS); } else showToast("Walk to "+q.name+" to use its job board"); }); y+=u(34); }
         if(own){ final Game.Own o=g.owned.get(q.id); txt(c,"Defense "+(int)g.defenseOf(q,o)+" · Income "+String.format("%.1f",g.incomeOf(q,o))+"/10s",bx,y+u(12),11,0xffd070); y+=u(18); if(g.boonOf(q)>0){ txt(c,Game.BOON_NAME[g.boonOf(q)]+" - "+Game.BOON_DESC[g.boonOf(q)],bx,y+u(12),10,0xff9fe0a0); y+=u(16); }
             txt(c,"Reserve: "+o.troops[1]+" footmen · "+o.troops[2]+" archers · "+o.troops[3]+" mages  (cap "+Game.resCap(o)+")",bx,y+u(12),10,0xffffff); y+=u(20);
             String[] tn={"Footman","Archer","Mage"}; for(int i=0;i<3;i++){ final int cls=i+1; button(c,bx+(i%2)*(bw2+u(6)),y+(i/2)*u(34),bw2,u(30),"Hire "+tn[i]+" "+g.troopCost(q)+"g",g.gold>=g.troopCost(q)?0xcc7a5a1a:0x88444444,()->{ if(!g.recruitTroop(q,cls)) showToast("Reserve full or not enough gold"); }); } y+=u(70);

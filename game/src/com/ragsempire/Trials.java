@@ -4,15 +4,15 @@ import org.json.*;
 
 /** Wanderer's Trials: personal feats of the lone hero. Each completed trial pays out and permanently strengthens the hero you play. */
 public final class Trials {
-    public static final String[] NAME={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathon","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Last Stand","Trailblazer","Deep Delver","Champion Slayer","Treasure Hunter"};
-    public static final String[] DESC={"Defeat 25 foes with no ally within 30 paces.","Defeat 10 foes in a row without taking a scratch.","Defeat 3 bosses.","Defeat 15 foes after dark.","Walk 15000 paces on foot.","Defeat 5 foes within 10 seconds.","Defeat 20 wild beasts.","Defeat 3 wyverns.","Defeat 20 undead.","Defeat 5 foes 4 or more levels above you.","Defeat 10 foes while below 30% health.","Explore 400 tiles of the world.","Reach depth 10 of the endless descent.","Slay 5 wandering champions.","Unearth 5 hidden hoards."};
-    public static final int[] NEED={25,10,3,15,15000,5,20,3,20,5,10,400,10,5,5};
-    public static final int[] TIER={1,2,2,1,2,2,1,3,1,3,3,2,3,3,2};
+    public static final String[] NAME={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathon","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Last Stand","Trailblazer","Deep Delver","Champion Slayer","Treasure Hunter","Odd Jobber"};
+    public static final String[] DESC={"Defeat 25 foes with no ally within 30 paces.","Defeat 10 foes in a row without taking a scratch.","Defeat 3 bosses.","Defeat 15 foes after dark.","Walk 15000 paces on foot.","Defeat 5 foes within 10 seconds.","Defeat 20 wild beasts.","Defeat 3 wyverns.","Defeat 20 undead.","Defeat 5 foes 4 or more levels above you.","Defeat 10 foes while below 30% health.","Explore 400 tiles of the world.","Reach depth 10 of the endless descent.","Slay 5 wandering champions.","Unearth 5 hidden hoards.","Finish 12 jobs from settlement job boards."};
+    public static final int[] NEED={25,10,3,15,15000,5,20,3,20,5,10,400,10,5,5,12};
+    public static final int[] TIER={1,2,2,1,2,2,1,3,1,3,3,2,3,3,2,2};
     public static final int N=NAME.length;
     /** A title for each trial, worn as an epithet; the worn title adds a small perk. */
-    public static final String[] TITLE={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathoner","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Unyielding","Trailblazer","Deep Delver","Champion Slayer","Treasure Hunter"};
-    public static final int[] TP_ATOM={Aug.A_DMG,Aug.A_DODGE,Aug.A_DMG,Aug.A_AMBUSH,Aug.A_SPEED,Aug.A_DOUBLE,Aug.A_HP,Aug.A_ARMOR,Aug.A_KILLHEAL,Aug.A_XP,Aug.A_LIFESTEAL,Aug.A_SPEED,Aug.A_HP,Aug.A_DMG,Aug.A_XP};
-    public static final float[] TP_VAL={0.04f,0.04f,0.05f,0.25f,0.06f,0.04f,0.08f,0.08f,0.06f,0.10f,0.04f,0.05f,0.12f,0.06f,0.08f};
+    public static final String[] TITLE={"Lone Wolf","Untouchable","Giant-Slayer","Night Walker","Marathoner","Executioner","Beast Bane","Dragonbane","Grave Hunter","Underdog","Unyielding","Trailblazer","Deep Delver","Champion Slayer","Treasure Hunter","Odd Jobber"};
+    public static final int[] TP_ATOM={Aug.A_DMG,Aug.A_DODGE,Aug.A_DMG,Aug.A_AMBUSH,Aug.A_SPEED,Aug.A_DOUBLE,Aug.A_HP,Aug.A_ARMOR,Aug.A_KILLHEAL,Aug.A_XP,Aug.A_LIFESTEAL,Aug.A_SPEED,Aug.A_HP,Aug.A_DMG,Aug.A_XP,Aug.A_SPEED};
+    public static final float[] TP_VAL={0.04f,0.04f,0.05f,0.25f,0.06f,0.04f,0.08f,0.08f,0.06f,0.10f,0.04f,0.05f,0.12f,0.06f,0.08f,0.05f};
     public int titleSel=-1;
     public String titleText(){ return titleSel>=0&&titleSel<N&&done[titleSel]?"the "+TITLE[titleSel]:null; }
     public String perkText(int i){ return Relics.fmt(TP_ATOM[i],TP_VAL[i]); }
@@ -34,6 +34,7 @@ public final class Trials {
         if(TIER[i]>=3&&g.rng.nextFloat()<0.6f) g.rollRelic(lv); g.chronicle("Completed the trial "+NAME[i]+"."); if(a!=null){ float f=a.maxhp>0?a.hp/a.maxhp:1f; Aug.apply(a); overlay(a); a.maxhp=g.computeMaxHp(a); a.hp=Math.max(1f,a.maxhp*f); } }
     public void onChampion(){ bump(13,1); }
     public void onTreasure(){ bump(14,1); }
+    public void onJob(){ bump(15,1); }
     /** Called for every foe death with the unit that struck the killing blow. */
     public void onKill(Game.Unit killer,Game.Unit t){ Game.Unit a=g.active; if(a==null||killer!=a||t.kind!=2) return;
         boolean alone=true; for(Game.Unit u:g.units) if(u!=a&&!u.dead&&(u.kind==1||u.kind==0||u.kind==3)&&Game.dist2xz(u.x,u.z,a.x,a.z)<30f*30f){ alone=false; break; }
