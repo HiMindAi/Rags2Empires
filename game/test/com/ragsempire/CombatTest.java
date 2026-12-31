@@ -32,7 +32,7 @@ public class CombatTest { static int f=0; static void chk(boolean b,String m){ i
   Game.Unit d=foe(Defs.ORC,3,2); d.maxhp=d.hp=100000; d.stun=1000; d.staggerImm=1000; d.target=null; boolean fin=false; int firstFinAt=-1; for(int i=1;i<=3;i++){ h.atkCd=0; h.face=(float)Math.atan2(d.x-h.x,d.z-h.z); g.basicAttack(h,d); if(g.lastFin&&firstFinAt<0){ firstFinAt=i; } }
   if(h.style()==0) chk(firstFinAt==3&&text("FINISHER"),"third hit is finisher "+firstFinAt); else chk(firstFinAt==3,"ranged finisher "+firstFinAt);
   // roll
-  h.hp=h.maxhp; h.rollCd=0; float rx=h.x,rz=h.z; g.inX=0; g.inZ=0; h.face=0f; chk(g.roll(h),"roll"); float dist=(float)Math.hypot(h.x-rx,h.z-rz); chk(dist>2.5f,"rolled "+dist); chk(!g.roll(h),"roll cooldown"); float hb=h.hp; g.hurt(d,h,500,0xffffff,false); chk(h.hp==hb,"iframes block hit"); chk(h.counterT>0&&h.rollCd<=0.5f,"perfect dodge reward"); h.iframe=0; g.hurt(d,h,500,0xffffff,false); chk(h.hp<hb,"hit after iframes");
+  h.hp=h.maxhp; h.rollCd=0; float rx=h.x,rz=h.z; g.inX=0; g.inZ=0; h.face=0f; chk(g.roll(h),"roll"); for(int ri=0;ri<10;ri++) g.rollTick(h,0.05f); float dist=(float)Math.hypot(h.x-rx,h.z-rz); chk(dist>2.5f,"rolled "+dist); chk(!g.roll(h),"roll cooldown"); float hb=h.hp; g.hurt(d,h,500,0xffffff,false); chk(h.hp==hb,"iframes block hit"); chk(h.counterT>0&&h.rollCd<=0.5f,"perfect dodge reward"); h.iframe=0; g.hurt(d,h,500,0xffffff,false); chk(h.hp<hb,"hit after iframes");
   // counter
   h.counterT=3f; g.texts.clear(); h.atkCd=0; g.basicAttack(h,d); chk(text("COUNTER!")&&h.counterT==0,"counter attack");
   // heavy telegraph
@@ -62,7 +62,7 @@ public class CombatTest { static int f=0; static void chk(boolean b,String m){ i
   Game.Unit sh=g.makeFoe(Defs.GUARD_UNIT,5,h.x+5,h.z); g.units.add(sh); sh.stun=1000; sh.staggerImm=1000; sh.maxhp=sh.hp=100000; sh.face=(float)Math.atan2(h.x-sh.x,h.z-sh.z); g.hurt(h,sh,1000,0xffffff,false); float front=100000-sh.hp; sh.hp=100000; sh.face+=3.14159f; g.hurt(h,sh,1000,0xffffff,false); float back=100000-sh.hp; chk(front<back*0.7f,"shield blocks front "+front+" vs "+back);
   // ally dodge
   Game.Unit al=g.makeHero("Ally",1,5); al.x=h.x+4; al.z=h.z+4; al.maxhp=g.computeMaxHp(al); al.hp=al.maxhp; g.roster.add(al); g.addToTeam(h.team,al); g.addUnit(al);
-  Game.Unit hv=g.makeFoe(Defs.TROLL,5,al.x+2,al.z); g.units.add(hv); hv.windT=0.5f; hv.windX=al.x; hv.windZ=al.z; hv.target=al; al.rollCd=0; float ax=al.x; for(int i=0;i<100&&al.rollCd<=0;i++) g.aiAlly(al,0.05f); chk(al.rollCd>0&&Math.hypot(al.x-hv.windX,al.z-hv.windZ)>3.4f,"ally dodges heavy");
+  Game.Unit hv=g.makeFoe(Defs.TROLL,5,al.x+2,al.z); g.units.add(hv); hv.windT=0.5f; hv.windX=al.x; hv.windZ=al.z; hv.target=al; al.rollCd=0; float ax=al.x; for(int i=0;i<100&&al.rollCd<=0;i++) g.aiAlly(al,0.05f); for(int ri=0;ri<10;ri++) g.rollTick(al,0.05f); chk(al.rollCd>0&&Math.hypot(al.x-hv.windX,al.z-hv.windZ)>3.4f,"ally dodges heavy");
   // kiting archer
   for(Game.Unit u:new ArrayList<>(g.units)) if(u.kind==2) u.dead=true;
   Game.Unit bar=g.makeFoe(Defs.BARCHER,5,h.x+3,h.z); g.units.add(bar); bar.target=h; float d0=(float)Math.hypot(bar.x-h.x,bar.z-h.z); for(int i=0;i<30;i++){ h.hp=h.maxhp; g.aiEnemy(bar,0.05f); } chk(Math.hypot(bar.x-h.x,bar.z-h.z)>d0+0.5f,"archer kites");

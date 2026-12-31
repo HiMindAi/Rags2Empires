@@ -27,6 +27,8 @@ public final class Bonds {
     public int level(Game.Unit h){ return levelFor(xpOf(h)); }
     public static float nextNeed(int level){ return level>=MAXLV?NEED[MAXLV-1]:NEED[level]; }
     boolean companion(Game.Unit h){ return h!=null&&h.kind==0&&g.active!=null&&h!=g.active&&g.roster.contains(h)&&!h.dead; }
+    /** Companions at the highest bond level form a Sworn Circle: +1% damage and health each (up to six). */
+    public int circle(){ int n=0; for(Game.Unit h:g.roster) if(companion(h)&&level(h)>=MAXLV) n++; return Math.min(6,n); }
     public void add(Game.Unit h,float amt){ if(!companion(h)||amt==0f) return; if(amt>0f) amt*=g.destiny.bondMul(); int before=level(h); float v=Math.max(0f,Math.min(NEED[MAXLV-1]+50f,xpOf(h)+amt)); xp.put(h.name,v); int after=level(h); if(after>before){ scene(h,after); } if(after<before) g.say(h.name+" grows distant. (Bond lowered)"); refresh(h); }
     void scene(Game.Unit h,int lv){ int t=trait(h); sceneCount++; String[] L={"", "trusts you a little more.","shares a story of their past.","has made a vow to you.","would follow you into the dark.","is sworn to you for life."};
         g.say("BOND "+lv+": "+h.name+" the "+TRAIT[t]+" "+L[lv]+(lv==3?" Perk: "+PERK3[t]+".":"")+(lv==5?" Perk: "+PERK5[t]+".":"")); g.snd(Sfx.FANFARE,g.active.x,g.active.z); g.floatText(h.x,h.y+3f,h.z,"BOND "+lv,0xffff90b0); if(lv>=3) g.say(h.name+": \""+BANTER[t][g.rng.nextInt(4)]+"\""); }
@@ -43,7 +45,7 @@ public final class Bonds {
         if(banterT<=0f&&!near.isEmpty()&&!fight){ banterT=80f+g.rng.nextFloat()*80f; Game.Unit h=near.get(g.rng.nextInt(near.size())); g.say(h.name+": \""+BANTER[trait(h)][g.rng.nextInt(4)]+"\""); } }
     void refresh(Game.Unit h){ Aug.apply(h); overlay(h); float f=h.maxhp>0?h.hp/h.maxhp:1f; h.maxhp=g.computeMaxHp(h); h.hp=Math.max(1f,Math.min(h.maxhp,h.maxhp*f)); }
     /** Add bond perks on top of a freshly computed u.am (never mutates the shared ZERO array). */
-    public void overlay(Game.Unit h){ if(h.kind!=0||h==g.active||level(h)<=0) return; float[] a=h.am==Aug.ZERO?new float[Aug.NA]:h.am; applyTo(a,h); h.am=a; }
+    public void overlay(Game.Unit h){ if(h.kind==0){ int c=circle(); if(c>0){ float[] q=h.am==Aug.ZERO?new float[Aug.NA]:h.am; q[Aug.A_DMG]+=0.01f*c; q[Aug.A_HP]+=0.01f*c; h.am=q; } } if(h.kind!=0||h==g.active||level(h)<=0) return; float[] a=h.am==Aug.ZERO?new float[Aug.NA]:h.am; applyTo(a,h); h.am=a; }
     /** Apply the hero's bond perks to an augment array. */
     public void applyTo(float[] am,Game.Unit h){ if(h==g.active) return; int lv=level(h); if(lv<=0) return; int t=trait(h); am[Aug.A_DMG]+=0.02f*Math.min(lv,5); am[Aug.A_HP]+=0.02f*Math.min(lv,5); if(lv>=2) am[Aug.A_DODGE]+=0.03f; if(lv>=3) for(float[] p:P3[t]) am[(int)p[0]]+=p[1]; if(lv>=4){ am[Aug.A_DMG]+=0.04f; am[Aug.A_ARMOR]+=0.04f; } if(lv>=5) for(float[] p:P5[t]) am[(int)p[0]]+=p[1]; }
     public int sworn(){ int n=0; for(Game.Unit h:g.roster) if(h!=g.active&&level(h)>=MAXLV) n++; return n; }

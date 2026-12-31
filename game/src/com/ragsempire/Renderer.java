@@ -256,6 +256,11 @@ public final class Renderer implements GLSurfaceView.Renderer {
         Matrix.setIdentityM(base,0); Matrix.translateM(base,0,u.x,u.y,u.z); Matrix.rotateM(base,0,(float)Math.toDegrees(u.face),0,1,0);
         if(deadAge>=0&&u.foeLike()){ float pr=Math.min(1f,deadAge/0.4f); Defs.Foe ff=u.fc(); if(ff.quad){ Matrix.rotateM(base,0,pr*85f,0,0,1); Matrix.translateM(base,0,0,pr*0.1f,0); } if(deadAge>2.6f) Matrix.translateM(base,0,0,-(deadAge-2.6f)*1.1f,0); }
         if(u.down&&(u.foeLike()||Anim.get("bc_a")==null)){ Matrix.rotateM(base,0,-88,1,0,0); Matrix.translateM(base,0,0,0.2f,0); }
+        if(!u.foeLike()&&!u.down&&deadAge<0f){
+            if(u.rollT>0f){ float pr=1f-u.rollT/Game.ROLL_TIME; Matrix.translateM(base,0,0,0.75f,0); Matrix.rotateM(base,0,pr*360f,1,0,0); Matrix.translateM(base,0,0,-0.75f,0); }
+            else if(u.swim){ float bob=(float)Math.sin(clock*3.0+u.x)*0.06f; Matrix.translateM(base,0,0,bob,0); Matrix.rotateM(base,0,moving?58f:20f,1,0,0); Matrix.rotateM(base,0,(float)Math.sin(clock*(moving?5.0:1.6))*(moving?9f:3f),0,0,1); }
+            else if(moving&&u.mv>6.5f&&!u.riding){ Matrix.rotateM(base,0,11f,1,0,0); }
+            else if(u.windT>0f&&!u.riding){ Matrix.rotateM(base,0,-14f,1,0,0); Matrix.translateM(base,0,0,-0.1f,0); } }
         int skin=0xe0b890;
         if(u.foeLike()){ Defs.Foe f=u.fc(); sc=f.scale*(u.boss?1.35f:1f); Matrix.scaleM(base,0,sc,sc,sc); int col=f.color; if(u.undead) col=((((col>>16&255)+0x50)/2)<<16)|((((col>>8&255)+0xb0)/2)<<8)|(((col&255)+0x70)/2); int dark=scale(col,0.6f);
             if(modelFoe(u,f,flash,moving)){}

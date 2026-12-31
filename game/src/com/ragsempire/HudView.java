@@ -513,6 +513,11 @@ public final class HudView extends View {
         if(!cp.active){ final boolean can=cp.block()==null; button(c,x,y,w,u(38),"Make camp here",can?0xcc8a4a1a:0x88444444,()->{ if(cp.start()) open(S_NONE); else showToast(cp.block()); }); y+=u(48); }
         else { button(c,x,y,w,u(34),"Put out the fire and move on",0xcc5a3a3a,()->{ cp.end("You put out the fire."); }); y+=u(44); }
         txt(c,"Cooking  (food: "+(int)g.mat[0]+")"+(cp.mealT>0?"   Current meal: "+Camp.MEAL[cp.meal]+" ("+(int)(cp.mealT/60)+"m left)":""),x,y+u(14),13,0xffffe0a0); y+=u(26);
+        y=wrap(c,"Sworn Circle: "+g.bonds.circle()+" companion"+(g.bonds.circle()==1?"":"s")+" at the highest bond (+"+g.bonds.circle()+"% damage and health for the whole party, up to 6).",x,y,w,11)+u(8);
+        txt(c,"Around the fire",x,y+u(14),13,0xffffe0a0); y+=u(24); float tw=(w-u(12))/3f;
+        button(c,x,y,tw,u(34),cp.storyUsed?"Stories told":"Tell stories",cp.canStory()?0xcc3a5a7a:0x88444444,()->{ if(!cp.story()) showToast(cp.active?"Already done this camp":"Light a fire first"); });
+        button(c,x+tw+u(6),y,tw,u(34),cp.sharpUsed?"Blades honed":"Sharpen (3 iron)",cp.canSharpen()?0xcc7a5a2a:0x88444444,()->{ if(!cp.sharpen()) showToast(cp.active?(cp.sharpUsed?"Already done this camp":"Needs 3 iron"):"Light a fire first"); });
+        button(c,x+2*(tw+u(6)),y,tw,u(34),cp.sparUsed?"Sparred":"Spar with companions",cp.canSpar()?0xcc7a3a4a:0x88444444,()->{ if(!cp.spar()) showToast(cp.active?(cp.sparUsed?"Already done this camp":"You need a companion"):"Light a fire first"); }); y+=u(46);
         for(int k=0;k<Camp.MEAL.length;k++){ final int kk=k; final boolean can=cp.canCook(k); button(c,x,y,w,u(36),Camp.MEAL[k]+" - "+Camp.MEAL_DESC[k]+"  (cost "+Camp.COOK_FOOD[k]+" food)",can?0xcc3a6a3a:0x88444444,()->{ if(!cp.cook(kk)) showToast(cp.active?"Not enough food":"Light a fire first"); }); y+=u(42); }
     }
     void drawSpy(Canvas c,Game g){

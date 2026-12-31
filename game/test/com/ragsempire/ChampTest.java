@@ -2,7 +2,7 @@ package com.ragsempire;
 public class ChampTest { static int f=0; static void chk(boolean b,String m){ if(!b){ f++; System.out.println("FAIL "+m);} }
  static Game.Unit champ(Game g,int af){ Game.Unit u=g.makeFoe(Defs.ORC,10,g.active.x+6,g.active.z); float base=u.maxhp; g.champs.promote(u,af); g.units.add(u); chk(u.boss&&u.champ==af&&u.level==12&&u.maxhp>base*2f&&u.name.contains(Champions.affixName(af)),"promote "+af+" "+u.name); return u; }
  public static void main(String[] x){
-  chk(Champions.AFFIX.length==Champions.DESC.length&&Champions.AFFIX.length==Champions.COL.length&&Champions.AFFIX.length==7,"tables");
+  chk(Champions.AFFIX.length==Champions.DESC.length&&Champions.AFFIX.length==Champions.COL.length&&Champions.AFFIX.length==11,"tables");
   Game g=Game.newGame(121); g.active.level=10; Game.Unit a=g.active; Champions c=g.champs;
   Game.Unit arm=champ(g,Champions.AF_ARMOR); chk(Math.abs(c.adjust(a,arm,100f)-60f)<1e-3,"armored takes 60%");
   Game.Unit fr=champ(g,Champions.AF_FRENZY); chk(Math.abs(c.adjust(fr,a,100f)-130f)<1e-3,"frenzied hits 130%");

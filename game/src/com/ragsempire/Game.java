@@ -12,7 +12,7 @@ public final class Game {
         public float appr,apprT; public float x,y,z,face,hp,maxhp,speed=5f; public int terr; public float terrT,vx,vz,envAcc,terrFx; public int uniq,qStage,qType,qNeed,qProg,qMask; public float dissent; public Lore.Relic[] runes=new Lore.Relic[Lore.SLOTS],techs=new Lore.Relic[Lore.SLOTS]; public int arc=1,eng=1,arcXp,engXp,castId; public float mana=-1f,heat,castT,loreGcd,loreAi; public Unit castTg; public Sea.Ship castShip; public final ArrayList<Integer> pins=new ArrayList<>(); public float loreImbT,loreImbMul; public int loreImbSt=-1; public final float[] lcd=new float[Lore.REC.length]; public String qTarget="";
         public final Item[] gear=new Item[5]; public final int[] aug={-1,-1}; public final int[] tal=new int[8]; public int mount; public boolean riding; public float dismountT; public float[] am=Aug.ZERO; public float burnT,burnDps,burnAcc,slowT,phoenixCd,augFxT,bulwarkCd,markT,auraT;
         public float mv,atkCd,sk1,sk2,stun,guard,warcry,poison,poisonDps,life,flash,anim,attackAnim,regenDelay,lastDmgT;
-        public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public int skBonus; public final float[] abCd=new float[Trees.NAB];
+        public boolean swim; public float rollT,rollX,rollZ,swimT; public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public int skBonus; public final float[] abCd=new float[Trees.NAB];
         public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home; public int rank,vk,nem,champ; public long slotTag=-1; public boolean undead; public int fcls=-1; public float formT,formMul=1f,speed0; public boolean beast; public int bc,bid,btr; public float bq,bfury;
         public int squad,spec,specLv; public float specT; public float reviveT; public boolean down; public int soldierStyle;
         public boolean ally(){ return kind!=2; }
@@ -520,7 +520,7 @@ public final class Game {
         if(u.kind==0){ u.treeT-=dt; if(u.treeT<=0){ u.treeT=1f; treeAura(u); } if(u.blockHeld&&u.sk[Trees.C_WALL]>0) for(Unit o:units){ if(o==u||o.dead||o.down||o.kind==2||dist2xz(o.x,o.z,u.x,u.z)>49f) continue; o.guard=Math.max(o.guard,0.6f); } }
         if(u==active){ boolean sn=sneakIn&&!command&&!u.riding&&!u.down&&u.stun<=0; if(!sn&&sneakIn&&(u.riding||u.down)) sneakIn=false; u.sneak=sn; } else if(u.kind!=2&&active!=null&&u.team==active.team) u.sneak=active.sneak||(u.team.stance==3&&stanceOk(3));
         if(u.comboT>0){ u.comboT-=dt; if(u.comboT<=0) u.combo=0; }
-        if(u.rollCd>0) u.rollCd-=dt; if(u.iframe>0) u.iframe-=dt; if(u.counterT>0) u.counterT-=dt; if(u.staggerImm>0) u.staggerImm-=dt; if(u.brokenT>0) u.brokenT-=dt; if(u.stMsgT>0) u.stMsgT-=dt; if(u.heavyCd>0) u.heavyCd-=dt;
+        rollTick(u,dt); if(u.rollCd>0) u.rollCd-=dt; if(u.iframe>0) u.iframe-=dt; if(u.counterT>0) u.counterT-=dt; if(u.staggerImm>0) u.staggerImm-=dt; if(u.brokenT>0) u.brokenT-=dt; if(u.stMsgT>0) u.stMsgT-=dt; if(u.heavyCd>0) u.heavyCd-=dt;
         if(u.shockT>0) u.shockT-=dt; if(u.sunderT>0) u.sunderT-=dt; if(u.stun>0) u.windT=0;
         if(u.poiseOn){ u.poiseT-=dt; float pm=poiseMax(u); if(u.poiseT<=0&&u.poise<pm) u.poise=Math.min(pm,u.poise+pm*0.25f*dt); }
         if(u.bleedT>0){ u.bleedT-=dt; u.bleedAcc+=u.bleedPw*0.10f*u.bleedStk*dt; if(u.bleedAcc>=1f){ float d=u.bleedAcc; u.bleedAcc=0; hurt(null,u,d,0xd02030,false); if(u.dead) return; } if(u.bleedT<=0){ u.bleedStk=0; u.bleedPw=0; } }
@@ -562,10 +562,11 @@ public final class Game {
         float fx0=-(float)Math.sin(camYaw),fz0=-(float)Math.cos(camYaw),rx=(float)Math.cos(camYaw),rz=-(float)Math.sin(camYaw);
         float mx=fx0*inZ+rx*inX,mz=fz0*inZ+rz*inX; float m=(float)Math.sqrt(mx*mx+mz*mz); if(m<0.12f){ mx=(float)Math.sin(u.face); mz=(float)Math.cos(u.face); m=1f; } mx/=m; mz/=m;
         return rollDir(u,mx,mz); }
+    public static final float ROLL_TIME=0.42f,ROLL_SPEED=14f;
     boolean rollDir(Unit u,float mx,float mz){
-        float x0=u.x,z0=u.z; for(int i=0;i<12;i++){ float nx=u.x+mx*0.5f,nz=u.z+mz*0.5f; if(!world.walkable(nx,nz)) break; float[] pos={nx,nz}; world.collide(pos,u.radius()); u.x=pos[0]; u.z=pos[1]; }
-        u.face=(float)Math.atan2(mx,mz); u.iframe=0.45f; u.rollCd=2.2f; snd(Sfx.SWING,u.x,u.z);
-        for(int i=0;i<3;i++) fx(1,x0+(u.x-x0)*i/3f,u.y+0.3f,z0+(u.z-z0)*i/3f,0,0,0.9f,0.4f,0xd0d0d0); return true; }
+        u.rollT=ROLL_TIME; u.rollX=mx; u.rollZ=mz; u.face=(float)Math.atan2(mx,mz); u.iframe=0.45f; u.rollCd=2.2f; snd(Sfx.SWING,u.x,u.z); fx(1,u.x,u.y+0.2f,u.z,0,0,1.0f,0.4f,u.swim?0xb0d8ff:0xd0d0d0); return true; }
+    /** advance a roll in progress: a quick tumbling dash */
+    void rollTick(Unit u,float dt){ if(u.rollT<=0f) return; u.rollT-=dt; float sp=ROLL_SPEED*dt; float nx=u.x+u.rollX*sp,nz=u.z+u.rollZ*sp; if(canGo(u,nx,nz)){ float[] pos={nx,nz}; world.collide(pos,u.radius()); u.x=pos[0]; u.z=pos[1]; } u.mv=0.15f; if(((int)(u.rollT*20f))%3==0) fx(1,u.x,u.y+0.15f,u.z,0,0,0.6f,0.3f,u.swim?0xb0d8ff:0xc8b890); }
     // ---------- conscience (morality) ----------
     public float align; public int taxPolicy=1,conduct=1; public final ArrayList<String> deeds=new ArrayList<>();
     public int dilemma=-1; public float dilemmaT=240f,moralWorldT=420f,almsCd,moralSec,auraT; final float[] relDrift=new float[Defs.REALM.length];
@@ -1008,7 +1009,9 @@ public final class Game {
         if(u.kind==0){ u.amT-=dt; if(u.amT<=0){ u.amT=1f; Aug.apply(u); bonds.overlay(u); trials.overlay(u); camp.overlay(u); destiny.overlay(u); bestiary.overlay(u); } }
         if(u.stun>0) return;
         if(u.kind==2) aiEnemy(u,dt); else aiAlly(u,dt);
-        float h=world.height(u.x,u.z); u.y+=(h-u.y)*Math.min(1,dt*14);
+        float h=world.height(u.x,u.z);
+        if(u.kind!=2){ float th=world.terrainHeight(u.x,u.z); boolean sw=th<-0.9f&&!u.riding&&world.decks.length==0; if(sw!=u.swim){ u.swim=sw; if(sw&&u==active) snd(Sfx.SPLASH,u.x,u.z); } if(sw){ h=-0.7f+(float)Math.sin(time*2.4f+u.x)*0.05f; u.swimT-=dt; if(u.swimT<=0f){ u.swimT=u.mv>0?0.3f:0.8f; fx(1,u.x,-0.25f,u.z,0f,0f,0.8f,0.5f,0xb0d8ff); } } } else u.swim=false;
+        u.y+=(h-u.y)*Math.min(1,dt*(u.swim?6f:14f));
     }
     // ---------- rival lords & diplomacy ----------
     public static final int ST_NEUTRAL=0,ST_WAR=1,ST_ALLY=2,ST_VASSAL=3; public static final String[] ST_NAME={"Neutral","AT WAR","Allied","Vassal"};
@@ -1378,14 +1381,16 @@ public final class Game {
         if(b==World.B_FEY){ u.sk1-=dt*0.5f; u.sk2-=dt*0.5f; }
     }
     void envHurt(Unit t,float dmg,int color){ if(t.dead||t.down) return; t.hp-=dmg; t.flash=0.06f; floatText(t.x,t.y+2.2f,t.z,""+(int)Math.max(1,dmg),color); if(t.hp<=0){ if(!tryPhoenix(t)){ t.hp=0; die(null,t); } } }
+    boolean canGo(Unit u,float x,float z){ return u.kind==2?world.walkable(x,z):world.swimmable(x,z); }
     boolean step(Unit u,float dx,float dz,float dt,float speedMul){
         float len=(float)Math.sqrt(dx*dx+dz*dz); if(len<1e-4f) return false; dx/=len; dz/=len;
         { if(u.riding) speedMul*=MOUNT_SPEED[u.mount]*(1f+0.05f*u.sk[Trees.R_SADDLE]+(u.sk[Trees.R_SPUR]>0?0.25f:0f)); else if(u.kind!=2){ Unit ld=u.kind==1&&u.owner!=null?u.owner:(u.team!=null?u.team.leader:null); if(ld!=null&&ld!=u&&ld.riding) speedMul*=MOUNT_SPEED[ld.mount]; } if(u.tal[2]>0) speedMul*=1f+0.03f*u.tal[2]; if(u.slowT>0) speedMul*=0.6f; if(u.blockHeld) speedMul*=0.5f; if(u.kind!=2){ int tr=lrk(u,Trees.W_TRAIL); if(tr>0) speedMul*=1f+0.03f*tr; } if(u.sneak) speedMul*=Math.min(1f,0.6f+sneakSpeedOf(u)); if(Aug.has(u,Aug.GALE)) speedMul*=1.25f; speedMul*=Math.max(0.3f,1f+u.am[Aug.A_SPEED]); if(Aug.has(u,Aug.LASTSTAND)&&u.hp<u.maxhp*0.25f) speedMul*=1.3f; }
         { float sm=Terrain.SPEED[u.terr]; if(sm<1f&&u.kind==0){ sm=1-(1-sm)*(1-(u.terr==World.B_SWAMP||u.terr==World.B_JUNGLE?resist(u,3):0)); } { int pr=u.kind!=2?lrk(u,Trees.W_PATH):0; if(sm<1f&&pr>0) sm=1-(1-sm)*(1-0.25f*pr); } speedMul*=sm; }
+        if(u.swim) speedMul*=0.85f;
         if(u.terr==World.B_ICE){ float k=Math.min(1f,dt*3.5f*(1+2*resist(u,2))); dx=u.vx+(dx-u.vx)*k; dz=u.vz+(dz-u.vz)*k; float l2=(float)Math.sqrt(dx*dx+dz*dz); if(l2>1e-3f){ dx/=l2; dz/=l2; } }
         u.vx=dx; u.vz=dz;
         float sp=u.speed*speedMul*dt; float nx=u.x+dx*sp, nz=u.z+dz*sp;
-        if(!world.walkable(nx,nz)){ if(world.walkable(nx,u.z)){ nz=u.z; } else if(world.walkable(u.x,nz)){ nx=u.x; } else return false; }
+        if(!canGo(u,nx,nz)){ if(canGo(u,nx,u.z)){ nz=u.z; } else if(canGo(u,u.x,nz)){ nx=u.x; } else if(!canGo(u,u.x,u.z)&&world.terrainHeight(nx,nz)>=world.terrainHeight(u.x,u.z)-0.05f){ /* stuck in deep water: always allow moving uphill */ } else return false; }
         float[] pos={nx,nz}; world.collide(pos,u.radius()); u.x=pos[0];u.z=pos[1]; u.face=(float)Math.atan2(dx,dz); u.anim+=dt*u.speed*1.6f; u.mv=0.15f; return true; }
 
     Unit nearestHostile(Unit u,float maxD){

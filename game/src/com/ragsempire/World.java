@@ -47,6 +47,7 @@ public final class World {
         float h=(cont-0.46f)*34f + (hills-0.5f)*16f;
         float d=(float)Math.sqrt(x*x+z*z);
         h+=Math.max(0,1-d/260f)*9f;                       // keep the starting region dry land
+        { float w=Math.max(0f,Math.min(1f,(250f-d)/140f)); w=w*w*(3f-2f*w); float floor=5f+(hills-0.5f)*5f; if(h<floor) h+=(floor-h)*w; }   // guaranteed dry start
         return h;
     }
     public float temp(float x,float z){ return fbm(x/600f+50,z/600f-30,41,2); }
@@ -134,7 +135,9 @@ public final class World {
     }
     boolean lavaNear(float x,float z){ return lava(x+4,z)||lava(x-4,z)||lava(x,z+4)||lava(x,z-4); }
     static int clamp(float v){ return v<0?0:v>255?255:(int)v; }
-    public boolean walkable(float x,float z){ if(decks.length>0&&deckAt(x,z)==deckAt(x,z)) return true; return terrainHeight(x,z)>-0.6f&&!lava(x,z); }
+    /** heroes and soldiers can swim where the water is not too deep */
+    public boolean swimmable(float x,float z){ if(decks.length>0&&deckAt(x,z)==deckAt(x,z)) return true; return terrainHeight(x,z)>-3.4f&&!lava(x,z); }
+    public boolean walkable(float x,float z){ if(decks.length>0&&deckAt(x,z)==deckAt(x,z)) return true; return terrainHeight(x,z)>-0.2f&&!lava(x,z); }
 
     // ---- regions & points of interest ------------------------------------
     public static int floorDiv(float v,int d){ return (int)Math.floor(v/d); }
