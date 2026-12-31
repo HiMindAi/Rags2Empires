@@ -38,7 +38,7 @@ public final class HudView extends View {
     void txt(Canvas c,String s,float x,float y,float size,int col){ txt(c,s,x,y,size,col,Paint.Align.LEFT,true); }
     float tw(String s,float size){ tp.setTextSize(size*d); return tp.measureText(s); }
     void rrect(Canvas c,float x,float y,float w,float h,int fill,int stroke){ rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.FILL); p.setColor(fill); c.drawRoundRect(rf,u(8),u(8),p); if(stroke!=0){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(stroke); c.drawRoundRect(rf,u(8),u(8),p); p.setStyle(Paint.Style.FILL);} }
-    Reg reg(float x,float y,float w,float h,Runnable click){ Reg g=new Reg(); g.r.set(x,y,x+w,y+h); g.click=click; if(g.r.intersect(listRect.isEmpty()?new RectF(0,0,W,H):(inList?listRect:new RectF(0,0,W,H)))) nextRegs.add(g); else return null; return g; }
+    int offscreen; String offWhat=""; Reg reg(float x,float y,float w,float h,Runnable click){ if(!inList&&(x<-2||y<-2||x+w>W+2||y+h>H+2)){ offscreen++; offWhat=(int)x+","+(int)y+" "+(int)w+"x"+(int)h; } Reg g=new Reg(); g.r.set(x,y,x+w,y+h); g.click=click; if(g.r.intersect(listRect.isEmpty()?new RectF(0,0,W,H):(inList?listRect:new RectF(0,0,W,H)))) nextRegs.add(g); else return null; return g; }
     boolean inList;
     void button(Canvas c,float x,float y,float w,float h,String label,int bg,Runnable r){
         if(inList&&(y+h<listRect.top||y>listRect.bottom)) return; rrect(c,x,y,w,h,bg,0x66ffffff); float fs=14; while(fs>10.5f&&tw(label,fs)>w-u(10)) fs-=1f; txt(c,fit(label,w-u(8),fs),x+w/2,y+h/2+fs*d*0.36f+u(0.5f),fs,0xffffff,Paint.Align.CENTER,true); reg(x,y,w,h,r); }
@@ -248,7 +248,7 @@ public final class HudView extends View {
     Item sellArm;
     void drawInv(Canvas c,Game g){
         panel(c,"Inventory & Gear",true); if(selHero>=g.roster.size()||selHero<0) selHero=0; final Game.Unit h=g.roster.get(selHero);
-        final boolean port=W<H; float x=u(24),y=u(52),lw=port?W-u(48):W*0.42f;
+        final boolean port=W<H||H<u(430); if(port){ listBegin(u(54)); c.save(); c.clipRect(listRect); } float x=u(24),y=port?listRect.top-scroll+u(2):u(52),lw=port?W-u(48):W*0.42f;
         button(c,x,y,u(44),u(34),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); }); button(c,x+lw-u(44),y,u(44),u(34),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); });
         txt(c,h.name,x+lw/2,y+u(20),15,0xffffff,Paint.Align.CENTER,true); y+=u(46);
         txt(c,"Level "+h.level+" "+Defs.CLASS[h.cls].name+(h==g.active?" (active)":""),x,y,13,0xffd24a); y+=u(18);
@@ -267,35 +267,44 @@ public final class HudView extends View {
         button(c,x+lw/2+u(3),y,lw/2-u(3),u(34),"Make Active",0xcc2a6a4a,()->{ if(!h.down&&!h.dead) { g.setActive(h); } });
         // right: inventory list
         y+=u(40); float rx=port?x:x+lw+u(12),rw=port?lw:W-rx-u(24); float pty=port?y:u(66); txt(c,"Pack ("+g.inv.size()+"/60) — tap to equip on "+h.name.split(" ")[0],rx,pty,12,0xffffff);
-        listBegin(port?pty+u(8):u(74)); ArrayList<Item> items=new ArrayList<>(g.inv); Collections.sort(items,(a,b)->a.slot!=b.slot?a.slot-b.slot:Float.compare(b.power,a.power));
-        float ly=listRect.top-scroll; float rowH=u(44); c.save(); c.clipRect(rx,listRect.top,rx+rw,listRect.bottom);
+        if(!port) listBegin(u(74)); ArrayList<Item> items=new ArrayList<>(g.inv); Collections.sort(items,(a,b)->a.slot!=b.slot?a.slot-b.slot:Float.compare(b.power,a.power));
+        float ly=port?pty+u(14):listRect.top-scroll; float rowH=u(44); if(!port){ c.save(); c.clipRect(rx,listRect.top,rx+rw,listRect.bottom); }
         for(final Item it:items){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean better=g.betterThanEquipped(h,it); rrect(c,rx,ly,rw,rowH-u(3),0x88202a3a,0x55000000|it.color());
             txt(c,it.name,rx+u(6),ly+u(15),12,it.color()); txt(c,Defs.SLOT[it.slot]+" · ilvl "+it.ilvl+" · "+it.stat()+(better?"  ▲":""),rx+u(6),ly+u(30),10,better?0x80ff80:0xaaaaaa);
             rf.set(rx,ly,rx+rw-u(80),ly+rowH-u(3)); Reg r=reg(rx,ly,rw-u(80),rowH-u(3),()->g.equip(h,it)); final boolean armed=sellArm==it; button(c,rx+rw-u(76),ly+u(3),u(72),rowH-u(9),armed?"Sure? "+Math.max(1,it.value/2):"Sell "+Math.max(1,it.value/2),armed?0xccaa2a1a:0xcc6a4a1a,()->{ if(sellArm==it){ sellArm=null; g.sell(it); } else sellArm=it; }); }
             ly+=rowH; }
-        c.restore(); listEnd(items.size()*rowH);
+        c.restore(); if(port) listEnd(ly-(listRect.top-scroll)+u(10)); else listEnd(items.size()*rowH);
         if(items.isEmpty()) txt(c,"Your pack is empty. Defeat enemies to find loot!",rx+u(6),(port?pty:u(66))+u(34),12,0xaaaaaa);
     }
     void drawParty(Canvas c,Game g){
-        panel(c,"Party & Squads",true); float x=u(24),y=u(52);
-        final Game.Team ptm=g.playerTeam(); for(int i=0;i<5;i++){ final int k=i; boolean ok=g.stanceOk(i); button(c,x+i*u(76),y,u(72),u(32),Game.STANCE_NAME[i].replace("Shield Wall","Wall"),!ok?0x66333333:ptm!=null&&ptm.stance==i?0xcc2a8a4a:0xcc3a4a6a,()->{ if(ptm==null) return; if(!g.stanceOk(k)) showToast(k==3?"Learn Silent Company (Shadow tree) to unlock":"Learn Shield Wall (Warcraft tree) to unlock"); else ptm.stance=k; }); }
-        txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x+u(390),y+u(21),13,0xffe080); button(c,W-u(170),y,u(146),u(32),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); }); button(c,W-u(170),y+u(36),u(146),u(32),"Quest Journal"+(g.folk.act.isEmpty()?"":" ("+g.folk.act.size()+")"),0xcc7a5a2a,()->open(S_JOURNAL));
-        listBegin(u(92)); float ly=listRect.top-scroll,rowH=u(108); c.save(); c.clipRect(listRect);
+        panel(c,"Party & Squads",true); final boolean nar=W<u(720); float x=u(24),y=u(52);
+        final Game.Team ptm=g.playerTeam(); float sg=u(4),sw=nar?(W-u(48)-sg*4)/5f:u(72);
+        for(int i=0;i<5;i++){ final int k=i; boolean ok=g.stanceOk(i); button(c,x+i*(sw+sg),y,sw,u(32),Game.STANCE_NAME[i].replace("Shield Wall","Wall"),!ok?0x66333333:ptm!=null&&ptm.stance==i?0xcc2a8a4a:0xcc3a4a6a,()->{ if(ptm==null) return; if(!g.stanceOk(k)) showToast(k==3?"Learn Silent Company (Shadow tree) to unlock":"Learn Shield Wall (Warcraft tree) to unlock"); else ptm.stance=k; }); }
+        float top2;
+        if(!nar){ txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x+u(390),y+u(21),13,0xffe080); button(c,W-u(170),y,u(146),u(32),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); }); button(c,W-u(170),y+u(36),u(146),u(32),"Quest Journal"+(g.folk.act.isEmpty()?"":" ("+g.folk.act.size()+")"),0xcc7a5a2a,()->open(S_JOURNAL)); top2=u(124); }
+        else { float hw=(W-u(48)-u(6))/2f; float y2=y+u(38); button(c,x,y2,hw,u(30),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); }); button(c,x+hw+u(6),y2,hw,u(30),"Journal"+(g.folk.act.isEmpty()?"":" ("+g.folk.act.size()+")"),0xcc7a5a2a,()->open(S_JOURNAL)); txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x,y2+u(48),12,0xffe080); top2=y2+u(56); }
+        listBegin(top2); float ly=listRect.top-scroll,rowH=nar?u(236):u(112); c.save(); c.clipRect(listRect);
         for(int i=0;i<g.roster.size();i++){ final Game.Unit h=g.roster.get(i); final int idx=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
-            rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls];
-            txt(c,h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":"")+(i>0?"   ["+Creed.MOOD[Creed.tier(h.appr)]+"]":""),u(34),ly+u(18),14,0xffffff); txt(c,cl.desc,u(34),ly+u(34),11,0xaaaaaa);
-            txt(c,"Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   HP "+(int)h.hp+"/"+(int)h.maxhp+"   Squad "+g.soldierCount(h)+"/"+g.squadCap(h),u(34),ly+u(50),11,0xaaddff);
-            bar(c,u(34),ly+u(58),u(160),u(7),h.hp/h.maxhp,0x40d060); { String ql=g.questLine(h); if(ql.length()>0){ if(ql.length()>64) ql=ql.substring(0,63)+"…"; txt(c,ql,u(34),ly+u(86),10,h.qStage>=3?0xffd24a:0xc8e8a0); } }
-            float bx=W-u(24)-u(300); button(c,bx,ly+u(8),u(92),u(30),"Control",0xcc2a6a4a,()->{ if(!h.down) g.setActive(h); });
-            button(c,bx+u(98),ly+u(8),u(98),u(30),"Gear",0xcc3a4a6a,()->{ selHero=idx; open(S_INV); });
-            button(c,bx+u(202),ly+u(8),u(98),u(30),"Talents"+(g.talentPoints(h)>0?" ("+g.talentPoints(h)+")":""),g.talentPoints(h)>0?0xcc8a6a1a:0xcc3a4a6a,()->{ selHero=idx; open(S_TAL); });
-            final Game.Team pt2=g.playerTeam(); boolean inMine=h.team==pt2; boolean alone=h.team!=null&&h.team.members.size()==1;
-            button(c,bx,ly+u(72),u(96),u(28),inMine?"In your team":"To my team",inMine?0x88444444:0xcc2a6a6a,()->{ if(!inMine&&pt2!=null) g.assignHero(h,pt2); });
-            if(h.dissent>=20f){ final int rc2=g.reassureCost(h); txt(c,"Unrest "+(int)h.dissent+"%"+(g.clashes(h)?" - your reputation clashes with his creed":" - calming"),u(210),ly+u(98),10,h.dissent>=60f?0xffff6060:0xffffc060); button(c,bx+u(204),ly+u(72),u(96),u(28),"Reassure "+rc2+"g",g.gold>=rc2?0xcc8a6a1a:0x88444444,()->{ if(!g.reassure(h)) showToast("Not enough gold"); }); }
-            button(c,bx+u(100),ly+u(72),u(96),u(28),alone?"Leads own":"Lead own team",alone?0x88444444:0xcc6a4a8a,()->{ if(!alone) g.heroOwnTeam(h); });
-            txt(c,"Team: "+(h.team!=null?h.team.name+" ("+Game.ORDER_NAME[h.team.order]+")":"-"),u(34),ly+u(86),11,0xffd070);
-            button(c,bx,ly+u(40),u(196),u(28),"Hire soldier "+g.hireCost(h)+"g",g.gold>=g.hireCost(h)&&g.soldierCount(h)<g.squadCap(h)?0xcc7a5a1a:0x884a4a4a,()->{ if(!g.hireSoldier(h)) showToast("Need gold or squad is full"); });
-            button(c,bx+u(202),ly+u(40),u(98),u(28),"Skills"+(g.skillPoints(h)>0?" ("+g.skillPoints(h)+")":""),g.skillPoints(h)>0?0xcc8a6a1a:0xcc3a4a6a,()->{ selHero=idx; open(S_TREE); }); }
+            rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls]; float tw0=nar?W-u(68):W-u(68)-u(330);
+            txt(c,fit(h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":"")+(i>0?"   ["+Creed.MOOD[Creed.tier(h.appr)]+"]":""),tw0,14),u(34),ly+u(18),14,0xffffff); txt(c,fit(cl.desc,tw0,11),u(34),ly+u(34),11,0xaaaaaa);
+            txt(c,fit("Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   HP "+(int)h.hp+"/"+(int)h.maxhp+"   Squad "+g.soldierCount(h)+"/"+g.squadCap(h),tw0,11),u(34),ly+u(50),11,0xaaddff);
+            bar(c,u(34),ly+u(58),nar?W-u(68):u(160),u(7),h.hp/h.maxhp,0x40d060);
+            txt(c,fit("Team: "+(h.team!=null?h.team.name+" ("+Game.ORDER_NAME[h.team.order]+")":"-"),tw0,11),u(34),ly+u(80),11,0xffd070);
+            float qy=ly+u(94); { String ql=g.questLine(h); if(ql.length()>0) txt(c,fit(ql,tw0,10),u(34),qy,10,h.qStage>=3?0xffd24a:0xc8e8a0); }
+            final Game.Team pt2=g.playerTeam(); boolean inMine=h.team==pt2; boolean alone=h.team!=null&&h.team.members.size()==1; final int rc2=g.reassureCost(h);
+            if(h.dissent>=20f) txt(c,fit("Unrest "+(int)h.dissent+"%"+(g.clashes(h)?" - your reputation clashes with his creed":" - calming"),tw0,10),u(34),qy+u(13),10,h.dissent>=60f?0xffff6060:0xffffc060);
+            float gx,gy,cw,rh=u(30),gp=u(6); if(nar){ gx=u(34); gy=ly+u(118); cw=(W-u(68)-2*gp)/3f; } else { cw=u(98); gx=W-u(24)-3*cw-2*gp; gy=ly+u(8); }
+            String tl="Talents"+(g.talentPoints(h)>0?" ("+g.talentPoints(h)+")":""),sl="Skills"+(g.skillPoints(h)>0?" ("+g.skillPoints(h)+")":"");
+            button(c,gx,gy,cw,rh,"Control",0xcc2a6a4a,()->{ if(!h.down) g.setActive(h); });
+            button(c,gx+cw+gp,gy,cw,rh,"Gear",0xcc3a4a6a,()->{ selHero=idx; open(S_INV); });
+            button(c,gx+2*(cw+gp),gy,cw,rh,tl,g.talentPoints(h)>0?0xcc8a6a1a:0xcc3a4a6a,()->{ selHero=idx; open(S_TAL); });
+            float r2=gy+rh+gp; boolean canHire=g.gold>=g.hireCost(h)&&g.soldierCount(h)<g.squadCap(h);
+            button(c,gx,r2,2*cw+gp,rh,"Hire soldier "+g.hireCost(h)+"g",canHire?0xcc7a5a1a:0x884a4a4a,()->{ if(!g.hireSoldier(h)) showToast("Need gold or squad is full"); });
+            button(c,gx+2*(cw+gp),r2,cw,rh,sl,g.skillPoints(h)>0?0xcc8a6a1a:0xcc3a4a6a,()->{ selHero=idx; open(S_TREE); });
+            float r3=r2+rh+gp;
+            button(c,gx,r3,cw,rh,inMine?"In your team":"To my team",inMine?0x88444444:0xcc2a6a6a,()->{ if(!inMine&&pt2!=null) g.assignHero(h,pt2); });
+            button(c,gx+cw+gp,r3,cw,rh,alone?"Leads own":"Lead own team",alone?0x88444444:0xcc6a4a8a,()->{ if(!alone) g.heroOwnTeam(h); });
+            if(h.dissent>=20f) button(c,gx+2*(cw+gp),r3,cw,rh,"Reassure "+rc2+"g",g.gold>=rc2?0xcc8a6a1a:0x88444444,()->{ if(!g.reassure(h)) showToast("Not enough gold"); }); }
             ly+=rowH; }
         c.restore(); listEnd(g.roster.size()*rowH);
     }
@@ -527,7 +536,7 @@ public final class HudView extends View {
     }
     void drawFire(Canvas c,Game g){
         final Camp cp=g.camp; panel(c,"Camp",true); button(c,W-u(280),u(14),u(170),u(32),"Back",0xcc3a4a6a,()->open(S_PAUSE));
-        float x=u(40),w=Math.min(W-u(80),u(560)),y=u(70);
+        listBegin(u(56)); c.save(); c.clipRect(listRect); float w=Math.min(W-u(48),u(560)),x=(W-w)/2f,y=listRect.top-scroll+u(8); final float y00=listRect.top-scroll;
         y=wrap(c,"Rest by a fire anywhere in the wild: your party heals, companions grow closer, and you can cook a meal that strengthens everyone for 15 minutes. The fire burns for two minutes and goes out if you wander off or enemies come.",x,y,w,12)+u(10);
         if(cp.active) txt(c,"Camp burning: "+(int)cp.t+"s left",x,y+u(14),14,0xffffb060); else { String b=cp.block(); txt(c,b==null?"You can make camp here.":b,x,y+u(14),14,b==null?0xffa0ffa0:0xffffa0a0); }
         y+=u(28);
@@ -538,8 +547,9 @@ public final class HudView extends View {
         txt(c,"Around the fire",x,y+u(14),13,0xffffe0a0); y+=u(24); float tw=(w-u(12))/3f;
         button(c,x,y,tw,u(34),cp.storyUsed?"Stories told":"Tell stories",cp.canStory()?0xcc3a5a7a:0x88444444,()->{ if(!cp.story()) showToast(cp.active?"Already done this camp":"Light a fire first"); });
         button(c,x+tw+u(6),y,tw,u(34),cp.sharpUsed?"Blades honed":"Sharpen (3 iron)",cp.canSharpen()?0xcc7a5a2a:0x88444444,()->{ if(!cp.sharpen()) showToast(cp.active?(cp.sharpUsed?"Already done this camp":"Needs 3 iron"):"Light a fire first"); });
-        button(c,x+2*(tw+u(6)),y,tw,u(34),cp.sparUsed?"Sparred":"Spar with companions",cp.canSpar()?0xcc7a3a4a:0x88444444,()->{ if(!cp.spar()) showToast(cp.active?(cp.sparUsed?"Already done this camp":"You need a companion"):"Light a fire first"); }); y+=u(46);
+        button(c,x+2*(tw+u(6)),y,tw,u(34),cp.sparUsed?"Sparred":"Spar",cp.canSpar()?0xcc7a3a4a:0x88444444,()->{ if(!cp.spar()) showToast(cp.active?(cp.sparUsed?"Already done this camp":"You need a companion"):"Light a fire first"); }); y+=u(46);
         for(int k=0;k<Camp.MEAL.length;k++){ final int kk=k; final boolean can=cp.canCook(k); button(c,x,y,w,u(36),Camp.MEAL[k]+" - "+Camp.MEAL_DESC[k]+"  (cost "+Camp.COOK_FOOD[k]+" food)",can?0xcc3a6a3a:0x88444444,()->{ if(!cp.cook(kk)) showToast(cp.active?"Not enough food":"Light a fire first"); }); y+=u(42); }
+        c.restore(); listEnd(y-y00+u(12));
     }
     void drawSpy(Canvas c,Game g){
         final Intrigue in=g.intrigue; panel(c,"Spy Network",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL));
@@ -629,8 +639,8 @@ public final class HudView extends View {
             for(Beasts.Breed bz:bs.breeds){ if(!bz.poi.equals(hp.id)) continue; Beasts.Rec a1=bs.rec(bz.a),b1=bs.rec(bz.b); txt(c,"Expecting young from "+(a1==null?"?":a1.name.split(" ")[0])+" and "+(b1==null?"?":b1.name.split(" ")[0])+": "+(int)Math.max(0f,bz.t)+"s",x+u(8),y+u(12),10,0xffc0e0c0); y+=u(18); } }
         c.restore(); listEnd(y+scroll-listRect.top); }
     void drawWar(Canvas c,Game g){
-        final Nemesis nm=g.nemesis; panel(c,"War Room",true); button(c,W-u(280),u(14),u(170),u(32),"Journal",0xcc3a4a6a,()->open(S_JOURNAL)); button(c,W-u(460),u(14),u(170),u(32),"Necromancy",0xcc5a2a7a,()->open(S_NECRO));
-        listBegin(u(54)); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
+        final Nemesis nm=g.nemesis; panel(c,"War Room",true); { ArrayList<String> wl=new ArrayList<>(); ArrayList<Integer> wt=new ArrayList<>(),wc=new ArrayList<>(); wl.add("Journal"); wt.add(S_JOURNAL); wc.add(0xcc3a4a6a); wl.add("Necromancy"); wt.add(S_NECRO); wc.add(0xcc5a2a7a); jTop=chips(c,wl,wt,wc,u(58)); }
+        listBegin(jTop); float x=u(26),w=W-u(52),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
         int[] rc=nm.rankCounts(); txt(c,"Troops: "+rc[0]+" recruits, "+rc[1]+" regulars, "+rc[2]+" veterans, "+rc[3]+" elite, "+rc[4]+" champions   -   Nemeses slain "+nm.slain+"   -   Heroes born "+nm.ascended,x,y+u(12),11,0xffe0e0ff); y+=u(28);
         txt(c,"Nemeses",x,y+u(12),13,0xffffd24a); y+=u(22);
         if(nm.list.isEmpty()){ y=wrap(c,"No foe has risen against you yet. Those who strike down your heroes or slaughter your soldiers grow in power, earn names and come back for you.",x,y,w,10)+u(6); }
@@ -937,9 +947,10 @@ public final class HudView extends View {
     }
     void drawShop(Canvas c,Game g){
         panel(c,"Blacksmith — Gold "+g.gold,true); final World.Poi p2=hubPoi; if(p2==null) return; float x=u(24),y=u(52);
-        button(c,x,y,u(100),u(32),"Buy",shopTab==0?0xcc2a8a4a:0xcc3a4a6a,()->shopTab=0); button(c,x+u(106),y,u(100),u(32),"Sell",shopTab==1?0xcc2a8a4a:0xcc3a4a6a,()->shopTab=1); button(c,x+u(212),y,u(100),u(32),"Forge",shopTab==2?0xcc2a8a4a:0xcc3a4a6a,()->shopTab=2); if(shopTab==2) txt(c,matLine(g),x+u(320),y+u(20),10,0xffd0e8c0);
-        if(shopTab==1) button(c,x+u(318),y,u(170),u(32),"Sell all junk",0xcc7a5a1a,()->{ int n=0,tot=0; for(Item it:new ArrayList<>(g.inv)){ boolean worse=true; for(Game.Unit h:g.roster) if(h.gear[it.slot]==null||it.power>h.gear[it.slot].power*0.98f) worse=false; if(worse){ tot+=Math.max(1,it.value/2); g.sell(it); n++; } } showToast("Sold "+n+" items for "+tot+"g"); });
-        listBegin(u(92)); float ly=listRect.top-scroll,rowH=u(40); c.save(); c.clipRect(listRect); int count=0; final Game.Unit h=g.active;
+        float tbw=Math.min(u(130),(W-u(48)-u(12))/3f); String[] tbn={"Buy","Sell","Forge"}; for(int ti=0;ti<3;ti++){ final int tk=ti; button(c,x+ti*(tbw+u(6)),y,tbw,u(32),tbn[ti],shopTab==ti?0xcc2a8a4a:0xcc3a4a6a,()->shopTab=tk); }
+        if(shopTab==2) txt(c,fit(matLine(g),W-u(48),10),x,y+u(50),10,0xffd0e8c0);
+        if(shopTab==1) button(c,x,y+u(38),Math.min(u(220),W-u(48)),u(30),"Sell all junk",0xcc7a5a1a,()->{ int n=0,tot=0; for(Item it:new ArrayList<>(g.inv)){ boolean worse=true; for(Game.Unit h:g.roster) if(h.gear[it.slot]==null||it.power>h.gear[it.slot].power*0.98f) worse=false; if(worse){ tot+=Math.max(1,it.value/2); g.sell(it); n++; } } showToast("Sold "+n+" items for "+tot+"g"); });
+        listBegin(shopTab==0?u(92):u(110)); float ly=listRect.top-scroll,rowH=u(40); c.save(); c.clipRect(listRect); int count=0; final Game.Unit h=g.active;
         if(shopTab==2){ ArrayList<Item> fl=new ArrayList<>(); for(int i=0;i<5;i++) if(h.gear[i]!=null) fl.add(h.gear[i]); fl.addAll(g.inv); int nEq=0; for(int i=0;i<5;i++) if(h.gear[i]!=null) nEq++; int idx=0;
             for(final Item it:fl){ boolean eq=idx<nEq; idx++; if(ly+u(46)>=listRect.top&&ly<=listRect.bottom){ rrect(c,u(24),ly,W-u(48),u(44),0x88202a3a,0x55000000|it.color());
                 txt(c,(eq?"[E] ":"")+it.name,u(34),ly+u(16),12,it.color()); txt(c,Defs.SLOT[it.slot]+" · "+it.stat(),u(34),ly+u(32),10,0xaaaaaa);
