@@ -151,6 +151,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         Anim.Model am=Anim.get(key); if(am==null) return false; int clip; float ph; float seed=u.x*0.37f+u.z*0.21f;
         if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.7f; }
         else if(u.attackAnim>0){ clip=(quad||u.mcls()==Defs.WYVERN)?Anim.ATTACK:(f.style==1?Anim.SHOOT:f.style==2?Anim.CAST:(((int)(u.x*7))&1)==0?Anim.ATTACK:Anim.ATTACK2); ph=1f-u.attackAnim/0.3f; }
+        else if(u.windT>0f&&u.stun<=0){ clip=(f.style==2||f.style==1)?Anim.CAST:Anim.ATTACK2H; if(!am.hasClip(clip)) clip=Anim.ATTACK; ph=0.08f+0.22f*Math.min(1f,1f-u.windT/(u.boss?0.95f:0.8f)); }
         else if(u.hitT>0&&u.stun<=0&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=1f-u.hitT/0.5f; }
         else if(moving){ clip=(quad&&(!u.prey()||u.fleeT>0f||u.target!=null))?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
         else if(u.prey()&&((int)(clock/7+seed*3)&1)==0&&am.hasClip(Anim.SIT)){ clip=Anim.SIT; ph=(float)(clock/am.duration(Anim.SIT))+seed; }
@@ -189,6 +190,8 @@ public final class Renderer implements GLSurfaceView.Renderer {
         float[] hd=Anim.HAND.get(body); Chunk c=staticModel(wkey); if(hd==null||c==null||hd.length<10) return; int part=(int)hd[left?4:0]; if(part<0) return;
         System.arraycopy(base,0,pm,0,16); Matrix.translateM(pm,0,0,yoff,0); Matrix.scaleM(pm,0,h,h,h); Matrix.multiplyMM(wm2,0,pm,0,poseBuf,part*16); if(scl!=1f) Matrix.scaleM(wm2,0,scl,scl,scl); if(shift!=0) Matrix.translateM(wm2,0,0,-shift,0);
         bind(c); drawTint(c,wm2,mixCol(0xffffff,tint,k),mul,1f); bind(cube); }
+    /** which animation clip a class skill plays (Charge is the sprint cycle; the others are one-shots) */
+    static int skClip(int skill,int wt){ switch(skill){ case Defs.CLEAVE: case Defs.SLAM: case Defs.SMITE: return Anim.ATTACK2H; case Defs.CHARGE: return Anim.RUN; case Defs.GUARD: return Anim.BLOCK; case Defs.VOLLEY: return Anim.SHOOT; case Defs.BACKSTAB: return Anim.ATTACK2; default: return Anim.CAST; } }
     private boolean drawHeroKK(Game.Unit u,Defs.Cls c,float flash,boolean moving){
         if(Anim.get("kk_knight")==null) return false;
         Item w=u.gear[0]; int wt=w!=null?w.wtype:(c.style==1?5:c.style==2?6:c.pref); int hv=Math.abs((u.name==null?"":u.name).hashCode()+u.cls*7); boolean alt=(hv&1)==0;
@@ -198,11 +201,13 @@ public final class Renderer implements GLSurfaceView.Renderer {
         if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.9f; }
         else if(u.down){ Double t0=downSince.get(u); if(t0==null){ t0=clock; downSince.put(u,t0); } clip=Anim.DIE; ph=(float)((clock-t0)/0.9); }
         else { downSince.remove(u);
-            if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(wt==3||wt==1)?Anim.ATTACK2H:(((int)(u.x*5))&1)==0?Anim.ATTACK:Anim.ATTACK2; ph=1f-u.attackAnim/0.28f; }
+            if(u.skT>0f&&u.skId>=0){ int sc2=skClip(u.skId,wt); if(sc2==Anim.RUN){ clip=Anim.RUN; ph=u.anim*0.159f*1.3f; } else { clip=am.hasClip(sc2)?sc2:Anim.ATTACK; ph=clip==Anim.BLOCK?(float)(clock/am.duration(Anim.BLOCK)):Math.min(0.999f,1f-u.skT/Game.SK_TIME); } }
+            else if(u.hitT>0f&&u.stun<=0f&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=Math.min(0.999f,1f-u.hitT/0.5f); }
+            else if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(wt==3||wt==1)?Anim.ATTACK2H:(((int)(u.x*5))&1)==0?Anim.ATTACK:Anim.ATTACK2; ph=1f-u.attackAnim/0.28f; }
             else if(u.riding){ clip=Anim.SIT; ph=0f; }
             else if(u.guard>0){ clip=Anim.BLOCK; ph=(float)(clock/am.duration(Anim.BLOCK)); }
-            else if(moving){ clip=u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
-            else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))+seed; } }
+            else if(moving){ clip=u.swim?Anim.WALK:u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.swim?(float)(clock*1.4):u.anim*0.159f; }
+            else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))*(u.swim?0.6f:1f)+seed; } }
         Item arm=u.gear[2]; int torso=arm!=null?arm.matColor():c.color; float tk=arm!=null?0.55f:0.18f; Relics.Look lb=arm!=null?Relics.look(arm.legend):null; if(lb!=null){ torso=lb.c; tk=lb.k; }
         int legT=u.gear[3]!=null?u.gear[3].matColor():0xffffff; float lk=u.gear[3]!=null?0.5f:0f; int helm=u.gear[1]!=null?u.gear[1].matColor():0xffffff; float hk=u.gear[1]!=null?0.4f:0f; Relics.Look lhm=u.gear[1]!=null?Relics.look(u.gear[1].legend):null; if(lhm!=null){ helm=lhm.c; hk=lhm.k; } Relics.Look lft=u.gear[3]!=null?Relics.look(u.gear[3].legend):null; if(lft!=null){ legT=lft.c; lk=lft.k; }
         for(int i=0;i<16;i++) ptint[i]=0xffffff;
@@ -229,10 +234,12 @@ public final class Renderer implements GLSurfaceView.Renderer {
         if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.5f; }
         else if(u.down){ Double t0=downSince.get(u); if(t0==null){ t0=clock; downSince.put(u,t0); } clip=Anim.DIE; ph=(float)((clock-t0)/0.5); }
         else { downSince.remove(u);
-            if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(((int)(u.x*5))&1)==0||wt==4?Anim.ATTACK:Anim.ATTACK2; if(wt==3||wt==1||wt==2) clip=Anim.ATTACK; ph=1f-u.attackAnim/0.28f; }
+            if(u.skT>0f&&u.skId>=0){ int sc2=skClip(u.skId,wt); if(sc2==Anim.RUN){ clip=Anim.RUN; ph=u.anim*0.159f*1.3f; } else { clip=am.hasClip(sc2)?sc2:Anim.ATTACK; ph=clip==Anim.BLOCK?(float)(clock/am.duration(Anim.BLOCK)):Math.min(0.999f,1f-u.skT/Game.SK_TIME); } }
+            else if(u.hitT>0f&&u.stun<=0f&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=Math.min(0.999f,1f-u.hitT/0.5f); }
+            else if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(((int)(u.x*5))&1)==0||wt==4?Anim.ATTACK:Anim.ATTACK2; if(wt==3||wt==1||wt==2) clip=Anim.ATTACK; ph=1f-u.attackAnim/0.28f; }
             else if(u.riding){ clip=Anim.SIT; ph=0f; }
-            else if(moving){ clip=u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.anim*0.159f; }
-            else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))+seed; } }
+            else if(moving){ clip=u.swim?Anim.WALK:u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.swim?(float)(clock*1.4):u.anim*0.159f; }
+            else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))*(u.swim?0.6f:1f)+seed; } }
         Item arm=u.gear[2]; int accent=c.color; if(u.kind==1) accent=scale(c.color,0.8f); int torso=arm!=null?arm.matColor():accent; float tk=arm!=null?0.6f:(u.kind==0&&u.cls==0&&arm==null?0.15f:0.45f); if(u.kind==3){ torso=0xcfcab8; tk=0.9f; }
         int legT=u.gear[3]!=null?u.gear[3].matColor():0x6a5a48; float lk=u.gear[3]!=null?0.55f:0.25f; int helm=u.gear[1]!=null?u.gear[1].matColor():(u.kind==1?0x9098a0:0xffffff); float hk=u.gear[1]!=null||u.kind==1?0.4f:0f;
         for(int i=0;i<16;i++) ptint[i]=0xffffff;
