@@ -330,7 +330,10 @@ public final class Renderer implements GLSurfaceView.Renderer {
             for(int sp=0;sp<g.simSpeed;sp++) g.update(dt); Game.Unit a=g.active;
             if(commandView){ if(Math.abs(panX)+Math.abs(panZ)<1e-3f&&false){} tgtX=a.x+panX; tgtZ=a.z+panZ; tgtY=world.height(tgtX,tgtZ); float dist=38f,pitch=1.1f; camX=tgtX+(float)Math.sin(g.camYaw)*(float)Math.cos(pitch)*dist; camZ=tgtZ+(float)Math.cos(g.camYaw)*(float)Math.cos(pitch)*dist; camY=tgtY+(float)Math.sin(pitch)*dist; }
             else { panX=0;panZ=0; tgtX=a.x; tgtZ=a.z; tgtY=a.y+1.7f; float dist=camDist,pitch=camPitch; camX=tgtX+(float)Math.sin(g.camYaw)*(float)Math.cos(pitch)*dist; camZ=tgtZ+(float)Math.cos(g.camYaw)*(float)Math.cos(pitch)*dist; camY=tgtY+(float)Math.sin(pitch)*dist;
-                float gh=world.height(camX,camZ)+1.0f; if(camY<gh) camY=gh; }
+                // v183 camera collision: walk the target->camera ray and pull the camera in before it enters terrain
+                { float k0=dist; for(int ci=1;ci<=12;ci++){ float px=tgtX+(camX-tgtX)*ci/12f,py=tgtY+(camY-tgtY)*ci/12f,pz=tgtZ+(camZ-tgtZ)*ci/12f; if(py<Math.max(world.height(px,pz),-0.25f)+0.7f){ k0=Math.max(2.4f,dist*(ci-1)/12f); break; } }
+                  if(k0<dist){ float f=k0/dist; camX=tgtX+(camX-tgtX)*f; camY=tgtY+(camY-tgtY)*f; camZ=tgtZ+(camZ-tgtZ)*f; } }
+                float gh=Math.max(world.height(camX,camZ),-0.25f)+0.8f; if(camY<gh) camY=gh; }
         }
         if(atlasOpen&&!title){ return; }
         Matrix.setLookAtM(view,0,camX,camY,camZ,tgtX,tgtY,tgtZ,0,1,0); Matrix.multiplyMM(vp,0,proj,0,view,0);

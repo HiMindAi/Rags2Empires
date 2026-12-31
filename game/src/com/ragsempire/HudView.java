@@ -10,7 +10,7 @@ public final class HudView extends View {
     public interface Host { void newGame(); void continueGame(); boolean hasSave(); void saveNow(); void toTitle(); void launchAtlas(); }
     static final int S_NONE=0,S_TITLE=1,S_PAUSE=2,S_INV=3,S_PARTY=4,S_KING=5,S_HUB=6,S_SHOP=7,S_RECRUIT=8,S_CLASS=9,S_HELP=10,S_ATLAS=11,S_DIPLO=12,S_RES=13,S_AUG=14,S_TAL=15,S_BNT=16,S_MORAL=17,S_DILEMMA=18,S_MERCHANT=19,S_TREE=20,S_PORT=21,S_CAMP=22,S_CREW=23,S_LORE=24,S_GAMES=25,S_WONDER=26,S_FOLK=27,S_JOURNAL=28,S_POP=29,S_CREED=30,S_NEM=31,S_BEAST=32,S_NECRO=33,S_ALCH=34,S_COURT=35,S_FEATS=36,S_SPY=37,S_TRIALS=38,S_FIRE=39,S_DEST=40,S_JOBS=41,S_EVENTS=42,S_BEST=43,S_EXPED=44,S_SEASON=45,S_PIT=46; String pitPoi; int expLeader,expDest; String jobPoi;
     private final Renderer rend; private final Host host; public volatile Game game; public int screen=S_TITLE;
-    private final float d; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
+    private float d; private final float d0; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf=new RectF(); private final Path path=new Path();
     private float W,H; private Bitmap mini; private int[] lastMini;
     private static final class Reg { RectF r=new RectF(); Runnable click; Runnable down,up; }
     private ArrayList<Reg> regs=new ArrayList<>(), nextRegs=new ArrayList<>();
@@ -20,7 +20,7 @@ public final class HudView extends View {
     private float scroll,scrollMax; private RectF listRect=new RectF();
     private int selHero,shopTab,augConfirm=-1,selTree; private World.Poi hubPoi; private String toast=""; private float toastT;
 
-    public HudView(Context c,Renderer r,Host h){ super(c); rend=r; host=h; d=c.getResources().getDisplayMetrics().density; tp.setTypeface(Typeface.DEFAULT_BOLD); }
+    public HudView(Context c,Renderer r,Host h){ super(c); rend=r; host=h; d0=d=c.getResources().getDisplayMetrics().density; tp.setTypeface(Typeface.DEFAULT_BOLD); }
 
     void open(int s){ screen=s; scroll=0; if(game!=null) synchronized(game){ boolean wasAtlas=atlasOn; game.paused=(s!=S_NONE&&s!=S_TITLE&&s!=S_ATLAS);
             if(s==S_ATLAS&&!atlasOn){ atlasOn=true; prevCmd=game.command; game.command=true; game.inX=game.inZ=0; atlasCx=game.active.x; atlasCz=game.active.z; atlasMode=0; selPoi=null; Game.Team pt=game.playerTeam(); selTeam=pt!=null?pt.id:-1; }
@@ -51,7 +51,7 @@ public final class HudView extends View {
 
     // ---------------- main draw ----------------
     @Override protected void onDraw(Canvas c){
-        W=getWidth(); H=getHeight(); nextRegs=new ArrayList<>(); inList=false; listRect.setEmpty();
+        W=getWidth(); H=getHeight(); { float sc=Math.max(0.9f,Math.min(1.6f,Math.min(W,H)/(380f*d0))); d=d0*sc; } nextRegs=new ArrayList<>(); inList=false; listRect.setEmpty();
         Game g=game;
         if(screen==S_TITLE||g==null){ drawTitle(c); }
         else synchronized(g){
@@ -75,75 +75,90 @@ public final class HudView extends View {
         if(screen==S_HELP) drawMenu(c,null);
     }
 
+    // ---- v183 adaptive HUD: everything is laid out from the screen size, in landscape and portrait ----
+    private float qBottomY,qRight,qStep; private int qPerRow,qN; private boolean landscape;
+    String fit(String s,float maxW,float size){ if(s==null) return ""; if(tw(s,size)<=maxW) return s; int n=s.length(); while(n>1&&tw(s.substring(0,n)+"...",size)>maxW) n--; return s.substring(0,Math.max(1,n))+"..."; }
+    /** a round button placed by the flow layout (right side, wrapping upward) so nothing ever overlaps */
+    void quick(Canvas c,String label,int col,float cdFrac,Runnable down,Runnable up,Runnable click){
+        float r=u(21); int i=qN++; int row=i/qPerRow,colI=i%qPerRow; float cx=qRight-r-colI*qStep, cy=qBottomY-r-row*qStep; circleBtn(c,cx,cy,r,label,col,cdFrac,down,up,click); }
     void drawHud(Canvas c,Game g){
-        Game.Unit a=g.active; Renderer.HudData hd=rend.hud;
+        Game.Unit a=g.active; Renderer.HudData hd=rend.hud; landscape=W>H; float m=u(14);
         // enemy bars / floating text
         if(hd!=null&&screen==S_NONE){
-            for(Renderer.Bar b:hd.bars){ float bw=u(b.boss?80:44); bar(c,b.x-bw/2,b.y,bw,u(b.boss?7:5),b.frac,b.ally?0x40d060:b.boss?0xd040ff:0xe03030); if(b.poise<0.999f) bar(c,b.x-bw/2,b.y+u(b.boss?8:6),bw,u(2),b.poise,0xe0c040); if(b.tag!=null) txt(c,b.tag,b.x,b.y+u(b.boss?20:17),9,0xffe0a0,Paint.Align.CENTER,true); if(b.name!=null&&(b.boss||b.ally)) txt(c,b.name+" L"+b.level,b.x,b.y-u(3),b.boss?12:10,b.boss?0xffa0ff:0xc0ffc0,Paint.Align.CENTER,true); }
+            for(Renderer.Bar b:hd.bars){ float bw=u(b.boss?80:44); bar(c,b.x-bw/2,b.y,bw,u(b.boss?7:5),b.frac,b.ally?0x40d060:b.boss?0xd040ff:0xe03030); if(b.poise<0.999f) bar(c,b.x-bw/2,b.y+u(b.boss?8:6),bw,u(2),b.poise,0xe0c040); if(b.tag!=null) txt(c,b.tag,b.x,b.y+u(b.boss?20:17),9,0xffe0a0,Paint.Align.CENTER,true); if(b.name!=null) txt(c,b.name,b.x,b.y-u(3),b.boss?11:9,b.boss?0xffe0ff:0xffffff,Paint.Align.CENTER,true); }
             for(Renderer.TextP t:hd.texts) txt(c,t.s,t.x,t.y,15,t.color,Paint.Align.CENTER,true);
         }
-        // top-left hero panel
-        float x=u(8),y=u(8); rrect(c,x,y,u(190),u(56),0x99101018,0x55ffffff);
-        txt(c,a.name,x+u(8),y+u(18),13,0xffffff); txt(c,"L"+a.level+" "+Defs.CLASS[a.cls].name,x+u(8),y+u(33),11,0xffd24a);
-        bar(c,x+u(8),y+u(37),u(174),u(8),a.hp/a.maxhp,0xe04040); bar(c,x+u(8),y+u(47),u(174),u(5),(float)a.xp/Game.xpNeed(a.level),0x4090ff);
-        txt(c,(int)a.hp+"/"+(int)a.maxhp,x+u(182),y+u(33),10,0xffffff,Paint.Align.RIGHT,true);
-        float ry=y+u(60); for(int i=0;i<g.roster.size()&&i<8;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,u(150),u(17),act?0xaa304060:0x88101018,act?0xffffd24a:0x33ffffff);
-            txt(c,h.name.split(" ")[0]+" L"+h.level+(h.down?" ✝":"")+(h.team!=a.team?" ⚑":""),x+u(5),ry+u(12.5f),10,h.down?0xff6060:0xffffff); bar(c,x+u(92),ry+u(6),u(54),u(6),h.hp/h.maxhp,0x40d060);
-            Reg r=reg(x,ry,u(150),u(17),()->{ if(!h.down&&!h.dead){ g.setActive(h); } }); ry+=u(18.5f); }
-        { String wl=g.live.wbLine(); if(screen==S_NONE&&wl!=null) txt(c,wl,W/2f,u(134),12,0xffff8060,Paint.Align.CENTER,true); }
-        { String jl=g.jobs.hudLine(); if(screen==S_NONE&&jl!=null) txt(c,jl,W/2f,u(118),12,0xff9ad0ff,Paint.Align.CENTER,true); }
-        { String tl=g.treasure.hudLine(); if(screen==S_NONE&&tl!=null) txt(c,tl,W/2f,u(100),12,0xffffe060,Paint.Align.CENTER,true); }
-        if(screen==S_NONE&&g.delveFloor>0) txt(c,"DELVE · "+(g.delveDeep?"Depth "+g.delveFloor+(g.delveFloor>Game.DELVE_FLOORS?" (best "+g.deepBest+")":"/endless"):"Floor "+g.delveFloor+"/"+Game.DELVE_FLOORS)+" · "+g.delveFoes.size()+" foes left",W/2f,u(84),13,0xff80c0ff,Paint.Align.CENTER,true);
-        if(screen==S_NONE&&g.arenaWave>0&&!g.command) circleBtn(c,W/2f+u(190),u(78),u(18),"Yield",0x7a3a2a,0,null,null,()->g.yieldArena("You yield the ring."));
-        if(screen==S_NONE&&g.arenaWave>0) txt(c,"ARENA · Round "+g.arenaWave+"/3 · "+g.arenaFoes.size()+" foes left",W/2f,u(84),13,0xffff9060,Paint.Align.CENTER,true);
-        if(screen==S_NONE){ int mt=g.moralTier(); rrect(c,x,ry,u(150),u(17),0x88101018,0x44000000|Morality.COLOR[mt]); txt(c,"\u2696 "+Morality.TIER[mt]+" "+String.format("%+d",Math.round(g.align)),x+u(5),ry+u(12.5f),10,0xff000000|Morality.COLOR[mt]); reg(x,ry,u(150),u(17),()->open(S_MORAL)); }
-        // top centre
-        float cx=W/2-u(60); rrect(c,cx-u(70),u(6),u(340),u(24),0x99101018,0x55ffffff);
-        txt(c,g.title()+g.justice.tag()+" · "+g.gold+"g · ♥"+g.potions+(g.starving?" · FAMINE":" · F"+(int)g.mat[0]+" T"+(int)g.mat[1]+" S"+(int)g.mat[2]+" I"+(int)g.mat[3]),cx-u(62),u(23),12,g.starving?0xffff6060:0xffe080); if(a!=null){ txt(c,Terrain.name(a.terr)+" · "+Terrain.TIP[a.terr].split("[.,:] ")[0]+(g.blessT>0?" · BLESSED "+(int)g.blessT+"s":"")+(g.weather.type!=Weather.CLEAR?" · "+g.weather.label():""),cx-u(62),u(37),11,g.blessT>0?0xffc080ff:Terrain.COLOR[a.terr]|0xff000000);
-        { String tl=g.folk.trackLine(); if(tl.length()>0) txt(c,"\u25b6 "+tl,cx-u(62),u(52),10,0xffa8d8ff); }
-            Game.Ev ne=null; float nd=1e9f; for(Game.Ev e:g.events){ float dx=e.x-a.x,dz=e.z-a.z,d2=dx*dx+dz*dz; if(d2<nd){ nd=d2; ne=e; } } if(ne!=null){ float dx=ne.x-a.x,dz=ne.z-a.z; String[] dirs={"E","SE","S","SW","W","NW","N","NE"}; int di=((int)Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8; txt(c,"◆ "+Game.EV_NAME[ne.type]+" · "+(int)Math.sqrt(nd)+" m "+dirs[di]+(ne.type==Game.EV_RAID?(ne.sieging?"  SIEGE raiders "+ne.raidAlive+" / defenders "+ne.defAlive:(ne.march!=null?"  WARBAND: "+ne.raidAlive+" marching":"  ("+(int)ne.ttl+"s)")):""),cx-u(62),u(49),11,0xff000000|Game.EV_COLOR[ne.type]); } }
-        { Game.Bounty tb=null; for(Game.Bounty b:g.bounties){ if(tb==null||(!b.done&&tb.done)) tb=b; } if(tb!=null&&screen==S_NONE){ String s=tb.done?"Bounty done: claim at a town board":(tb.type==0?tb.title+" "+tb.prog+"/"+tb.need:tb.title+" — "+dirText(g,tb.wx,tb.wz)); txt(c,s,W/2-u(60)+u(55),u(62),10,tb.done?0xffffd060:0xffc0ff90,Paint.Align.CENTER,true); } }
-        String hint=g.hint(); txt(c,hint,W/2-u(60)+u(55),u(46),11,0xffffff,Paint.Align.CENTER,true);
-        // log
-        float ly=H-u(14); for(int i=g.log.size()-1;i>=0;i--){ txt(c,g.log.get(i),u(210),ly,11,0xffffff); ly-=u(15); }
-        // minimap
-        if(hd!=null&&hd.mini!=null) drawMini(c,hd,g);
-        // right column
-        float rx=W-u(30);
-        circleBtn(c,rx,u(30),u(21),"☰",0x333355,0,null,null,()->open(S_PAUSE));
-        circleBtn(c,rx,u(80),u(21),g.command?"3D":"Map",g.command?0xaa6020:0x205080,0,null,null,()->{ g.command=!g.command; rend.commandView=g.command; rend.panX=rend.panZ=0; if(g.command){ g.inX=g.inZ=0; } showToast(g.command?"Command view: tap ground to move squad, tap enemy to attack":"Direct control"); });
-        circleBtn(c,rx,u(130),u(21),"⇄",0x205060,0,null,null,()->{ g.switchHero(1); });
+        // ---- top-left: hero card + roster ----
+        float cardW=Math.min(u(214),W*0.46f); float x=m,y=m; rrect(c,x,y,cardW,u(60),0xaa101018,0x55ffffff);
+        txt(c,fit(a.name,cardW-u(70),14),x+u(10),y+u(19),14,0xffffff); txt(c,"L"+a.level+" "+Defs.CLASS[a.cls].name,x+u(10),y+u(35),11,0xffd24a); txt(c,(int)a.hp+"/"+(int)a.maxhp,x+cardW-u(10),y+u(19),11,0xffffff,Paint.Align.RIGHT,true);
+        bar(c,x+u(10),y+u(40),cardW-u(20),u(10),a.hp/a.maxhp,0xe04040); bar(c,x+u(10),y+u(52),cardW-u(20),u(4),(float)a.xp/Game.xpNeed(a.level),0x4090ff);
+        reg(x,y,cardW,u(60),()->{ selHero=Math.max(0,g.roster.indexOf(g.active)); open(S_INV); });
+        float rowH=u(24); int maxRows=Math.max(3,Math.min(8,(int)((H*(landscape?0.62f:0.4f)-u(76))/rowH))); float ry=y+u(64);
+        for(int i=0;i<g.roster.size()&&i<maxRows;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,cardW,rowH-u(2),act?0xcc304060:0x88101018,act?0xffffd24a:0x33ffffff);
+            txt(c,fit(h.name.split(" ")[0],cardW*0.45f,11)+" L"+h.level+(h.down?" \u271d":"")+(h.team!=a.team?" \u2691":""),x+u(8),ry+u(15),11,h.down?0xff6060:0xffffff); bar(c,x+cardW*0.62f,ry+u(7),cardW*0.34f,u(7),h.hp/h.maxhp,0x40d060);
+            reg(x,ry,cardW,rowH-u(2),()->{ if(!h.down&&!h.dead){ g.setActive(h); } }); ry+=rowH; }
+        if(screen==S_NONE){ int mt=g.moralTier(); rrect(c,x,ry,cardW,rowH-u(2),0x88101018,0x44000000|Morality.COLOR[mt]); txt(c,"\u2696 "+Morality.TIER[mt]+" "+String.format("%+d",Math.round(g.align)),x+u(8),ry+u(15),11,0xff000000|Morality.COLOR[mt]); reg(x,ry,cardW,rowH-u(2),()->open(S_MORAL)); ry+=rowH; }
+        float leftEnd=x+cardW;
+        // ---- top-right: minimap, then the system buttons ----
+        float mr=u(landscape?46:42); float mcx=W-m-mr,mcy=m+mr; if(hd!=null&&hd.mini!=null) drawMini(c,hd,g,mcx,mcy,mr);
+        float br=u(20),bstep=u(46); Runnable[] acts={()->open(S_PAUSE),()->{ g.command=!g.command; rend.commandView=g.command; rend.panX=rend.panZ=0; if(g.command){ g.inX=g.inZ=0; } showToast(g.command?"Command view: tap ground to move, tap an enemy to attack, tap a hero to take control":"Direct control"); },()->{ g.switchHero(1); },null,()->open(S_ATLAS)};
         Game.Team ptm=g.playerTeam(); int stn=ptm!=null?ptm.stance:0;
-        circleBtn(c,rx,u(180),u(21),new String[]{"Fol","Hold","Chg","Amb","Wall"}[Math.max(0,Math.min(4,stn))],0x504020,0,null,null,()->{ if(ptm!=null){ ptm.stance=g.nextStance(ptm.stance); showToast("Team: "+Game.STANCE_NAME[ptm.stance]); } });
-        circleBtn(c,W-u(200),u(32),u(22),"Atlas",0x6a4a1a,0,null,null,()->{ open(S_ATLAS); });
-        // action buttons
-        final boolean helm=g.sea.sailing&&g.sea.boarding==null; float ar=u(46); circleBtn(c,W-u(72),H-u(72),ar,helm?"FIRE":"ATK",0xb03030,helm?Math.max(0f,Math.min(g.sea.flagship!=null?g.sea.flagship.cdL:0,g.sea.flagship!=null?g.sea.flagship.cdR:0))/3f:0,()->g.attackHeld=true,()->g.attackHeld=false,null);
-        Defs.Cls cl=Defs.CLASS[a.cls];
-        if(!helm){ skillBtn(c,g,a,0,W-u(152),H-u(54)); skillBtn(c,g,a,1,W-u(124),H-u(124)); }
-        if(a!=null&&!g.command&&!helm&&a.gear[0]!=null) circleBtn(c,W-u(140),H-u(214),u(24),"Art",0x7a4a20,Math.max(0f,a.artCd)/Math.max(1f,g.artCdOf(a)),null,null,()->{ if(!g.weaponArt(g.active)) showToast(g.active.artCd>0?"Art recharging":"No foe in reach for "+Game.ART_NAME[Math.max(0,Math.min(6,g.active.gear[0].wtype))]); });
-        if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(200),H-u(152),u(26),"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null);
-        if(a!=null&&!g.command&&!helm){ int abn=0; for(int ai=0;ai<Trees.NAB;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; float acx=W-u(330)-(abn%4)*u(46),acy=H-u(50)-(abn/4)*u(46); circleBtn(c,acx,acy,u(20),Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); abn++; } }
-        if(a!=null&&a.sneak&&!g.command) circleBtn(c,W-u(262),H-u(228),u(22),"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
-        if(a!=null&&!g.command&&!helm){ final Game.Unit lu=a; java.util.ArrayList<Integer> la=g.lore.bar(a); if(!la.isEmpty()){ int ni=0; boolean anyR=false,anyT=false; for(int id:la){ if(ni>=12) break; final int fid=id; Lore.R r=Lore.REC[id]; if(r.kind==Lore.RUNE) anyR=true; else anyT=true; String nmv=r.name.split(" ")[0]; if(nmv.length()>6) nmv=nmv.substring(0,6); boolean dry=r.kind==Lore.RUNE?a.mana<r.cost*0.5f:a.heat+g.lore.heatCost(a,r)>100f; circleBtn(c,W-u(330)-(ni%6)*u(42),H-u(150)-(ni/6)*u(42),u(19),nmv,r.kind==Lore.RUNE?(dry?0x40307a:0x6a3aba):(dry?0x704010:0xb06820),Math.max(0f,a.lcd[id])/Math.max(0.1f,g.lore.cooldownOf(a,r)),null,null,()->g.lore.cast(lu,fid)); ni++; }
-            float bx=W-u(330)-u(5)*u(42)/u(1)-u(19),by=H-u(150)-((ni-1)/6)*u(42)-u(34); if(anyR) bar(c,bx,by,u(250),u(6),Math.max(0f,a.mana)/g.lore.maxMana(a),0x5090ff); if(anyT) bar(c,bx,by-u(9),u(250),u(6),Math.min(1f,a.heat/100f),a.heat>80?0xff3020:0xffa030); } }
-        if(a!=null&&!g.command&&!helm&&a.sneak&&g.infilKind>=0){ circleBtn(c,W-u(320),H-u(228),u(26),"Stop",0x7a3030,g.infilT/Math.max(0.1f,g.infilNeed),null,null,()->g.infilCancel()); }
-        else if(a!=null&&!g.command&&!helm&&g.infilSite()!=null){ World.Poi ip=g.infilSite(); String[] nm={"Poison","Loot","Slay"}; for(int k=0;k<3;k++){ final int kk=k; circleBtn(c,W-u(320+56*k),H-u(228),u(24),nm[k],g.infilUsed(ip,k)?0x444444:0x5a3a7a,0,null,null,()->g.infilStart(kk)); } }
-        if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(262),H-u(172),u(24),"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak());
-        if(a!=null&&!g.command&&!helm) circleBtn(c,W-u(262),H-u(112),u(26),"Block",a.blockHeld?0x4a7ab0:0x2a4a6a,0,()->g.blockHeldIn=true,()->g.blockHeldIn=false,null);
-        if(!helm) circleBtn(c,W-u(196),H-u(100),u(22),"♥"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); });
-        if(a!=null&&a.mount>0&&!g.command) circleBtn(c,W-u(60),H-u(228),u(26),a.riding?"Dismount":a.dismountT>0?(int)Math.ceil(a.dismountT)+"s":"Ride",a.riding?0x2a6a8a:0x6a4a2a,0,null,null,()->g.toggleRide(g.active));
-        if(a!=null&&!g.command) seaButtons(c,g,a,helm);
-        if((g.gatherTarget!=null||g.gathering)&&!g.command) circleBtn(c,W-u(60),H-u(160),u(26),g.gathering?"...":g.gatherLabel(),0x7a6a2a,g.gathering?1f-g.gatherProg:0,null,null,()->g.startGather());
-        World.Poi hub=g.hub(); if(hub!=null&&!g.command) circleBtn(c,W-u(210),H-u(48),u(28),"Enter",0x2a7a3a,0,null,null,()->{ hubPoi=hub; open(S_HUB); });
-        // joystick
-        joyR=u(62); joyCx=u(100); joyCy=H-u(96); p.setColor(0x44ffffff); c.drawCircle(joyCx,joyCy,joyR,p); p.setColor(0x88ffffff); c.drawCircle(joyCx+(joyOn?thumbX:0),joyCy+(joyOn?thumbY:0),u(26),p); { String sl=g.statusLine(a); if(sl.length()>0) txt(c,sl,joyCx,joyCy-joyR-u(10),11,0xffffa0,Paint.Align.CENTER,true); }
-        if(g.command){ txt(c,"COMMAND VIEW — tap ground to move party, tap enemy to focus",W/2,H-u(8),11,0xffd070,Paint.Align.CENTER,true); }
+        String[] lab={"\u2630",g.command?"3D":"Map","\u21c4",new String[]{"Fol","Hold","Chg","Amb","Wall"}[Math.max(0,Math.min(4,stn))],"Atlas"}; int[] cols={0x333355,g.command?0xaa6020:0x205080,0x205060,0x504020,0x6a4a1a};
+        float rightEnd; if(landscape){ float bx0=mcx-mr-u(10)-br; for(int i=0;i<5;i++){ final int ii=i; float bcx=bx0-i*bstep; circleBtn(c,bcx,m+br+u(2),br,lab[i],cols[i],0,null,null,ii==3?()->{ if(ptm!=null){ ptm.stance=g.nextStance(ptm.stance); showToast("Team: "+Game.STANCE_NAME[ptm.stance]); } }:acts[i]); } rightEnd=bx0-4*bstep-br-u(8); }
+        else { float by0=m+mr*2+u(10)+br; for(int i=0;i<5;i++){ final int ii=i; float bcy=by0+i*bstep; circleBtn(c,W-m-br,bcy,br,lab[i],cols[i],0,null,null,ii==3?()->{ if(ptm!=null){ ptm.stance=g.nextStance(ptm.stance); showToast("Team: "+Game.STANCE_NAME[ptm.stance]); } }:acts[i]); } rightEnd=W-m-br*2-u(10); }
+        // ---- top-centre: status bar and one stack of notices ----
+        float sx=leftEnd+u(10),ex=Math.max(sx+u(120),rightEnd-u(4)); float sw=ex-sx; float ny=m;
+        if(screen==S_NONE||screen>=S_PAUSE){ rrect(c,sx,ny,sw,u(26),0xaa101018,0x55ffffff); String l1=g.title()+g.justice.tag()+"  \u00b7  "+g.gold+"g  \u00b7  \u2665"+g.potions; txt(c,fit(l1,sw-u(14),12),sx+u(8),ny+u(18),12,0xffffe080); ny+=u(30);
+            rrect(c,sx,ny,sw,u(22),0x88101018,0x33ffffff); String l2=g.starving?"FAMINE":"F"+(int)g.mat[0]+"  T"+(int)g.mat[1]+"  S"+(int)g.mat[2]+"  I"+(int)g.mat[3]; txt(c,fit(l2+"   "+Terrain.name(a.terr)+(g.blessT>0?"  BLESSED "+(int)g.blessT+"s":"")+(g.weather.type!=Weather.CLEAR?"  "+g.weather.label():""),sw-u(14),11),sx+u(8),ny+u(15),11,g.starving?0xffff6060:g.blessT>0?0xffc080ff:0xffe0e0e0); ny+=u(28); }
+        if(screen==S_NONE){
+            ArrayList<Object[]> notes=new ArrayList<>(); String hint=g.hint(); if(hint!=null&&hint.length()>0) notes.add(new Object[]{hint,0xffffffff});
+            { String tl=g.folk.trackLine(); if(tl.length()>0) notes.add(new Object[]{"\u25b6 "+tl,0xffa8d8ff}); }
+            if(a!=null){ Game.Ev ne=null; float nd=1e9f; for(Game.Ev e:g.events){ float dx=e.x-a.x,dz=e.z-a.z,d2=dx*dx+dz*dz; if(d2<nd){ nd=d2; ne=e; } } if(ne!=null){ float dx=ne.x-a.x,dz=ne.z-a.z; String[] dirs={"E","SE","S","SW","W","NW","N","NE"}; int di=((int)Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8; notes.add(new Object[]{"\u25c6 "+Game.EV_NAME[ne.type]+" \u00b7 "+(int)Math.sqrt(nd)+" m "+dirs[di]+(ne.type==Game.EV_RAID?(ne.sieging?"  SIEGE raiders "+ne.raidAlive+" / defenders "+ne.defAlive:(ne.march!=null?"  WARBAND: "+ne.raidAlive+" marching":"  ("+(int)ne.ttl+"s)")):""),0xff000000|Game.EV_COLOR[ne.type]}); } }
+            { Game.Bounty tb=null; for(Game.Bounty b:g.bounties){ if(tb==null||(!b.done&&tb.done)) tb=b; } if(tb!=null){ notes.add(new Object[]{tb.done?"Bounty done: claim at a town board":(tb.type==0?tb.title+" "+tb.prog+"/"+tb.need:tb.title+" \u2014 "+dirText(g,tb.wx,tb.wz)),tb.done?0xffffd060:0xffc0ff90}); } }
+            { String tl=g.treasure.hudLine(); if(tl!=null) notes.add(new Object[]{tl,0xffffe060}); } { String jl=g.jobs.hudLine(); if(jl!=null) notes.add(new Object[]{jl,0xff9ad0ff}); } { String wl=g.live.wbLine(); if(wl!=null) notes.add(new Object[]{wl,0xffff8060}); }
+            if(g.delveFloor>0) notes.add(0,new Object[]{"DELVE \u00b7 "+(g.delveDeep?"Depth "+g.delveFloor+(g.delveFloor>Game.DELVE_FLOORS?" (best "+g.deepBest+")":"/endless"):"Floor "+g.delveFloor+"/"+Game.DELVE_FLOORS)+" \u00b7 "+g.delveFoes.size()+" foes left",0xff80c0ff});
+            if(g.arenaWave>0) notes.add(0,new Object[]{"ARENA \u00b7 Round "+g.arenaWave+"/"+g.arenaMax+" \u00b7 "+g.arenaFoes.size()+" foes left",0xffff9060});
+            int shown=0; for(Object[] n:notes){ if(shown>=4) break; txt(c,fit((String)n[0],sw,11),sx+sw/2,ny+u(12),11,(Integer)n[1],Paint.Align.CENTER,true); ny+=u(16); shown++; }
+            if(g.arenaWave>0&&!g.command) circleBtn(c,sx+sw/2,ny+u(24),u(18),"Yield",0x7a3a2a,0,null,null,()->g.yieldArena("You yield the ring."));
+        }
+        if(g.sea.sailing||g.sea.boarding!=null) drawSeaPanel(c,g);
+        // ---- bottom-right: action cluster ----
+        final boolean helm=g.sea.sailing&&g.sea.boarding==null; float R=u(44); float acx=W-m-R,acy=H-m-R-u(4);
+        circleBtn(c,acx,acy,R,helm?"FIRE":"ATK",0xb03030,helm?Math.max(0f,Math.min(g.sea.flagship!=null?g.sea.flagship.cdL:0,g.sea.flagship!=null?g.sea.flagship.cdR:0))/3f:0,()->g.attackHeld=true,()->g.attackHeld=false,null);
+        float D1=u(78),D2=u(134); float r1=u(26),r2=u(23);
+        if(!helm){ float[] an1={176f,132f,88f}; for(int i=0;i<2;i++){ double t=Math.toRadians(an1[i]); skillBtn(c,g,a,i,acx+(float)Math.cos(t)*D1,acy-(float)Math.sin(t)*D1,r1); }
+            if(!g.command){ double t=Math.toRadians(an1[2]); circleBtn(c,acx+(float)Math.cos(t)*D1,acy-(float)Math.sin(t)*D1,r1,"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null); }
+            float[] an2={172f,142f,112f,82f}; int k2=0;
+            if(!g.command){ double t=Math.toRadians(an2[k2++]); circleBtn(c,acx+(float)Math.cos(t)*D2,acy-(float)Math.sin(t)*D2,r2,"Block",a.blockHeld?0x4a7ab0:0x2a4a6a,0,()->g.blockHeldIn=true,()->g.blockHeldIn=false,null); }
+            { double t=Math.toRadians(an2[k2++]); circleBtn(c,acx+(float)Math.cos(t)*D2,acy-(float)Math.sin(t)*D2,r2,"\u2665"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); }); }
+            if(!g.command&&a.gear[0]!=null){ double t=Math.toRadians(an2[k2++]); circleBtn(c,acx+(float)Math.cos(t)*D2,acy-(float)Math.sin(t)*D2,r2,"Art",0x7a4a20,Math.max(0f,a.artCd)/Math.max(1f,g.artCdOf(a)),null,null,()->{ if(!g.weaponArt(g.active)) showToast(g.active.artCd>0?"Art recharging":"No foe in reach for "+Game.ART_NAME[Math.max(0,Math.min(6,g.active.gear[0].wtype))]); }); }
+            if(!g.command){ double t=Math.toRadians(an2[Math.min(3,k2)]); circleBtn(c,acx+(float)Math.cos(t)*D2,acy-(float)Math.sin(t)*D2,r2,"Sneak",a.sneak?0x6a4a9a:0x3a2a5a,0,null,null,()->g.toggleSneak()); } }
+        else { circleBtn(c,acx+(float)Math.cos(Math.toRadians(172))*D1,acy-(float)Math.sin(Math.toRadians(172))*D1,r1,"\u2665"+g.potions,0x802040,0,null,null,()->{ if(!g.usePotion()) showToast("No potion / full health"); }); }
+        // ---- contextual quick buttons: a flow layout that wraps instead of overlapping ----
+        qStep=u(46); qN=0;
+        if(landscape){ qRight=acx-u(168); qBottomY=H-m; qPerRow=Math.max(2,Math.min(7,(int)((qRight-W*0.40f)/qStep))); } else { qRight=W-m; qBottomY=acy-D2-r2-u(10); qPerRow=Math.max(3,Math.min(7,(int)((W-2*m)/qStep))); }
+        World.Poi hub=g.hub(); if(hub!=null&&!g.command) quick(c,"Enter",0x2a7a3a,0,null,null,()->{ hubPoi=hub; open(S_HUB); });
+        if((g.gatherTarget!=null||g.gathering)&&!g.command) quick(c,g.gathering?"...":g.gatherLabel(),0x7a6a2a,g.gathering?1f-g.gatherProg:0,null,null,()->g.startGather());
+        if(a.mount>0&&!g.command) quick(c,a.riding?"Dismount":a.dismountT>0?(int)Math.ceil(a.dismountT)+"s":"Ride",a.riding?0x2a6a8a:0x6a4a2a,0,null,null,()->g.toggleRide(g.active));
+        if(!g.command) seaButtons(c,g,a,helm);
+        if(a.sneak&&!g.command&&!helm){ quick(c,"Toss",0x4a4a5a,Math.max(0f,g.tossCd)/3f,null,null,()->{ if(!g.tossStone()) showToast("Not ready"); });
+            if(g.infilKind>=0) quick(c,"Stop",0x7a3030,g.infilT/Math.max(0.1f,g.infilNeed),null,null,()->g.infilCancel()); }
+        if(!g.command&&!helm&&!(a.sneak&&g.infilKind>=0)&&g.infilSite()!=null){ World.Poi ip=g.infilSite(); String[] nm={"Poison","Loot","Slay"}; for(int k=0;k<3;k++){ final int kk=k; quick(c,nm[k],g.infilUsed(ip,k)?0x444444:0x5a3a7a,0,null,null,()->g.infilStart(kk)); } }
+        if(!g.command&&!helm){ for(int ai=0;ai<Trees.NAB;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; quick(c,Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); }
+            final Game.Unit lu=a; java.util.ArrayList<Integer> la=g.lore.bar(a); if(!la.isEmpty()){ int ni=0; boolean anyR=false,anyT=false; for(int id:la){ if(ni>=12) break; final int fid=id; Lore.R r=Lore.REC[id]; if(r.kind==Lore.RUNE) anyR=true; else anyT=true; String nmv=r.name.split(" ")[0]; if(nmv.length()>6) nmv=nmv.substring(0,6); boolean dry=r.kind==Lore.RUNE?a.mana<r.cost*0.5f:a.heat+g.lore.heatCost(a,r)>100f;
+                quick(c,nmv,r.kind==Lore.RUNE?(dry?0x40307a:0x6a3aba):(dry?0x704010:0xb06820),Math.max(0f,a.lcd[id])/Math.max(0.1f,g.lore.cooldownOf(a,r)),null,null,()->g.lore.cast(lu,fid)); ni++; }
+                int rowsUsed=(qN+qPerRow-1)/qPerRow; float by=qBottomY-rowsUsed*qStep-u(8); float bw=Math.min(u(220),qPerRow*qStep); if(anyR) bar(c,qRight-bw,by,bw,u(6),Math.max(0f,a.mana)/g.lore.maxMana(a),0x5090ff); if(anyT) bar(c,qRight-bw,by-u(9),bw,u(6),Math.min(1f,a.heat/100f),a.heat>80?0xff3020:0xffa030); } }
+        // ---- bottom-left: the floating joystick and the message log ----
+        joyR=u(58); { String sl=g.statusLine(a); if(joyOn){ p.setColor(0x44ffffff); c.drawCircle(joyCx,joyCy,joyR,p); p.setColor(0x88ffffff); c.drawCircle(joyCx+thumbX,joyCy+thumbY,u(26),p); if(sl.length()>0) txt(c,sl,joyCx,joyCy-joyR-u(10),11,0xffffa0,Paint.Align.CENTER,true); }
+            else if(!g.command){ float ix=Math.max(joyR+m,Math.min(W*0.5f-joyR,u(86)+m)),iy=H-joyR-u(20); p.setColor(0x22ffffff); c.drawCircle(ix,iy,joyR,p); p.setColor(0x33ffffff); c.drawCircle(ix,iy,u(22),p); if(sl.length()>0) txt(c,sl,ix,iy-joyR-u(10),11,0xffffa0,Paint.Align.CENTER,true); } }
+        { float ly=H-joyR*2-u(34); float lw=landscape?W*0.36f:W-2*m; int shown=0; for(int i=g.log.size()-1;i>=0&&shown<(landscape?5:4);i--){ txt(c,fit(g.log.get(i),lw,11),m,ly,11,0xffffffff); ly-=u(15); shown++; } }
+        if(g.command){ txt(c,"COMMAND VIEW \u2014 tap ground to move party, tap enemy to focus, tap a hero to control it",W/2,H-u(8),11,0xffd070,Paint.Align.CENTER,true); }
     }
-    void skillBtn(Canvas c,Game g,Game.Unit a,int i,float cx,float cy){
+    void skillBtn(Canvas c,Game g,Game.Unit a,int i,float cx,float cy,float r){
         int s=g.skillId(a,i); float cd=g.skillCd(a,i); float f=cd>0?cd/Defs.SKILL_CD[s]:0; String n=Defs.SKILL_NAME[s]; String lab=n.length()>7?n.substring(0,7):n;
-        circleBtn(c,cx,cy,u(30),lab,0x305090,f,()->{ g.castSkill(g.active,i); },null,null); }
-    void drawMini(Canvas c,Renderer.HudData hd,Game g){
-        float r=u(52),cx=W-u(120)-r+u(30),cy=u(30)+r+u(4); cx=W-u(66)-r; 
+        circleBtn(c,cx,cy,r,lab,0x305090,f,()->{ g.castSkill(g.active,i); },null,null); }
+    void drawMini(Canvas c,Renderer.HudData hd,Game g,float cx,float cy,float r){
+        
         if(mini==null){ mini=Bitmap.createBitmap(40,40,Bitmap.Config.ARGB_8888); }
         if(hd.mini!=lastMini){ mini.setPixels(hd.mini,0,40,0,0,40,40); lastMini=hd.mini; }
         c.save(); path.reset(); path.addCircle(cx,cy,r,Path.Direction.CW); c.clipPath(path); rf.set(cx-r,cy-r,cx+r,cy+r);
@@ -165,7 +180,7 @@ public final class HudView extends View {
         switch(screen){
         case S_HELP: panel(c,"How to Play",true);
             String[] t={"You begin as a homeless orphan. Fight wolves, bandits and beasts to level up and loot weapons & armor.",
-              "LEFT stick moves, drag the right side to turn the camera. ATK swings/shoots; two skill buttons depend on your class.",
+              "Touch anywhere on the LEFT to place a floating stick and move; drag the right side to turn the camera, pinch with two fingers to zoom. Tap your hero card (top-left) for gear. ATK swings/shoots; two skill buttons depend on your class.",
               "Visit towns & villages (tap 'Enter' when near): rest, recruit heroes, buy gear, switch your fighting style, claim the town.",
               "Clear bandit camps, ruins and forts to conquer them. Owned settlements earn gold and can be upgraded (walls, barracks, market, keep).",
               "Recruit up to 8 heroes. Switch between them with ⇄ or the party list. Hire soldiers to build each hero's squad.",
@@ -707,16 +722,16 @@ public final class HudView extends View {
     void seaButtons(Canvas c,final Game g,final Game.Unit a,boolean helm){
         final Sea sea=g.sea; Sea.Ship fl=sea.flagship;
         if(helm){ Sea.Ship tg=sea.boardable();
-            if(tg!=null) { final boolean ok=sea.canBoard(tg); circleBtn(c,W-u(150),H-u(160),u(28),"Board",ok?0xa02020:0x553030,0,null,null,()->{ if(!g.sea.startBoarding()) showToast(g.sea.canBoard(g.sea.boardable())?"Cannot board":"Batter her below 60% hull first"); }); }
-            circleBtn(c,W-u(262),H-u(170),u(26),"Crews",0x2a4a6a,0,null,null,()->open(S_CREW));
-            circleBtn(c,W-u(262),H-u(112),u(26),"Land",0x2a6a4a,0,null,null,()->{ g.sea.disembark(); });
-            drawSeaPanel(c,g); return; }
-        if(sea.boarding!=null){ circleBtn(c,W-u(262),H-u(112),u(26),"Cut",0x8a3a2a,0,null,null,()->g.sea.cutLoose()); drawSeaPanel(c,g); return; }
+            if(tg!=null) { final boolean ok=sea.canBoard(tg); quick(c,"Board",ok?0xa02020:0x553030,0,null,null,()->{ if(!g.sea.startBoarding()) showToast(g.sea.canBoard(g.sea.boardable())?"Cannot board":"Batter her below 60% hull first"); }); }
+            quick(c,"Crews",0x2a4a6a,0,null,null,()->open(S_CREW));
+            quick(c,"Land",0x2a6a4a,0,null,null,()->{ g.sea.disembark(); });
+            return; }
+        if(sea.boarding!=null){ quick(c,"Cut",0x8a3a2a,0,null,null,()->g.sea.cutLoose()); return; }
         if(g.command) return;
-        if(sea.nearHelm()) circleBtn(c,W-u(60),H-u(292),u(26),"Helm",0x2a5a8a,0,null,null,()->{ if(!g.sea.takeHelm()) showToast("Cannot take the helm"); });
-        else if(sea.hasFlagship) circleBtn(c,W-u(60),H-u(292),u(26),"Ship",0x2a5a8a,Math.max(0f,sea.flagCd)/45f,null,null,()->{ g.sea.summon(); });
-        final Sea.Ship bs=g.bases.deployShip(); if(bs!=null&&g.bases.deployBlock(bs)==null) circleBtn(c,W-u(120),H-u(292),u(26),"Found",0x7a5a1a,0,null,null,()->{ Bases.Camp cc=g.bases.deploy(bs); if(cc!=null){ campSel=cc; } });
-        final Bases.Camp nc=g.bases.nearCamp(a.x,a.z,14f); if(nc!=null) circleBtn(c,W-u(180),H-u(292),u(26),"Camp",0x6a4a2a,0,null,null,()->{ campSel=nc; open(S_CAMP); }); }
+        if(sea.nearHelm()) quick(c,"Helm",0x2a5a8a,0,null,null,()->{ if(!g.sea.takeHelm()) showToast("Cannot take the helm"); });
+        else if(sea.hasFlagship) quick(c,"Ship",0x2a5a8a,Math.max(0f,sea.flagCd)/45f,null,null,()->{ g.sea.summon(); });
+        final Sea.Ship bs=g.bases.deployShip(); if(bs!=null&&g.bases.deployBlock(bs)==null) quick(c,"Found",0x7a5a1a,0,null,null,()->{ Bases.Camp cc=g.bases.deploy(bs); if(cc!=null){ campSel=cc; } });
+        final Bases.Camp nc=g.bases.nearCamp(a.x,a.z,14f); if(nc!=null) quick(c,"Camp",0x6a4a2a,0,null,null,()->{ campSel=nc; open(S_CAMP); }); }
     void drawSeaPanel(Canvas c,Game g){ Sea sea=g.sea; Sea.Ship f=sea.flagship; if(f==null) return; float pw=u(250),ph=u(54),px=W/2-pw/2,py=u(8); rrect(c,px,py,pw,ph,0x99101820,0x55a0c0e0);
         txt(c,f.name+"  ·  "+(int)f.hp+"/"+(int)f.maxhp,px+u(10),py+u(16),12,0xffffff); p.setStyle(Paint.Style.FILL); p.setColor(0xff301818); c.drawRect(px+u(10),py+u(22),px+pw-u(10),py+u(30),p); p.setColor(f.hp/f.maxhp>0.35f?0xff40b060:0xffd04040); c.drawRect(px+u(10),py+u(22),px+u(10)+(pw-u(20))*Math.max(0f,f.hp/f.maxhp),py+u(30),p);
         txt(c,"Port "+(f.cdL<=0?"ready":String.format("%.1f",f.cdL))+"   Starboard "+(f.cdR<=0?"ready":String.format("%.1f",f.cdR))+"   Fleet "+sea.fleet.size(),px+u(10),py+u(46),10,0xffaaddff);
@@ -1158,20 +1173,26 @@ public final class HudView extends View {
         if(act==MotionEvent.ACTION_DOWN||act==MotionEvent.ACTION_POINTER_DOWN){ pinch=0; down(e.getPointerId(idx),e.getX(idx),e.getY(idx)); }
         else if(act==MotionEvent.ACTION_MOVE){
             if(screen==S_ATLAS&&e.getPointerCount()==2){ float dx=e.getX(0)-e.getX(1),dy=e.getY(0)-e.getY(1); float dd=(float)Math.sqrt(dx*dx+dy*dy); if(pinch>0&&dd>10) mpp=Math.max(0.8f,Math.min(10f,mpp*pinch/dd)); pinch=dd; }
+            else if(screen==S_NONE&&e.getPointerCount()>=2&&game!=null&&!game.command&&twoFingerCam(e)){ }
             else { pinch=0; for(int i=0;i<e.getPointerCount();i++) move(e.getPointerId(i),e.getX(i),e.getY(i)); } }
         else if(act==MotionEvent.ACTION_UP||act==MotionEvent.ACTION_POINTER_UP||act==MotionEvent.ACTION_CANCEL){ up(e.getPointerId(idx),e.getX(idx),e.getY(idx),act==MotionEvent.ACTION_CANCEL); }
         return true;
     }
+    /** two non-joystick fingers: pinch to zoom the 3D camera (and keep them from rotating it) */
+    boolean twoFingerCam(MotionEvent e){ int a=-1,b=-1; for(int i=0;i<e.getPointerCount();i++){ Ptr q=ptrs.get(e.getPointerId(i)); if(q!=null&&q.kind==1){ if(a<0) a=i; else if(b<0) b=i; } } if(a<0||b<0) return false;
+        float dx=e.getX(a)-e.getX(b),dy=e.getY(a)-e.getY(b); float dd=(float)Math.sqrt(dx*dx+dy*dy); if(pinch>0&&dd>10) rend.camDist=Math.max(4.5f,Math.min(20f,rend.camDist*pinch/dd)); pinch=dd; for(int i=0;i<e.getPointerCount();i++){ Ptr q=ptrs.get(e.getPointerId(i)); if(q!=null){ q.lx=e.getX(i); q.ly=e.getY(i); q.moved=true; } }
+        for(int i=0;i<e.getPointerCount();i++){ if(i!=a&&i!=b) move(e.getPointerId(i),e.getX(i),e.getY(i)); } return true; }
     Reg hit(float x,float y){ for(int i=regs.size()-1;i>=0;i--){ Reg r=regs.get(i); if(r.r.contains(x,y)) return r; } return null; }
     void down(int id,float x,float y){
         Ptr p2=new Ptr(); p2.sx=p2.lx=x; p2.sy=p2.ly=y; ptrs.put(id,p2); Game g=game; Reg r=hit(x,y); if(r!=null) Sfx.play(Sfx.CLICK);
         if(screen==S_ATLAS){ p2.reg=r; p2.kind=5; p2.panel=(x<u(214)&&y>u(46))?1:(x>W-u(254)&&y>u(46))?2:0; if(p2.panel!=0) p2.kind=3; return; }
         if(screen!=S_NONE){ p2.kind=3; p2.reg=r; return; }
         if(r!=null){ p2.kind=2; p2.reg=r; if(r.down!=null&&g!=null) synchronized(g){ r.down.run(); } return; }
-        if(g!=null&&!g.command&&x<W*0.40f&&y>H*0.3f){ p2.kind=0; joyOn=true; moveJoy(x,y); return; }
+        if(g!=null&&!g.command&&x<(W>H?W*0.45f:W*0.55f)&&y>(W>H?H*0.22f:H*0.35f)&&!joyOn){ p2.kind=0; joyOn=true; joyR=u(58); joyCx=Math.max(joyR+u(8),Math.min(W*0.6f-joyR,x)); joyCy=Math.max(H*0.3f,Math.min(H-joyR-u(8),y)); thumbX=thumbY=0; moveJoy(x,y); return; }
+        if(g!=null&&!g.command&&joyOn&&x>W*0.45f&&ptrs.size()==2){ p2.kind=1; return; }
         p2.kind=1;
     }
-    void moveJoy(float x,float y){ float dx=x-joyCx,dy=y-joyCy; float l=(float)Math.sqrt(dx*dx+dy*dy); if(l>joyR){ dx=dx/l*joyR; dy=dy/l*joyR; } thumbX=dx;thumbY=dy; Game g=game; if(g!=null){ g.inX=dx/joyR; g.inZ=-dy/joyR; } }
+    void moveJoy(float x,float y){ float dx=x-joyCx,dy=y-joyCy; float l=(float)Math.sqrt(dx*dx+dy*dy); if(l>joyR){ dx=dx/l*joyR; dy=dy/l*joyR; } thumbX=dx;thumbY=dy; Game g=game; if(g!=null){ float f=Math.min(1f,l/joyR); if(f<0.12f){ g.inX=0; g.inZ=0; } else { float m=(f-0.12f)/0.88f; float nx=dx/Math.max(1f,l>joyR?joyR:l),nz=-dy/Math.max(1f,l>joyR?joyR:l); float nl=(float)Math.sqrt(nx*nx+nz*nz); if(nl>0.001f){ nx/=nl; nz/=nl; } g.inX=nx*m; g.inZ=nz*m; } } }
     void move(int id,float x,float y){
         Ptr p2=ptrs.get(id); if(p2==null) return; float dx=x-p2.lx,dy=y-p2.ly; if(Math.abs(x-p2.sx)+Math.abs(y-p2.sy)>u(12)) p2.moved=true; p2.lx=x;p2.ly=y; Game g=game;
         if(p2.kind==3&&p2.moved){ if(screen==S_ATLAS){ if(p2.panel==1) sL=Math.max(0,Math.min(mL,sL-dy)); else if(p2.panel==2) sR=Math.max(0,Math.min(mR,sR-dy)); } else scroll=Math.max(0,Math.min(scrollMax,scroll-dy)); }
@@ -1187,6 +1208,6 @@ public final class HudView extends View {
         else if(p2.kind==2&&p2.reg!=null){ Reg r=p2.reg; if(r.up!=null&&g!=null) synchronized(g){ r.up.run(); } if(!cancel&&!p2.moved&&r.click!=null&&r.r.contains(x,y)){ if(g!=null) synchronized(g){ r.click.run(); } else r.click.run(); } }
         else if(p2.kind==5){ if(!cancel&&!p2.moved){ if(p2.reg!=null&&p2.reg.click!=null&&p2.reg.r.contains(x,y)){ if(g!=null) synchronized(g){ p2.reg.click.run(); } } else if(p2.reg==null&&g!=null) synchronized(g){ atlasTap(g,x,y); } } }
         else if(p2.kind==3){ if(!cancel&&!p2.moved&&p2.reg!=null&&p2.reg.click!=null&&p2.reg.r.contains(x,y)){ if(g!=null) synchronized(g){ p2.reg.click.run(); } else p2.reg.click.run(); } }
-        else if(p2.kind==1&&g!=null&&g.command&&!p2.moved&&!cancel){ synchronized(g){ float[] gp=rend.screenToGround(x,y,g.active.y); if(gp!=null){ Game.Unit t=g.unitAt(gp[0],gp[1],3f); if(t!=null){ g.commandAttack(t); showToast("Focus: "+t.name); } else { g.commandMove(gp[0],gp[1]); g.fx(2,gp[0],g.world.height(gp[0],gp[1]),gp[1],0,0,2f,0.8f,0x60ff90); } } } }
+        else if(p2.kind==1&&g!=null&&g.command&&!p2.moved&&!cancel){ synchronized(g){ float[] gp=rend.screenToGround(x,y,g.active.y); if(gp!=null){ Game.Unit t=g.unitAt(gp[0],gp[1],4.5f); if(t!=null&&t.kind==0&&g.roster.contains(t)){ g.setActive(t); showToast("Controlling "+t.name); g.fx(2,t.x,g.world.height(t.x,t.z),t.z,0,0,2f,0.8f,0x60ff90); } else if(t!=null&&t.kind!=2&&t.team==g.active.team){ g.fx(2,t.x,g.world.height(t.x,t.z),t.z,0,0,2f,0.8f,0x60ff90); } else if(t!=null){ g.commandAttack(t); showToast("Focus: "+t.name); } else { g.commandMove(gp[0],gp[1]); g.fx(2,gp[0],g.world.height(gp[0],gp[1]),gp[1],0,0,2f,0.8f,0x60ff90); } } } }
     }
 }
