@@ -275,6 +275,8 @@ public final class Renderer implements GLSurfaceView.Renderer {
         if(!u.foeLike()&&!u.down&&deadAge<0f){
             if(u.rollT>0f){ float pr=1f-u.rollT/Game.ROLL_TIME; Matrix.translateM(base,0,0,0.75f,0); Matrix.rotateM(base,0,pr*360f,1,0,0); Matrix.translateM(base,0,0,-0.75f,0); }
             else if(u.swim){ float bob=(float)Math.sin(clock*3.0+u.x)*0.06f; Matrix.translateM(base,0,0,bob,0); Matrix.rotateM(base,0,moving?58f:20f,1,0,0); Matrix.rotateM(base,0,(float)Math.sin(clock*(moving?5.0:1.6))*(moving?9f:3f),0,0,1); }
+            else if(u.drinkT>0f&&!u.riding){ float pr=1f-u.drinkT/0.8f; float tip=(float)Math.sin(Math.min(1f,pr*1.25f)*Math.PI); Matrix.rotateM(base,0,-16f*tip,1,0,0); Matrix.translateM(base,0,0,0.02f*tip,0); }
+            else if(u.riding&&u.attackAnim>0f){ float pr=1f-u.attackAnim/0.4f; Matrix.rotateM(base,0,(float)Math.sin(pr*Math.PI)*-38f,0,1,0); Matrix.rotateM(base,0,10f*(float)Math.sin(pr*Math.PI),1,0,0); }
             else if(u.recT>0f&&!u.riding){ float k=u.recT/0.22f; Matrix.translateM(base,0,0,-0.2f*k,0); Matrix.rotateM(base,0,16f*k,1,0,0); }
             else if(u.exitT>0f&&!u.riding){ float k=u.exitT/0.6f; Matrix.rotateM(base,0,26f*k,1,0,0); Matrix.translateM(base,0,0,-0.12f*k,0); }
             else if(u.celT>0f&&!u.riding){ float pr=1f-u.celT/1.3f; float hop=(float)Math.abs(Math.sin(pr*Math.PI*3.0))*0.32f*(1f-pr*0.5f); Matrix.translateM(base,0,0,hop,0); Matrix.rotateM(base,0,(float)Math.sin(pr*Math.PI*6.0)*8f,0,0,1); }
