@@ -1019,6 +1019,7 @@ public final class Game {
         float h=world.height(u.x,u.z);
         if(u.kind!=2){ float th=world.terrainHeight(u.x,u.z); boolean sw=th<-0.9f&&!u.riding&&world.decks.length==0; if(sw!=u.swim){ u.swim=sw; if(sw) u.enterT=0.45f; else u.exitT=0.6f; if(u==active) snd(Sfx.SPLASH,u.x,u.z); fx(1,u.x,-0.25f,u.z,0f,0f,1.6f,0.6f,0xb0d8ff); } if(sw){ h=-0.7f+(float)Math.sin(time*2.4f+u.x)*0.05f; u.swimT-=dt; if(u.swimT<=0f){ u.swimT=u.mv>0?0.3f:0.8f; fx(1,u.x,-0.25f,u.z,0f,0f,0.8f,0.5f,0xb0d8ff); } } if(!sw&&th<-0.25f&&u.mv>0f&&!u.riding){ u.swimT-=dt; if(u.swimT<=0f){ u.swimT=0.28f; fx(1,u.x,-0.25f,u.z,0f,0f,0.7f,0.45f,0xb0d8ff); } } } else u.swim=false;
         u.y+=(h-u.y)*Math.min(1,dt*(u.swim?6f:14f));
+        if(!u.swim){ if(u.y<h-0.04f) u.y=h-0.04f; else if(u.y>h+0.35f&&u.exitT<=0f) u.y=h+0.35f; } /* smoothing may lag a step down, but never lets a fast unit sink into the slope it is climbing */
     }
     // ---------- rival lords & diplomacy ----------
     public static final int ST_NEUTRAL=0,ST_WAR=1,ST_ALLY=2,ST_VASSAL=3; public static final String[] ST_NAME={"Neutral","AT WAR","Allied","Vassal"};
