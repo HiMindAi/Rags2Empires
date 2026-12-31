@@ -11,10 +11,10 @@ public class HudLayoutTest {
     Method mOnDraw=HudView.class.getDeclaredMethod("onDraw",Canvas.class); mOnDraw.setAccessible(true); Method mOpen=HudView.class.getDeclaredMethod("open",int.class); mOpen.setAccessible(true);
     Canvas cv=new Canvas(); int fails=0,checked=0;
     int[][] sizes={{1280,640},{2400,1080},{1600,720},{1080,2400},{720,1600},{1600,2560},{2560,1600},{1080,1920}};
-    for(int variant=0;variant<4;variant++) for(int[] sz:sizes){
+    for(int scr: new int[]{HudView.S_NONE,HudView.S_PAUSE,HudView.S_JOURNAL,HudView.S_ATLAS}) for(int variant=0;variant<(scr==0?4:1);variant++) for(int[] sz:sizes){
       Game g=UiFuzz.richGame(30+variant); hv.game=g; rend.game=g; rend.titleMode=false; hv.w=sz[0]; hv.h=sz[1];
       synchronized(g){ g.sea.qStage=3; g.sea.hasFlagship=true; if(variant>=1){ g.active.mount=1; g.active.sneak=variant==2; } if(variant==3){ g.command=false; } }
-      mOpen.invoke(hv,HudView.S_NONE);
+      mOpen.invoke(hv,scr);
       Renderer.HudData hd=new Renderer.HudData(); hd.mini=new int[1600]; hd.mw=40;hd.mh=40; hd.mScale=6; hd.miniCx=g.active.x; hd.miniCz=g.active.z; rend.hud=hd;
       mOnDraw.invoke(hv,cv); mOnDraw.invoke(hv,cv);
       ArrayList<?> regs=new ArrayList<>((ArrayList<?>)fRegs.get(hv)); ArrayList<RectF> rs=new ArrayList<>();
