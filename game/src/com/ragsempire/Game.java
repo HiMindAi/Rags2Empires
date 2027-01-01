@@ -242,6 +242,31 @@ public final class Game {
     public static long fkey(World.Feature f){ return ((long)Math.round(f.x*4)<<32)^(Math.round(f.z*4)&0xffffffffL); }
     public static float[] nodeYield(int k){ switch(k){ case World.K_TREE: case World.K_PINE: return new float[]{0,8,0,0}; case World.K_BUSH: return new float[]{7,0,0,0}; case World.K_ROCK: return new float[]{0,0,8,1.5f}; case World.K_CRYSTAL: return new float[]{0,0,3,5}; case World.K_MESA: return new float[]{0,0,10,3}; case World.K_SHROOM: return new float[]{5,2,0,0}; default: return new float[]{4,0,0,0}; } }
     public String gatherLabel(){ if(gatherTarget==null) return "Gather"; int k=gatherTarget.kind; if(k==FISH) return "Fish"; return k==World.K_TREE||k==World.K_PINE?"Chop":k==World.K_ROCK||k==World.K_CRYSTAL||k==World.K_MESA?"Mine":"Forage"; }
+    // ---------- tap-to-interact: walk to a tapped thing, then act on arrival ----------
+    public float walkX,walkZ,walkR,walkT,walkStuck,walkLx,walkLz; public Unit walkUnit; public Runnable walkAct,walkDone;
+    public void walkTo(float x,float z,Unit follow,float r,Runnable act){ if(active==null||command) return; walkX=x; walkZ=z; walkUnit=follow; walkR=r; walkAct=act; walkT=14f; walkStuck=0f; walkLx=active.x; walkLz=active.z; walkDone=null;
+        if(dist2xz(active.x,active.z,x,z)<=r*r) finishWalk(); }
+    public void cancelWalk(){ walkT=0f; walkAct=null; walkUnit=null; }
+    void finishWalk(){ Runnable a=walkAct; cancelWalk(); if(a!=null) walkDone=a; }
+    void walkTick(Unit u,float dt){ if(walkT<=0f) return;
+        if(Math.abs(inX)+Math.abs(inZ)>0.12f||attackHeld||u.down||u.dead||u.stun>0f||u.rollT>0f){ cancelWalk(); return; }
+        if(walkUnit!=null&&!walkUnit.dead){ walkX=walkUnit.x; walkZ=walkUnit.z; }
+        float dx=walkX-u.x,dz=walkZ-u.z,d=(float)Math.sqrt(dx*dx+dz*dz); if(d<=walkR){ finishWalk(); return; }
+        walkT-=dt; step(u,dx/d,dz/d,dt,1f); walkStuck+=dt;
+        if(walkStuck>=1.2f){ if(dist2xz(u.x,u.z,walkLx,walkLz)<0.36f) cancelWalk(); walkLx=u.x; walkLz=u.z; walkStuck=0f; } }
+    /** What did a tap on the world hit? Takes the two ground points the tap ray crosses (feet height and head height). {1 npc figure, 2 poi, 3 resource node, 4 foe, 5 merchant camp}, or null. */
+    public Object[] pickTap(float ax,float az,float bx,float bz){ if(active==null) return null;
+        Unit bf=null; float bd=3.2f*3.2f; for(Unit u:units){ if(u.dead||u.kind!=2) continue; float d=Math.min(dist2xz(u.x,u.z,ax,az),dist2xz(u.x,u.z,bx,bz)); if(d<bd){ bd=d; bf=u; } }
+        if(bf!=null) return new Object[]{4,bf};
+        Unit bn=null; float nd=2.6f*2.6f; for(Unit fu:folk.figures(active.x,active.z,45f)){ if(folk.npcOf(fu)==null) continue; float d=Math.min(dist2xz(fu.x,fu.z,ax,az),dist2xz(fu.x,fu.z,bx,bz)); if(d<nd){ nd=d; bn=fu; } }
+        if(bn!=null) return new Object[]{1,bn};
+        for(Ev e:events) if(e.type==EV_MERCHANT&&Math.min(dist2xz(e.x,e.z,ax,az),dist2xz(e.x,e.z,bx,bz))<4.5f*4.5f) return new Object[]{5,e};
+        World.Feature bfe=null; float fd=2.6f*2.6f; int cx=(int)Math.floor(ax/World.CH),cz=(int)Math.floor(az/World.CH);
+        for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){ World.Feature[] fs=world.features(cx+i,cz+j); if(fs==null) continue; for(World.Feature f:fs){ if(f==null||!harvestable(f.kind)||spent.containsKey(fkey(f))||world.inBasin(f.x,f.z,8f)) continue; float d=Math.min(dist2xz(f.x,f.z,ax,az),dist2xz(f.x,f.z,bx,bz)); if(d<fd){ fd=d; bfe=f; } } }
+        if(bfe!=null) return new Object[]{3,bfe};
+        World.Poi pa=world.nearestPoi(ax,az,16f),pb=world.nearestPoi(bx,bz,16f); World.Poi p=pa!=null?pa:pb; if(pa!=null&&pb!=null) p=dist2xz(pa.x,pa.z,ax,az)<=dist2xz(pb.x,pb.z,bx,bz)?pa:pb;
+        if(p!=null) return new Object[]{2,p};
+        return null; }
     World.Feature nearestNode(float x,float z){ int cx=(int)Math.floor(x/World.CH),cz=(int)Math.floor(z/World.CH); World.Feature best=null; float bd=1e9f;
         for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){ World.Feature[] fs=world.features(cx+i,cz+j); if(fs==null) continue; for(World.Feature f:fs){ if(f==null||!harvestable(f.kind)||world.inBasin(f.x,f.z,8f)) continue; float d=dist2xz(f.x,f.z,x,z); float lim=3.0f+f.r*0.5f; if(d<lim*lim&&d<bd&&!spent.containsKey(fkey(f))){ bd=d; best=f; } } }
         return best; }
@@ -1425,6 +1450,7 @@ public final class Game {
         if(sea.pinned(u)){ if(u==active&&attackHeld&&!command) playerAttack(u); return; }
         boolean player=(u==active)&&!command; Team t=u.team;
         if(player){
+            walkTick(u,dt);
             float fx=-(float)Math.sin(camYaw),fz=-(float)Math.cos(camYaw),rx=(float)Math.cos(camYaw),rz=-(float)Math.sin(camYaw);
             float mx=fx*inZ+rx*inX,mz=fz*inZ+rz*inX; float m=(float)Math.sqrt(mx*mx+mz*mz);
             if(m>0.12f){ step(u,mx,mz,dt,Math.min(1f,m)); if(m>0.3f&&t!=null&&t.leader==u&&t.order!=O_HOLD) t.order=O_HOLD; }

@@ -58,6 +58,7 @@ public final class HudView extends View {
         if(screen==S_TITLE||g==null){ drawTitle(c); }
         else synchronized(g){
             if(g.dilemma>=0&&screen==S_NONE&&!g.command) open(S_DILEMMA); else if(screen==S_DILEMMA&&g.dilemma<0) open(S_NONE); else if(g.merchant!=null&&screen==S_NONE&&!g.command) open(S_MERCHANT); else if(screen==S_MERCHANT&&g.merchant==null) open(S_NONE);
+            if(g.walkDone!=null){ Runnable wd=g.walkDone; g.walkDone=null; if(screen==S_NONE) wd.run(); }
             if(screen!=S_ATLAS&&(screen==S_NONE||screen>=S_PAUSE)){ drawHud(c,g); if(screen!=S_NONE) nextRegs.clear(); } /* HUD under a menu is scenery only: its buttons must not catch taps */
             if(screen!=S_NONE) drawMenu(c,g);
         }
@@ -1242,6 +1243,16 @@ public final class HudView extends View {
         else if(p2.kind==1&&g!=null){ if(g.command){ float s=0.075f; float c=(float)Math.cos(g.camYaw),sn=(float)Math.sin(g.camYaw); rend.panX+=(-c*dx*s)+(-sn*dy*s)*1f; rend.panZ+=(sn*dx*s)+(-c*dy*s)*1f; rend.panX=clampPan(rend.panX); rend.panZ=clampPan(rend.panZ); g.camYaw-=0; }
             else { g.camYaw-=dx*0.006f; rend.camPitch=Math.max(0.12f,Math.min(1.25f,rend.camPitch+dy*0.004f)); } }
     }
+    /** Tap something in the 3D world: walk up to it and then talk / gather / enter / attack. */
+    void worldTap(Game g,float x,float y){ synchronized(g){ final Game.Unit me=g.active; if(me==null||me.down||me.dead) return;
+        float[] a=rend.screenToGround(x,y,me.y),b=rend.screenToGround(x,y,me.y+1.7f); if(a==null) return; if(b==null) b=a;
+        Object[] pk=g.pickTap(a[0],a[1],b[0],b[1]); if(pk==null){ return; } int t=((Integer)pk[0]).intValue(); float tx=a[0],tz=a[1];
+        if(t==4){ final Game.Unit f=(Game.Unit)pk[1]; tx=f.x; tz=f.z; showToast("Attack "+f.name); g.walkTo(f.x,f.z,f,Math.max(2.2f,me.range()*0.85f),()->{ g.atkBuf=0.6f; }); }
+        else if(t==1){ final Game.Unit fu=(Game.Unit)pk[1]; final Folk.Npc n=g.folk.npcOf(fu); tx=fu.x; tz=fu.z; showToast("Talk to "+n.name); g.walkTo(fu.x,fu.z,fu,3.2f,()->{ World.Poi hp=g.folk.homeOf(n); if(hp==null) hp=g.world.nearestPoi(fu.x,fu.z,60f); if(hp==null){ showToast(n.name+": \""+n.greet+"\""); return; } hubPoi=hp; open(S_FOLK); }); }
+        else if(t==5){ Game.Ev e=(Game.Ev)pk[1]; tx=e.x; tz=e.z; showToast("Heading to the merchant"); g.walkTo(e.x,e.z,null,4f,null); }
+        else if(t==3){ final World.Feature f=(World.Feature)pk[1]; tx=f.x; tz=f.z; showToast("Gather"); g.walkTo(f.x,f.z,null,1.7f,()->{ g.gatherTarget=f; g.startGather(); }); }
+        else { final World.Poi p=(World.Poi)pk[1]; tx=p.x; tz=p.z; showToast(p.name); g.walkTo(p.x,p.z,null,12f,()->{ World.Poi h=g.hub(); if(h!=null){ hubPoi=h; open(S_HUB); } else showToast(p.name+" - approach to deal with it"); }); }
+        g.fx(2,tx,g.world.height(tx,tz),tz,0,0,1.6f,0.7f,0xffe080); } }
     float clampPan(float v){ return Math.max(-90,Math.min(90,v)); }
     void up(int id,float x,float y,boolean cancel){
         Ptr p2=ptrs.remove(id); if(p2==null) return; Game g=game;
@@ -1249,6 +1260,7 @@ public final class HudView extends View {
         else if(p2.kind==2&&p2.reg!=null){ Reg r=p2.reg; if(r.up!=null&&g!=null) synchronized(g){ r.up.run(); } if(!cancel&&!p2.moved&&r.click!=null&&r.r.contains(x,y)){ if(g!=null) synchronized(g){ r.click.run(); } else r.click.run(); } }
         else if(p2.kind==5){ if(!cancel&&!p2.moved){ if(p2.reg!=null&&p2.reg.click!=null&&p2.reg.r.contains(x,y)){ if(g!=null) synchronized(g){ p2.reg.click.run(); } } else if(p2.reg==null&&g!=null) synchronized(g){ atlasTap(g,x,y); } } }
         else if(p2.kind==3){ if(!cancel&&!p2.moved&&p2.reg!=null&&p2.reg.click!=null&&p2.reg.r.contains(x,y)){ if(g!=null) synchronized(g){ p2.reg.click.run(); } else p2.reg.click.run(); } }
+        else if(p2.kind==1&&g!=null&&!g.command&&!p2.moved&&!cancel&&screen==S_NONE){ worldTap(g,x,y); }
         else if(p2.kind==1&&g!=null&&g.command&&!p2.moved&&!cancel){ synchronized(g){ float[] gp=rend.screenToGround(x,y,g.active.y); if(gp!=null){ Game.Unit t=g.unitAt(gp[0],gp[1],4.5f); if(t!=null&&t.kind==0&&g.roster.contains(t)){ g.setActive(t); showToast("Controlling "+t.name); g.fx(2,t.x,g.world.height(t.x,t.z),t.z,0,0,2f,0.8f,0x60ff90); } else if(t!=null&&t.kind!=2&&t.team==g.active.team){ g.fx(2,t.x,g.world.height(t.x,t.z),t.z,0,0,2f,0.8f,0x60ff90); } else if(t!=null){ g.commandAttack(t); showToast("Focus: "+t.name); } else { g.commandMove(gp[0],gp[1]); g.fx(2,gp[0],g.world.height(gp[0],gp[1]),gp[1],0,0,2f,0.8f,0x60ff90); } } } }
     }
 }
