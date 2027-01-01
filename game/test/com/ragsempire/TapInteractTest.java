@@ -31,8 +31,8 @@ public class TapInteractTest { static int f=0; static void chk(boolean b,String 
   for(int i=0;i<5;i++){ synchronized(g2){ g2.update(0.05f); } rend.onDrawFrame(null); mOnDraw.invoke(hv,cv); }
   float[] gp=rend.screenToGround(800,380,g2.active.y); chk(gp!=null,"screenToGround works");
   Game.Unit foe=g2.makeFoe(Defs.BANDIT,3,gp[0],gp[1]); foe.hp=foe.maxhp=9999; g2.units.add(foe);
-  System.out.println("screen="+hv.screen+" cmd="+g2.command+" foe at "+foe.x+","+foe.z+" me "+g2.active.x+","+g2.active.z+" reg="+regInfo(hv.hit(800,380))); tap(hv,800,380); chk(g2.walkT>0||g2.walkDone!=null,"tap on foe starts walking ("+g2.walkT+")");
-  float d0=(float)Math.hypot(foe.x-g2.active.x,foe.z-g2.active.z); for(int i=0;i<300&&g2.walkT>0;i++){ synchronized(g2){ foe.stun=5f; g2.update(0.05f); } if(i%5==0) mOnDraw.invoke(hv,cv); }
+  System.out.println("screen="+hv.screen+" cmd="+g2.command+" foe at "+foe.x+","+foe.z+" me "+g2.active.x+","+g2.active.z+" reg="+regInfo(hv.hit(800,380))); tap(hv,800,380); chk(g2.af&&g2.afT==foe,"tap on foe starts auto-fight");
+  float d0=(float)Math.hypot(foe.x-g2.active.x,foe.z-g2.active.z); for(int i=0;i<300&&g2.af;i++){ synchronized(g2){ foe.stun=5f; g2.update(0.05f); } if(i%5==0) mOnDraw.invoke(hv,cv); }
   chk((float)Math.hypot(foe.x-g2.active.x,foe.z-g2.active.z)<d0||d0<3,"hero closed distance");
   for(int i=0;i<4;i++){ synchronized(g2){ g2.update(0.05f); } mOnDraw.invoke(hv,cv); }
   // tapping empty ground does nothing bad

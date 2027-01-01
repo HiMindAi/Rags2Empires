@@ -12,6 +12,7 @@ public final class Game {
         public float appr,apprT; public float x,y,z,face,hp,maxhp,speed=5f; public int terr; public float terrT,vx,vz,envAcc,terrFx; public int uniq,qStage,qType,qNeed,qProg,qMask; public float dissent; public Lore.Relic[] runes=new Lore.Relic[Lore.SLOTS],techs=new Lore.Relic[Lore.SLOTS]; public int arc=1,eng=1,arcXp,engXp,castId; public float mana=-1f,heat,castT,loreGcd,loreAi; public Unit castTg; public Sea.Ship castShip; public final ArrayList<Integer> pins=new ArrayList<>(); public float loreImbT,loreImbMul; public int loreImbSt=-1; public final float[] lcd=new float[Lore.REC.length]; public String qTarget="";
         public final Item[] gear=new Item[5]; public final int[] aug={-1,-1}; public final int[] tal=new int[8]; public int mount; public boolean riding; public float dismountT; public float[] am=Aug.ZERO; public float burnT,burnDps,burnAcc,slowT,phoenixCd,augFxT,bulwarkCd,markT,auraT;
         public float mv,atkCd,sk1,sk2,stun,guard,warcry,poison,poisonDps,life,flash,anim,attackAnim,regenDelay,lastDmgT;
+        public int cstep;
         public boolean swim; public float rollT,rollX,rollZ,swimT,chgT,chgX,chgZ,skT; public int skId=-1; public java.util.HashSet<Unit> chgHit; public float celT,enterT,exitT,recT,dustT,actT,drinkT,finT,lungeT,lungeX,lungeZ; public int swingN; public int actKind; public float bleedT,bleedAcc,bleedPw,shockT,sunderT,poise,poiseT,staggerImm,brokenT,comboT,rollCd,iframe,counterT,windT,windX,windZ,heavyCd,stFxT,stFx2,stMsgT; public int combo,bleedStk; public boolean poiseOn,blockHeld,sneak; public float blockT,alert,invX,invZ,invT,smokeT,surgeT,pacT,treeT; public final int[] sk=new int[Trees.NP]; public int skBonus; public final float[] abCd=new float[Trees.NAB];
         public Team team; public Unit owner,target; public boolean inWorld; public float homeX,homeZ,goalX,goalZ; public boolean hasGoal,dead,boss; public String home; public int rank,vk,nem,champ; public long slotTag=-1; public boolean undead; public int fcls=-1; public float formT,formMul=1f,speed0; public boolean beast; public int bc,bid,btr; public float bq,bfury;
         public int squad,spec,specLv; public float specT; public float reviveT; public boolean down; public int soldierStyle;
@@ -242,6 +243,25 @@ public final class Game {
     public static long fkey(World.Feature f){ return ((long)Math.round(f.x*4)<<32)^(Math.round(f.z*4)&0xffffffffL); }
     public static float[] nodeYield(int k){ switch(k){ case World.K_TREE: case World.K_PINE: return new float[]{0,8,0,0}; case World.K_BUSH: return new float[]{7,0,0,0}; case World.K_ROCK: return new float[]{0,0,8,1.5f}; case World.K_CRYSTAL: return new float[]{0,0,3,5}; case World.K_MESA: return new float[]{0,0,10,3}; case World.K_SHROOM: return new float[]{5,2,0,0}; default: return new float[]{4,0,0,0}; } }
     public String gatherLabel(){ if(gatherTarget==null) return "Gather"; int k=gatherTarget.kind; if(k==FISH) return "Fish"; return k==World.K_TREE||k==World.K_PINE?"Chop":k==World.K_ROCK||k==World.K_CRYSTAL||k==World.K_MESA?"Mine":"Forage"; }
+    // ---------- smart auto-combat (tap an enemy): chase, strike in combos, use skills, drink, dodge, pick the next foe ----------
+    public boolean af; public Unit afT; public float afX,afZ,afSkillT,afMark,afPotCd; static final float AF_R=16f;
+    public void startAutoFight(Unit foe){ if(active==null||command||foe==null||foe.dead||foe.kind!=2) return; cancelWalk(); if(!af){ afX=foe.x; afZ=foe.z; } af=true; afT=foe; afSkillT=0f; }
+    public void stopAutoFight(){ af=false; afT=null; }
+    Unit afPick(Unit u){ Unit best=null; float bs=1e9f; for(Unit o:units){ if(o.dead||o.kind!=2||(o.prey()&&!huntsPrey(u))) continue; float dp=dist2xz(o.x,o.z,u.x,u.z),da=dist2xz(o.x,o.z,afX,afZ); if(da>AF_R*AF_R&&dp>9f*9f) continue; float s=(float)Math.sqrt(dp); s-=2.5f*(1f-o.hp/Math.max(1f,o.maxhp)); if(o.style()!=0) s-=2f; if(o.boss||o.champ>0) s+=1.5f; if(s<bs){ bs=s; best=o; } } return best; }
+    void autoFightTick(Unit u,float dt){ if(!af) return;
+        if(Math.abs(inX)+Math.abs(inZ)>0.12f||u.down||u.dead||command||sea.sailing){ stopAutoFight(); return; }
+        if(afT==null||afT.dead||afT.kind!=2){ afT=afPick(u); if(afT==null){ stopAutoFight(); say("The area is clear."); return; } }
+        Unit t=afT; float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; boolean melee=u.style()==0; float reach=u.range()+(melee?0.9f:0f);
+        afMark-=dt; if(afMark<=0f){ afMark=0.55f; fx(1,t.x,world.height(t.x,t.z),t.z,0,0,1.5f,0.5f,0xff4040); }
+        afPotCd-=dt; if(u.hp<u.maxhp*0.35f&&potions>0&&afPotCd<=0f){ afPotCd=6f; usePotion(); }
+        else if(u.hp<u.maxhp*0.18f&&potions<=0){ stopAutoFight(); say("Too hurt to keep fighting - breaking off."); return; }
+        // dodge a telegraphed heavy swing
+        if(u.rollCd<=0f&&u.rollT<=0f&&!u.riding&&!u.swim){ for(Unit o:units){ if(o.dead||o.kind!=2||o.windT<=0f) continue; float ox=u.x-o.x,oz=u.z-o.z,od=(float)Math.sqrt(ox*ox+oz*oz)+1e-4f; if(od<HEAVY_R+1.5f){ rollDir(u,-oz/od,ox/od); return; } } }
+        afSkillT-=dt; if(afSkillT<=0f){ afSkillT=0.4f; int near=enemiesWithin(u,6f,8).size(); boolean tough=t.boss||t.champ>0||t.maxhp>u.maxhp*0.6f;
+            for(int idx=0;idx<2;idx++){ float cd=idx==0?u.sk1:u.sk2; if(cd>0f) continue; int s=skillId(u,idx); boolean supp=s==Defs.HEAL||s==Defs.GUARD||s==Defs.WARCRY||s==Defs.SUMMON; if(supp?aiWantsSkill(u,s):(aiWantsSkill(u,s)&&(near>=2||tough)&&d<=(melee?7f:14f))){ if(castSkill(u,idx)) break; } } }
+        if(melee){ if(d>reach){ step(u,dx/d,dz/d,dt,d>14f?1f:1f); } else u.face=(float)Math.atan2(dx,dz); }
+        else { if(d<4f) step(u,-dx/d,-dz/d,dt,0.9f); else if(d>reach-1.5f) step(u,dx/d,dz/d,dt,1f); else u.face=(float)Math.atan2(dx,dz); }
+        if(u.atkCd<=0f&&u.stun<=0f&&!u.blockHeld&&d<=u.range()+1.5f+(melee?0.5f:6f+2f*u.sk[Trees.K_REACH])){ u.face=(float)Math.atan2(dx,dz); basicAttack(u,t); } }
     // ---------- tap-to-interact: walk to a tapped thing, then act on arrival ----------
     public float walkX,walkZ,walkR,walkT,walkStuck,walkLx,walkLz; public Unit walkUnit; public Runnable walkAct,walkDone;
     public void walkTo(float x,float z,Unit follow,float r,Runnable act){ if(active==null||command) return; walkX=x; walkZ=z; walkUnit=follow; walkR=r; walkAct=act; walkT=14f; walkStuck=0f; walkLx=active.x; walkLz=active.z; walkDone=null;
@@ -1450,7 +1470,7 @@ public final class Game {
         if(sea.pinned(u)){ if(u==active&&attackHeld&&!command) playerAttack(u); return; }
         boolean player=(u==active)&&!command; Team t=u.team;
         if(player){
-            walkTick(u,dt);
+            autoFightTick(u,dt); if(!af) walkTick(u,dt);
             float fx=-(float)Math.sin(camYaw),fz=-(float)Math.cos(camYaw),rx=(float)Math.cos(camYaw),rz=-(float)Math.sin(camYaw);
             float mx=fx*inZ+rx*inX,mz=fz*inZ+rz*inX; float m=(float)Math.sqrt(mx*mx+mz*mz);
             if(m>0.12f){ step(u,mx,mz,dt,Math.min(1f,m)); if(m>0.3f&&t!=null&&t.leader==u&&t.order!=O_HOLD) t.order=O_HOLD; }
@@ -1501,7 +1521,10 @@ public final class Game {
     static float angDiff(float a,float b){ float d=a-b; while(d>3.14159f) d-=6.28318f; while(d<-3.14159f) d+=6.28318f; return d; }
     void basicAttack(Unit u,Unit t){
         float cd=u.kind==2||u.beast||u.fcls>=0?(u.boss?1.1f:1.3f): u.hc().cd; if(Aug.has(u,Aug.QUICK)) cd*=0.77f; if(u.kind!=2&&u.style()!=0) cd*=u.kind==0?1f-0.10f*u.sk[Trees.K_VOLLEY]:1f-0.15f*lrk(u,Trees.K_VOLLEY); cd/=Math.max(0.5f,1f+u.am[Aug.A_ATKSPD]); if(u.kind==0&&u.gear[0]!=null) cd*=Defs.WSPEED[u.gear[0].wtype]; if(u.kind==0&&u.gear[0]==null) cd=0.8f;
-        u.atkCd=cd*(u.kind==2?1f:1f); u.attackAnim=ATK_ANIM; if(u.kind!=2&&u.style()==0&&!u.beast){ u.swingN++;  float ddx=t.x-u.x,ddz=t.z-u.z,dl=(float)Math.sqrt(ddx*ddx+ddz*ddz); if(dl>1.6f){ u.lungeT=0.1f; u.lungeX=ddx/dl; u.lungeZ=ddz/dl; } } float D=atkDamage(u)*(0.9f+0.2f*rng.nextFloat()); boolean crit=rng.nextFloat()<0.1f+0.04f*u.sk[Trees.K_CRIT]; if(crit) D*=1.7f+(u.style()!=0&&u.sk[Trees.K_HEAD]>0?0.5f:0f); D=comboAttack(u,t,D); if(u.style()==0&&!u.beast&&(u.kind==0||u.kind==3)){ float sx=t.x-u.x,sz=t.z-u.z,sl=(float)Math.sqrt(sx*sx+sz*sz)+1e-4f,sg=(u.swingN&1)==0?1f:-1f; fx(20,u.x,u.y+1.2f,u.z,sx/sl,sz/sl,sg*(lastFin?3.4f:2.6f),0.22f,lastFin?0xffd060:0xe8f0ff); }
+        u.atkCd=cd*(u.kind==2?1f:1f); u.attackAnim=ATK_ANIM; if(u.kind!=2&&u.style()==0&&!u.beast){ u.swingN++;  float ddx=t.x-u.x,ddz=t.z-u.z,dl=(float)Math.sqrt(ddx*ddx+ddz*ddz); if(dl>1.6f){ u.lungeT=0.1f; u.lungeX=ddx/dl; u.lungeZ=ddz/dl; } } float D=atkDamage(u)*(0.9f+0.2f*rng.nextFloat()); boolean crit=rng.nextFloat()<0.1f+0.04f*u.sk[Trees.K_CRIT]; if(crit) D*=1.7f+(u.style()!=0&&u.sk[Trees.K_HEAD]>0?0.5f:0f); D=comboAttack(u,t,D); if(u.style()==0&&!u.beast&&u.kind!=2){ u.cstep=lastFin?2:(u.swingN&1); }
+        if(u.style()==0&&!u.beast&&(u.kind==0||u.kind==3)){ float sx=t.x-u.x,sz=t.z-u.z,sl=(float)Math.sqrt(sx*sx+sz*sz)+1e-4f,sg=(u.swingN&1)==0?1f:-1f;
+            if(lastFin){ fx(21,u.x,u.y+1.0f,u.z,sx/sl,sz/sl,3.6f,0.3f,0xffd060); fx(1,t.x,world.height(t.x,t.z),t.z,0,0,3.2f,0.35f,0xffc040); }
+            else fx(20,u.x,u.y+1.2f,u.z,sx/sl,sz/sl,sg*2.6f,0.22f,0xe8f0ff); }
         int st=u.style(); if(u.kind==1&&!u.beast&&u.fcls<0) st=u.soldierStyle==1&&u.hc().style==0?(u.hc().style):u.hc().style;
         if(st==0){ hitHeavy=comboHeavy; hurt(u,t,D,crit?0xffc040:0xffffff,crit); hitHeavy=1f; weaponProc(u,t,D,lastFin); }
         else { Proj p=new Proj(); p.x=u.x;p.y=u.y+1.4f;p.z=u.z; float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; float sp=st==1?24f:18f; p.vx=dx/d*sp;p.vz=dz/d*sp; p.dmg=D; p.friendly=u.ally(); p.life=1.2f; p.color=st==1?0xd8c090:0xc080ff; p.type=st; p.src=u; projs.add(p); }

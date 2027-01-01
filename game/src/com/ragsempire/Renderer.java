@@ -112,6 +112,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
     private void bind(Chunk c){ GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,c.vbo); GLES20.glVertexAttribPointer(aPos,3,GLES20.GL_FLOAT,false,24,0); GLES20.glEnableVertexAttribArray(aPos); GLES20.glVertexAttribPointer(aCol,3,GLES20.GL_FLOAT,false,24,12); GLES20.glEnableVertexAttribArray(aCol); }
     private void draw(Chunk c,float[] m,float r,float g,float b,float a){
         Matrix.multiplyMM(tmp2,0,vp,0,m,0); GLES20.glUniformMatrix4fv(uMVP,1,false,tmp2,0); GLES20.glUniform4f(uTint,r,g,b,a); GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,c.count); }
+    static int styleOf(Game.Unit u){ try{ return u.style(); }catch(Throwable t){ return 0; } }
     private void fxCube(float x,float y,float z,float s,int col,float mul,float a){ Matrix.setIdentityM(model,0); Matrix.translateM(model,0,x,y,z); Matrix.scaleM(model,0,s,s,s); drawTint(cube,model,col,mul,a); }
     private void drawTint(Chunk c,float[] m,int col,float mul,float a){ draw(c,m,((col>>16)&255)/255f*mul,((col>>8)&255)/255f*mul,(col&255)/255f*mul,a); }
     private final float[] base=new float[16], pm=new float[16];
@@ -155,7 +156,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             case Defs.LEG0: h=0.95f; k=0.55f; quad=true; break; case Defs.LEG0+1: h=1.5f; k=0.5f; quad=true; break; case Defs.LEG0+2: h=0.9f; k=0.55f; quad=true; break; case Defs.LEG0+3: h=0.8f; k=0.5f; quad=true; break; case Defs.LEG0+4: h=1.5f; k=0.6f; quad=true; break; case Defs.LEG0+5: h=0.7f; k=0.65f; quad=true; break; default: h=1.8f; k=0.6f; } if(key.equals("cl_cleric")){ k=0f; h=1.9f; } else if(key.equals("gy_vamp")){ k=0.12f; h=1.7f; } else if(key.equals("gy_skel")){ k=0.1f; h=1.65f; }
         Anim.Model am=Anim.get(key); if(am==null) return false; int clip; float ph; float seed=u.x*0.37f+u.z*0.21f;
         if(deadAge>=0){ clip=Anim.DIE; ph=deadAge/0.7f; }
-        else if(u.attackAnim>0){ clip=(quad||u.mcls()==Defs.WYVERN)?Anim.ATTACK:(f.style==1?Anim.SHOOT:f.style==2?Anim.CAST:(((int)(u.x*7))&1)==0?Anim.ATTACK:Anim.ATTACK2); ph=1f-u.attackAnim/0.3f; }
+        else if(u.attackAnim>0){ clip=(quad||u.mcls()==Defs.WYVERN)?Anim.ATTACK:(f.style==1?Anim.SHOOT:f.style==2?Anim.CAST:(((int)(u.x*7))&1)==0?Anim.ATTACK:Anim.ATTACK2); ph=Math.max(0f,Math.min(0.999f,1f-u.attackAnim/Game.ATK_ANIM)); }
         else if(u.stun>0f&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=0.55f; }
         else if(u.windT>0f&&u.stun<=0){ clip=(f.style==2||f.style==1)?Anim.CAST:Anim.ATTACK2H; if(!am.hasClip(clip)) clip=Anim.ATTACK; ph=0.08f+0.22f*Math.min(1f,1f-u.windT/(u.boss?0.95f:0.8f)); }
         else if(u.hitT>0&&u.stun<=0&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=1f-u.hitT/0.5f; }
@@ -282,6 +283,11 @@ public final class Renderer implements GLSurfaceView.Renderer {
             else if(u.swim){ float bob=(float)Math.sin(clock*3.0+u.x)*0.06f; Matrix.translateM(base,0,0,bob,0); Matrix.rotateM(base,0,moving?58f:20f,1,0,0); Matrix.rotateM(base,0,(float)Math.sin(clock*(moving?5.0:1.6))*(moving?9f:3f),0,0,1); }
             else if(u.drinkT>0f&&!u.riding){ float pr=1f-u.drinkT/0.8f; float tip=(float)Math.sin(Math.min(1f,pr*1.25f)*Math.PI); Matrix.rotateM(base,0,-16f*tip,1,0,0); Matrix.translateM(base,0,0,0.02f*tip,0); }
             else if(u.riding&&u.attackAnim>0f){ float pr=1f-u.attackAnim/0.4f; Matrix.rotateM(base,0,(float)Math.sin(pr*Math.PI)*-38f,0,1,0); Matrix.rotateM(base,0,10f*(float)Math.sin(pr*Math.PI),1,0,0); }
+            else if(u.attackAnim>0f&&!u.riding&&u.skT<=0f&&u.chgT<=0f&&u.kind!=2){ float pr=Math.max(0f,Math.min(1f,1f-u.attackAnim/Game.ATK_ANIM)); float e=(float)Math.sin(pr*Math.PI); int st=Renderer.styleOf(u);
+                if(st==0){ if(u.cstep==2){ Matrix.translateM(base,0,0,0.34f*e,0); Matrix.rotateM(base,0,(40f-80f*pr)*e*1.2f,0,1,0); Matrix.rotateM(base,0,(pr<0.5f?-12f:26f)*e,1,0,0); } else { float sg=u.cstep==0?1f:-1f; Matrix.rotateM(base,0,sg*(26f-52f*pr),0,1,0); Matrix.rotateM(base,0,9f*e,1,0,0); Matrix.rotateM(base,0,sg*-5f*e,0,0,1); } }
+                else if(st==1){ Matrix.rotateM(base,0,-7f*(float)Math.sin(Math.min(1f,pr*2.5f)*Math.PI),1,0,0); Matrix.translateM(base,0,0,0,-0.10f*(1f-pr)); }
+                else { Matrix.translateM(base,0,0,0.10f*e,0); Matrix.rotateM(base,0,-9f*e,1,0,0); } }
+            else if(u.attackAnim>0f&&u.kind==2&&u.foeLike()&&deadAge<0f){ float pr=Math.max(0f,Math.min(1f,1f-u.attackAnim/Game.ATK_ANIM)); float e=(float)Math.sin(pr*Math.PI); Matrix.rotateM(base,0,14f*e,1,0,0); Matrix.translateM(base,0,0,0,0.25f*(1f-pr)); }
             else if(u.recT>0f&&!u.riding){ float k=u.recT/0.22f; Matrix.translateM(base,0,0,-0.2f*k,0); Matrix.rotateM(base,0,16f*k,1,0,0); }
             else if(u.exitT>0f&&!u.riding){ float k=u.exitT/0.6f; Matrix.rotateM(base,0,26f*k,1,0,0); Matrix.translateM(base,0,0,-0.12f*k,0); }
             else if(u.celT>0f&&!u.riding){ float pr=1f-u.celT/1.3f; float hop=(float)Math.abs(Math.sin(pr*Math.PI*3.0))*0.32f*(1f-pr*0.5f); Matrix.translateM(base,0,0,hop,0); Matrix.rotateM(base,0,(float)Math.sin(pr*Math.PI*6.0)*8f,0,0,1); }
@@ -396,6 +402,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             for(Game.Fx f:g.fxs){ if(f.type==4){ float t=1-f.life/f.max; for(int i=0;i<7;i++){ float s=i/6f; float px=f.x+(f.x2-f.x)*s,pz=f.z+(f.z2-f.z)*s; float py=f.y+(world.height(f.x2,f.z2)+1f-f.y)*s; Matrix.setIdentityM(model,0); Matrix.translateM(model,0,px+(float)Math.sin(i*7+t*30)*0.3f,py,pz); Matrix.scaleM(model,0,0.22f,0.22f,0.22f); drawTint(cube,model,f.color,1.8f,0.9f*(1-t)); } } }
             for(Game.Fx f:g.fxs){ if(f.type<5) continue; float t=1-f.life/f.max; float al=Math.max(0f,0.95f*(1f-t*t));
                 switch(f.type){
+                    case 21: { float dl=(float)Math.sqrt(f.x2*f.x2+f.z2*f.z2)+1e-4f,dx=f.x2/dl,dz=f.z2/dl; int nseg=12; float head=Math.min(1f,t*2.2f); for(int i=0;i<nseg;i++){ float s=i/(float)(nseg-1); if(s>head) break; float an=-1.2f+2.6f*s; float rad=Math.abs(f.r)*0.62f; float fwd=0.5f+(float)Math.sin(an)*rad,up=0.15f+(float)Math.cos(an)*rad*0.95f; fxCube(f.x+dx*fwd,f.y+up-0.2f,f.z+dz*fwd,0.2f+0.18f*(1f-Math.abs(s-0.5f)*2f),f.color,2.4f,al*(0.35f+0.65f*s)); } break; }
                     case 20: { float dl=(float)Math.sqrt(f.x2*f.x2+f.z2*f.z2)+1e-4f,dx=f.x2/dl,dz=f.z2/dl,sgn=f.r<0?-1f:1f,fr=Math.abs(f.r); float base=(float)Math.atan2(dx,dz); int nseg=11; float head=Math.min(1f,t*1.8f); for(int i=0;i<nseg;i++){ float s=i/(float)(nseg-1); if(s>head) break; float ang=base+(-1.15f+2.3f*s)*sgn; float rad=fr*0.6f+0.25f*s; float sz2=0.16f+0.16f*(1f-Math.abs(s-0.5f)*2f); fxCube(f.x+(float)Math.sin(ang)*rad,f.y-0.25f+0.5f*s,f.z+(float)Math.cos(ang)*rad,sz2*(1f-t*0.5f),f.color,2.2f,al*(0.3f+0.7f*s)); } break; }
                     case 5: { for(int i=0;i<10;i++){ float ang=i*2.399f+f.x*3f,rad=f.r*((i*0.37f)%1f); fxCube(f.x+(float)Math.cos(ang)*rad,f.y+0.2f+((t*1.5f+i*0.13f)%1f)*2.6f,f.z+(float)Math.sin(ang)*rad,0.17f,f.color,1.8f,al); } break; }
                     case 6: { float ty=f.y; for(int i=0;i<14;i++){ float s=i/13f; float px=f.x+(f.x2-f.x)*s,pz=f.z+(f.z2-f.z)*s; fxCube(px,ty,pz,0.34f*(1f-t*0.7f),f.color,2.0f,al); } break; }

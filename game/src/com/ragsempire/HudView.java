@@ -141,6 +141,7 @@ public final class HudView extends View {
         // ---- contextual quick buttons: a flow layout that wraps instead of overlapping ----
         qStep=u(46); qN=0;
         if(landscape){ qRight=acx-u(168); qBottomY=H-m; qPerRow=Math.max(2,Math.min(7,(int)((qRight-W*0.40f)/qStep))); } else { qRight=W-m; qBottomY=acy-D2-r2-u(10); qPerRow=Math.max(3,Math.min(7,(int)((W-2*m)/qStep))); }
+        if(g.af&&!g.command) quick(c,"Stop",0x8a2a2a,0,null,null,()->g.stopAutoFight());
         World.Poi hub=g.hub(); if(hub!=null&&!g.command) quick(c,"Enter",0x2a7a3a,0,null,null,()->{ hubPoi=hub; open(S_HUB); });
         if((g.gatherTarget!=null||g.gathering)&&!g.command) quick(c,g.gathering?"...":g.gatherLabel(),0x7a6a2a,g.gathering?1f-g.gatherProg:0,null,null,()->g.startGather());
         if(a.mount>0&&!g.command) quick(c,a.riding?"Dismount":a.dismountT>0?(int)Math.ceil(a.dismountT)+"s":"Ride",a.riding?0x2a6a8a:0x6a4a2a,0,null,null,()->g.toggleRide(g.active));
@@ -1247,7 +1248,7 @@ public final class HudView extends View {
     void worldTap(Game g,float x,float y){ synchronized(g){ final Game.Unit me=g.active; if(me==null||me.down||me.dead) return;
         float[] a=rend.screenToGround(x,y,me.y),b=rend.screenToGround(x,y,me.y+1.7f); if(a==null) return; if(b==null) b=a;
         Object[] pk=g.pickTap(a[0],a[1],b[0],b[1]); if(pk==null){ return; } int t=((Integer)pk[0]).intValue(); float tx=a[0],tz=a[1];
-        if(t==4){ final Game.Unit f=(Game.Unit)pk[1]; tx=f.x; tz=f.z; showToast("Attack "+f.name); g.walkTo(f.x,f.z,f,Math.max(2.2f,me.range()*0.85f),()->{ g.atkBuf=0.6f; }); }
+        if(t==4){ final Game.Unit f=(Game.Unit)pk[1]; tx=f.x; tz=f.z; showToast(g.af?"Focus "+f.name:"Auto-fight: "+f.name); g.startAutoFight(f); }
         else if(t==1){ final Game.Unit fu=(Game.Unit)pk[1]; final Folk.Npc n=g.folk.npcOf(fu); tx=fu.x; tz=fu.z; showToast("Talk to "+n.name); g.walkTo(fu.x,fu.z,fu,3.2f,()->{ World.Poi hp=g.folk.homeOf(n); if(hp==null) hp=g.world.nearestPoi(fu.x,fu.z,60f); if(hp==null){ showToast(n.name+": \""+n.greet+"\""); return; } hubPoi=hp; open(S_FOLK); }); }
         else if(t==5){ Game.Ev e=(Game.Ev)pk[1]; tx=e.x; tz=e.z; showToast("Heading to the merchant"); g.walkTo(e.x,e.z,null,4f,null); }
         else if(t==3){ final World.Feature f=(World.Feature)pk[1]; tx=f.x; tz=f.z; showToast("Gather"); g.walkTo(f.x,f.z,null,1.7f,()->{ g.gatherTarget=f; g.startGather(); }); }
