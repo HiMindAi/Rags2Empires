@@ -46,7 +46,9 @@ public final class HudView extends View {
     void circleBtn(Canvas c,float cx,float cy,float r,String label,int col,float cdFrac,Runnable down,Runnable up,Runnable click){
         p.setStyle(Paint.Style.FILL); p.setColor(0x88000000|(col&0xffffff)); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2)); p.setColor(0xccffffff); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.FILL);
         if(cdFrac>0){ p.setColor(0xaa000000); rf.set(cx-r,cy-r,cx+r,cy+r); c.drawArc(rf,-90,360*cdFrac,true,p); }
-        txt(c,label,cx,cy+u(4),r/d>40?15:11,0xffffff,Paint.Align.CENTER,true);
+        { float fs=r/d>40?15:11,maxW=r*1.72f; while(fs>8f&&tw(label,fs)>maxW) fs-=0.5f;
+          if(tw(label,fs)>maxW){ int sp=label.indexOf(' '); if(sp>0){ String l1=label.substring(0,sp),l2=label.substring(sp+1); float f2=Math.min(fs,10f); while(f2>7.5f&&(tw(l1,f2)>maxW||tw(l2,f2)>maxW)) f2-=0.5f; txt(c,fit(l1,maxW,f2),cx,cy-u(1),f2,0xffffff,Paint.Align.CENTER,true); txt(c,fit(l2,maxW,f2),cx,cy+f2*d*0.95f,f2,0xffffff,Paint.Align.CENTER,true); label=null; } else label=fit(label,maxW,fs); }
+          if(label!=null) txt(c,label,cx,cy+fs*d*0.36f,fs,0xffffff,Paint.Align.CENTER,true); }
         Reg g=new Reg(); g.r.set(cx-r,cy-r,cx+r,cy+r); g.click=click; g.down=down; g.up=up; nextRegs.add(g); }
 
     // ---------------- main draw ----------------
@@ -90,24 +92,23 @@ public final class HudView extends View {
         }
         // ---- top-left: hero card + roster ----
         float cardW=Math.min(u(214),W*0.46f); float x=m,y=m; rrect(c,x,y,cardW,u(60),0xaa101018,0x55ffffff);
-        txt(c,fit(a.name,cardW-u(70),14),x+u(10),y+u(19),14,0xffffff); txt(c,"L"+a.level+" "+Defs.CLASS[a.cls].name,x+u(10),y+u(35),11,0xffd24a); txt(c,(int)a.hp+"/"+(int)a.maxhp,x+cardW-u(10),y+u(19),11,0xffffff,Paint.Align.RIGHT,true);
+        txt(c,fit(a.name,cardW-u(70),14),x+u(10),y+u(19),14,0xffffff); txt(c,"L"+a.level+" "+Defs.CLASS[a.cls].name,x+u(10),y+u(35),11,0xffd24a); txt(c,(int)a.hp+"/"+(int)a.maxhp,x+cardW-u(10),y+u(19),11,0xffffff,Paint.Align.RIGHT,true); { int mt0=g.moralTier(); txt(c,fit("\u2696 "+Morality.TIER[mt0]+" "+String.format("%+d",Math.round(g.align)),cardW*0.5f,10),x+cardW-u(10),y+u(35),10,0xff000000|Morality.COLOR[mt0],Paint.Align.RIGHT,true); }
         bar(c,x+u(10),y+u(40),cardW-u(20),u(10),a.hp/a.maxhp,0xe04040); bar(c,x+u(10),y+u(52),cardW-u(20),u(4),(float)a.xp/Game.xpNeed(a.level),0x4090ff);
         reg(x,y,cardW,u(60),()->{ selHero=Math.max(0,g.roster.indexOf(g.active)); open(S_INV); });
         float rowH=u(24); int maxRows=Math.max(3,Math.min(8,(int)((H*(landscape?0.62f:0.4f)-u(76))/rowH))); float ry=y+u(64);
-        for(int i=0;i<g.roster.size()&&i<maxRows;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,cardW,rowH-u(2),act?0xcc304060:0x88101018,act?0xffffd24a:0x33ffffff);
+        for(int i=0;g.roster.size()>1&&i<g.roster.size()&&i<maxRows;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,cardW,rowH-u(2),act?0xcc304060:0x88101018,act?0xffffd24a:0x33ffffff);
             txt(c,fit(h.name.split(" ")[0],cardW*0.45f,11)+" L"+h.level+(h.down?" \u271d":"")+(h.team!=a.team?" \u2691":""),x+u(8),ry+u(15),11,h.down?0xff6060:0xffffff); bar(c,x+cardW*0.62f,ry+u(7),cardW*0.34f,u(7),h.hp/h.maxhp,0x40d060);
             reg(x,ry,cardW,rowH-u(2),()->{ if(!h.down&&!h.dead){ g.setActive(h); } }); ry+=rowH; }
-        if(screen==S_NONE){ int mt=g.moralTier(); rrect(c,x,ry,cardW,rowH-u(2),0x88101018,0x44000000|Morality.COLOR[mt]); txt(c,"\u2696 "+Morality.TIER[mt]+" "+String.format("%+d",Math.round(g.align)),x+u(8),ry+u(15),11,0xff000000|Morality.COLOR[mt]); reg(x,ry,cardW,rowH-u(2),()->open(S_MORAL)); ry+=rowH; }
         float leftEnd=x+cardW;
         // ---- top-right: minimap, then the system buttons ----
         float mr=u(landscape?46:42); float mcx=W-m-mr,mcy=m+mr; if(hd!=null&&hd.mini!=null) drawMini(c,hd,g,mcx,mcy,mr);
         float br=u(20),bstep=u(46); Runnable[] acts={()->open(S_PAUSE),()->{ g.command=!g.command; rend.commandView=g.command; rend.panX=rend.panZ=0; if(g.command){ g.inX=g.inZ=0; } showToast(g.command?"Command view: tap ground to move, tap an enemy to attack, tap a hero to take control":"Direct control"); },()->{ g.switchHero(1); },null,()->open(S_ATLAS)};
         Game.Team ptm=g.playerTeam(); int stn=ptm!=null?ptm.stance:0;
-        String[] lab={"\u2630",g.command?"3D":"Map","\u21c4",new String[]{"Fol","Hold","Chg","Amb","Wall"}[Math.max(0,Math.min(4,stn))],"Atlas"}; int[] cols={0x333355,g.command?0xaa6020:0x205080,0x205060,0x504020,0x6a4a1a};
+        String[] lab={"\u2630",g.command?"3D":"Map","\u21c4",new String[]{"Follow","Hold","Charge","Ambush","Wall"}[Math.max(0,Math.min(4,stn))],"Atlas"}; int[] cols={0x333355,g.command?0xaa6020:0x205080,0x205060,0x504020,0x6a4a1a};
         float rightEnd; if(landscape){ float bx0=mcx-mr-u(10)-br; for(int i=0;i<5;i++){ final int ii=i; float bcx=bx0-i*bstep; circleBtn(c,bcx,m+br+u(2),br,lab[i],cols[i],0,null,null,ii==3?()->{ if(ptm!=null){ ptm.stance=g.nextStance(ptm.stance); showToast("Team: "+Game.STANCE_NAME[ptm.stance]); } }:acts[i]); } rightEnd=bx0-4*bstep-br-u(8); }
         else { float by0=m+mr*2+u(10)+br; for(int i=0;i<5;i++){ final int ii=i; float bcy=by0+i*bstep; circleBtn(c,W-m-br,bcy,br,lab[i],cols[i],0,null,null,ii==3?()->{ if(ptm!=null){ ptm.stance=g.nextStance(ptm.stance); showToast("Team: "+Game.STANCE_NAME[ptm.stance]); } }:acts[i]); } rightEnd=W-m-br*2-u(10); }
         // ---- top-centre: status bar and one stack of notices ----
-        float sx=leftEnd+u(10),ex=Math.max(sx+u(120),rightEnd-u(4)); float sw=ex-sx; float ny=m;
+        float sx=leftEnd+u(10),ex=Math.max(sx+u(60),rightEnd-u(4)); float sw=ex-sx; float ny=m;
         if(screen==S_NONE||screen>=S_PAUSE){ rrect(c,sx,ny,sw,u(26),0xaa101018,0x55ffffff); String l1=g.title()+g.justice.tag()+"  \u00b7  "+g.gold+"g  \u00b7  \u2665"+g.potions; txt(c,fit(l1,sw-u(14),12),sx+u(8),ny+u(18),12,0xffffe080); ny+=u(30);
             rrect(c,sx,ny,sw,u(22),0x88101018,0x33ffffff); String l2=g.starving?"FAMINE":"F"+(int)g.mat[0]+"  T"+(int)g.mat[1]+"  S"+(int)g.mat[2]+"  I"+(int)g.mat[3]; txt(c,fit(l2+"   "+Terrain.name(a.terr)+(g.blessT>0?"  BLESSED "+(int)g.blessT+"s":"")+(g.weather.type!=Weather.CLEAR?"  "+g.weather.label():""),sw-u(14),11),sx+u(8),ny+u(15),11,g.starving?0xffff6060:g.blessT>0?0xffc080ff:0xffe0e0e0); ny+=u(28); }
         if(screen==S_NONE){
@@ -118,13 +119,15 @@ public final class HudView extends View {
             { String tl=g.treasure.hudLine(); if(tl!=null) notes.add(new Object[]{tl,0xffffe060}); } { String jl=g.jobs.hudLine(); if(jl!=null) notes.add(new Object[]{jl,0xff9ad0ff}); } { String wl=g.live.wbLine(); if(wl!=null) notes.add(new Object[]{wl,0xffff8060}); }
             if(g.delveFloor>0) notes.add(0,new Object[]{"DELVE \u00b7 "+(g.delveDeep?"Depth "+g.delveFloor+(g.delveFloor>Game.DELVE_FLOORS?" (best "+g.deepBest+")":"/endless"):"Floor "+g.delveFloor+"/"+Game.DELVE_FLOORS)+" \u00b7 "+g.delveFoes.size()+" foes left",0xff80c0ff});
             if(g.arenaWave>0) notes.add(0,new Object[]{"ARENA \u00b7 Round "+g.arenaWave+"/"+g.arenaMax+" \u00b7 "+g.arenaFoes.size()+" foes left",0xffff9060});
-            int shown=0; for(Object[] n:notes){ if(shown>=4) break; txt(c,fit((String)n[0],sw,11),sx+sw/2,ny+u(12),11,(Integer)n[1],Paint.Align.CENTER,true); ny+=u(16); shown++; }
+            int cap=notesOpen?6:2; int cnt=Math.min(cap,notes.size()); if(cnt>0){ float ph2=cnt*u(16)+u(8)+(notes.size()>cap||notesOpen&&notes.size()>2?u(14):0); rrect(c,sx,ny,sw,ph2,0x88101018,0x22ffffff); reg(sx,ny,sw,ph2,()->notesOpen=!notesOpen); ny+=u(4);
+              for(int ni=0;ni<cnt;ni++){ Object[] n=notes.get(ni); txt(c,fit((String)n[0],sw-u(10),11),sx+sw/2,ny+u(12),11,(Integer)n[1],Paint.Align.CENTER,true); ny+=u(16); }
+              if(notes.size()>cap) { txt(c,"\u25be "+(notes.size()-cap)+" more (tap)",sx+sw/2,ny+u(10),9,0xffc0c0c0,Paint.Align.CENTER,true); ny+=u(14); } else if(notesOpen&&notes.size()>2){ txt(c,"\u25b4 less",sx+sw/2,ny+u(10),9,0xffc0c0c0,Paint.Align.CENTER,true); ny+=u(14); } ny+=u(4); }
             if(g.arenaWave>0&&!g.command) circleBtn(c,sx+sw/2,ny+u(24),u(18),"Yield",0x7a3a2a,0,null,null,()->g.yieldArena("You yield the ring."));
         }
         if(g.sea.sailing||g.sea.boarding!=null) drawSeaPanel(c,g);
         // ---- bottom-right: action cluster ----
         final boolean helm=g.sea.sailing&&g.sea.boarding==null; float R=u(44); float acx=W-m-R,acy=H-m-R-u(4);
-        circleBtn(c,acx,acy,R,helm?"FIRE":"ATK",0xb03030,helm?Math.max(0f,Math.min(g.sea.flagship!=null?g.sea.flagship.cdL:0,g.sea.flagship!=null?g.sea.flagship.cdR:0))/3f:0,()->g.attackHeld=true,()->g.attackHeld=false,null);
+        circleBtn(c,acx,acy,R,helm?"FIRE":"ATK",0xb03030,helm?Math.max(0f,Math.min(g.sea.flagship!=null?g.sea.flagship.cdL:0,g.sea.flagship!=null?g.sea.flagship.cdR:0))/3f:0,()->{ g.attackHeld=true; g.atkBuf=0.3f; },()->g.attackHeld=false,null);
         float D1=u(78),D2=u(134); float r1=u(26),r2=u(23);
         if(!helm){ float[] an1={176f,132f,88f}; for(int i=0;i<2;i++){ double t=Math.toRadians(an1[i]); skillBtn(c,g,a,i,acx+(float)Math.cos(t)*D1,acy-(float)Math.sin(t)*D1,r1); }
             if(!g.command){ double t=Math.toRadians(an1[2]); circleBtn(c,acx+(float)Math.cos(t)*D1,acy-(float)Math.sin(t)*D1,r1,"Roll",0x2a5a6a,Math.max(0f,a.rollCd)/2.2f,()->{ g.roll(g.active); },null,null); }
@@ -151,7 +154,10 @@ public final class HudView extends View {
         // ---- bottom-left: the floating joystick and the message log ----
         joyR=u(58); { String sl=g.statusLine(a); if(joyOn){ p.setColor(0x44ffffff); c.drawCircle(joyCx,joyCy,joyR,p); p.setColor(0x88ffffff); c.drawCircle(joyCx+thumbX,joyCy+thumbY,u(26),p); if(sl.length()>0) txt(c,sl,joyCx,joyCy-joyR-u(10),11,0xffffa0,Paint.Align.CENTER,true); }
             else if(!g.command){ float ix=Math.max(joyR+m,Math.min(W*0.5f-joyR,u(86)+m)),iy=H-joyR-u(20); p.setColor(0x22ffffff); c.drawCircle(ix,iy,joyR,p); p.setColor(0x33ffffff); c.drawCircle(ix,iy,u(22),p); if(sl.length()>0) txt(c,sl,ix,iy-joyR-u(10),11,0xffffa0,Paint.Align.CENTER,true); } }
-        { float ly=H-joyR*2-u(34); float lw=landscape?W*0.36f:W-2*m; int shown=0; for(int i=g.log.size()-1;i>=0&&shown<(landscape?5:4);i--){ txt(c,fit(g.log.get(i),lw,11),m,ly,11,0xffffffff); ly-=u(15); shown++; } }
+        { long now=System.currentTimeMillis(); String lastMsg=g.log.isEmpty()?null:g.log.get(g.log.size()-1); if(g.log.size()!=logN||(lastMsg!=null&&!lastMsg.equals(logLast))){ logN=g.log.size(); logLast=lastMsg; logUntil=now+7000; }
+          if(now<logUntil&&!g.log.isEmpty()){ int maxL=landscape?4:3; int cntL=Math.min(maxL,g.log.size()); float lw=landscape?W*0.36f:W-2*m; float alpha=Math.min(1f,(logUntil-now)/1500f); float ly=H-joyR*2-u(34); float top=ly-(cntL-1)*u(15)-u(13);
+            rrect(c,m-u(4),top,lw+u(8),cntL*u(15)+u(6),((int)(alpha*0x66)<<24)|0x101018,0);
+            for(int i=g.log.size()-1,shown=0;i>=0&&shown<cntL;i--){ txt(c,fit(g.log.get(i),lw,11),m,ly,11,((int)(alpha*255)<<24)|0xffffff); ly-=u(15); shown++; } } }
         if(g.command){ txt(c,"COMMAND VIEW \u2014 tap ground to move party, tap enemy to focus, tap a hero to control it",W/2,H-u(8),11,0xffd070,Paint.Align.CENTER,true); }
     }
     void skillBtn(Canvas c,Game g,Game.Unit a,int i,float cx,float cy,float r){
@@ -687,7 +693,7 @@ public final class HudView extends View {
         String nd=t.needs(p2); y+=u(6); txt(c,"Who is still missing",x,y+u(12),13,0xffffd24a); y+=u(22); if(nd.length()==0) y=wrap(c,"Nothing more to unlock here right now.",x,y,w,10)+u(4); else for(String ln:nd.split("\n")){ y=wrap(c,"\u2022 "+ln,x+u(6),y,w-u(12),10)+u(2); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     /** wrapping row of chips (never shrinks text to illegibility); returns the y below the last row */
-    float jTop=u(66);
+    float jTop=u(66); boolean notesOpen; int logN; String logLast; long logUntil;
     float chips(Canvas c,ArrayList<String> labels,ArrayList<Integer> targets,ArrayList<Integer> cols,float top){
         float x=u(22),y=top,h=u(30),gap=u(6),maxX=W-u(22);
         for(int i=0;i<labels.size();i++){ float w=tw(labels.get(i),12)+u(22); if(x+w>maxX&&x>u(22)){ x=u(22); y+=h+gap; } final int tg=targets.get(i); button(c,x,y,w,h,labels.get(i),(tg==screen)?0xcc2a8a4a:cols.get(i),()->open(tg)); x+=w+gap; }

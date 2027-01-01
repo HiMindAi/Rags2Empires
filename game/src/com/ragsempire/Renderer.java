@@ -208,7 +208,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             else if(u.actT>0f&&u.actKind!=Game.FISH&&!u.riding){ clip=am.hasClip(Anim.ATTACK2H)?Anim.ATTACK2H:Anim.ATTACK; ph=(float)((clock*1.1)%1.0); }
             else if(u.skT>0f&&u.skId>=0){ int sc2=skClip(u.skId,wt); if(sc2==Anim.RUN){ clip=Anim.RUN; ph=u.anim*0.159f*1.3f; } else { clip=am.hasClip(sc2)?sc2:Anim.ATTACK; ph=clip==Anim.BLOCK?(float)(clock/am.duration(Anim.BLOCK)):Math.min(0.999f,1f-u.skT/Game.SK_TIME); } }
             else if(u.hitT>0f&&u.stun<=0f&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=Math.min(0.999f,1f-u.hitT/0.5f); }
-            else if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(wt==3||wt==1)?Anim.ATTACK2H:(((int)(u.x*5))&1)==0?Anim.ATTACK:Anim.ATTACK2; ph=1f-u.attackAnim/0.28f; }
+            else if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(u.finT>0f||wt==3||wt==1)?Anim.ATTACK2H:((u.swingN&1)==0)?Anim.ATTACK:Anim.ATTACK2; if(!am.hasClip(clip)) clip=Anim.ATTACK; ph=0.2f+0.8f*(1f-u.attackAnim/0.28f); }
             else if(u.riding){ clip=Anim.SIT; ph=0f; }
             else if(u.guard>0){ clip=Anim.BLOCK; ph=(float)(clock/am.duration(Anim.BLOCK)); }
             else if(moving){ clip=u.swim?Anim.WALK:u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.swim?(float)(clock*1.4):u.anim*0.159f; }
@@ -245,7 +245,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
             else if(u.actT>0f&&u.actKind!=Game.FISH&&!u.riding){ clip=am.hasClip(Anim.ATTACK2H)?Anim.ATTACK2H:Anim.ATTACK; ph=(float)((clock*1.1)%1.0); }
             else if(u.skT>0f&&u.skId>=0){ int sc2=skClip(u.skId,wt); if(sc2==Anim.RUN){ clip=Anim.RUN; ph=u.anim*0.159f*1.3f; } else { clip=am.hasClip(sc2)?sc2:Anim.ATTACK; ph=clip==Anim.BLOCK?(float)(clock/am.duration(Anim.BLOCK)):Math.min(0.999f,1f-u.skT/Game.SK_TIME); } }
             else if(u.hitT>0f&&u.stun<=0f&&am.hasClip(Anim.HIT)){ clip=Anim.HIT; ph=Math.min(0.999f,1f-u.hitT/0.5f); }
-            else if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:(((int)(u.x*5))&1)==0||wt==4?Anim.ATTACK:Anim.ATTACK2; if(wt==3||wt==1||wt==2) clip=Anim.ATTACK; ph=1f-u.attackAnim/0.28f; }
+            else if(u.attackAnim>0){ clip=wt==5?Anim.SHOOT:wt==6?Anim.CAST:((u.swingN&1)==0||wt==4)?Anim.ATTACK:Anim.ATTACK2; if(wt==3||wt==1||wt==2||u.finT>0f) clip=Anim.ATTACK; ph=0.2f+0.8f*(1f-u.attackAnim/0.28f); }
             else if(u.riding){ clip=Anim.SIT; ph=0f; }
             else if(moving){ clip=u.swim?Anim.WALK:u.mv>6.5f?Anim.RUN:Anim.WALK; ph=u.swim?(float)(clock*1.4):u.anim*0.159f; }
             else { clip=Anim.IDLE; ph=(float)(clock/am.duration(Anim.IDLE))*(u.swim?0.6f:1f)+seed; } }
@@ -360,7 +360,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
                 // v183 camera collision: walk the target->camera ray and pull the camera in before it enters terrain
                 { float k0=dist; for(int ci=1;ci<=12;ci++){ float px=tgtX+(camX-tgtX)*ci/12f,py=tgtY+(camY-tgtY)*ci/12f,pz=tgtZ+(camZ-tgtZ)*ci/12f; if(py<Math.max(world.height(px,pz),-0.25f)+0.7f){ k0=Math.max(2.4f,dist*(ci-1)/12f); break; } }
                   if(k0<dist){ float f=k0/dist; camX=tgtX+(camX-tgtX)*f; camY=tgtY+(camY-tgtY)*f; camZ=tgtZ+(camZ-tgtZ)*f; } }
-                float gh=Math.max(world.height(camX,camZ),-0.25f)+0.8f; if(camY<gh) camY=gh; }
+                float gh=Math.max(world.height(camX,camZ),-0.25f)+0.8f; if(camY<gh) camY=gh; if(g.shake>0.01f){ float sk=g.shake; camX+=(float)Math.sin(clock*83.0)*sk*0.5f; camZ+=(float)Math.cos(clock*71.0)*sk*0.5f; camY+=(float)Math.sin(clock*97.0)*sk*0.35f; } }
         }
         if(atlasOpen&&!title){ return; }
         Matrix.setLookAtM(view,0,camX,camY,camZ,tgtX,tgtY,tgtZ,0,1,0); Matrix.multiplyMM(vp,0,proj,0,view,0);
