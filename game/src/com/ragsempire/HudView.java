@@ -92,7 +92,7 @@ public final class HudView extends View {
             for(Renderer.TextP t:hd.texts) txt(c,t.s,t.x,t.y,15,t.color,Paint.Align.CENTER,true);
         }
         // ---- top-left: hero card + roster ----
-        float cardW=Math.min(u(214),W*0.46f); float x=m,y=m; rrect(c,x,y,cardW,u(60),0xaa101018,0x55ffffff);
+        float cardW=Math.min(u(214),W*(W<H?0.40f:0.46f)); float x=m,y=m; rrect(c,x,y,cardW,u(60),0xaa101018,0x55ffffff);
         txt(c,fit(a.name,cardW-u(70),14),x+u(10),y+u(19),14,0xffffff); txt(c,"L"+a.level+" "+Defs.CLASS[a.cls].name,x+u(10),y+u(35),11,0xffd24a); txt(c,(int)a.hp+"/"+(int)a.maxhp,x+cardW-u(10),y+u(19),11,0xffffff,Paint.Align.RIGHT,true); { int mt0=g.moralTier(); txt(c,fit("\u2696 "+Morality.TIER[mt0]+" "+String.format("%+d",Math.round(g.align)),cardW*0.5f,10),x+cardW-u(10),y+u(35),10,0xff000000|Morality.COLOR[mt0],Paint.Align.RIGHT,true); }
         bar(c,x+u(10),y+u(40),cardW-u(20),u(10),a.hp/a.maxhp,0xe04040); bar(c,x+u(10),y+u(52),cardW-u(20),u(4),(float)a.xp/Game.xpNeed(a.level),0x4090ff);
         reg(x,y,cardW,u(60),()->{ selHero=Math.max(0,g.roster.indexOf(g.active)); open(S_INV); });
@@ -100,7 +100,7 @@ public final class HudView extends View {
         for(int i=0;g.roster.size()>1&&i<g.roster.size()&&i<maxRows;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,cardW,rowH-u(2),act?0xcc304060:0x88101018,act?0xffffd24a:0x33ffffff);
             txt(c,fit(h.name.split(" ")[0],cardW*0.45f,11)+" L"+h.level+(h.down?" \u271d":"")+(h.team!=a.team?" \u2691":""),x+u(8),ry+u(15),11,h.down?0xff6060:0xffffff); bar(c,x+cardW*0.62f,ry+u(7),cardW*0.34f,u(7),h.hp/h.maxhp,0x40d060);
             reg(x,ry,cardW,rowH-u(2),()->{ if(!h.down&&!h.dead){ g.setActive(h); } }); ry+=rowH; }
-        float leftEnd=x+cardW;
+        rosterBottom=ry; float leftEnd=x+cardW;
         // ---- top-right: minimap, then the system buttons ----
         float mr=u(landscape?46:42); float mcx=W-m-mr,mcy=m+mr; if(hd!=null&&hd.mini!=null) drawMini(c,hd,g,mcx,mcy,mr);
         float br=u(20),bstep=u(46); Runnable[] acts={()->open(S_PAUSE),()->{ g.command=!g.command; rend.commandView=g.command; rend.panX=rend.panZ=0; if(g.command){ g.inX=g.inZ=0; } showToast(g.command?"Command view: tap ground to move, tap an enemy to attack, tap a hero to take control":"Direct control"); },()->{ g.switchHero(1); },null,()->open(S_ATLAS)};
@@ -109,9 +109,9 @@ public final class HudView extends View {
         float rightEnd; if(landscape){ float bx0=mcx-mr-u(10)-br; for(int i=0;i<5;i++){ final int ii=i; float bcx=bx0-i*bstep; circleBtn(c,bcx,m+br+u(2),br,lab[i],cols[i],0,null,null,ii==3?()->{ if(ptm!=null){ ptm.stance=g.nextStance(ptm.stance); showToast("Team: "+Game.STANCE_NAME[ptm.stance]); } }:acts[i]); } rightEnd=bx0-4*bstep-br-u(8); }
         else { float by0=m+mr*2+u(10)+br; for(int i=0;i<5;i++){ final int ii=i; float bcy=by0+i*bstep; circleBtn(c,W-m-br,bcy,br,lab[i],cols[i],0,null,null,ii==3?()->{ if(ptm!=null){ ptm.stance=g.nextStance(ptm.stance); showToast("Team: "+Game.STANCE_NAME[ptm.stance]); } }:acts[i]); } rightEnd=W-m-br*2-u(10); }
         // ---- top-centre: status bar and one stack of notices ----
-        float sx=leftEnd+u(10),ex=Math.max(sx+u(60),rightEnd-u(4)); float sw=ex-sx; float ny=m;
-        if(screen==S_NONE||screen>=S_PAUSE){ rrect(c,sx,ny,sw,u(26),0xaa101018,0x55ffffff); String l1=g.title()+g.justice.tag()+"  \u00b7  "+g.gold+"g  \u00b7  \u2665"+g.potions; txt(c,fit(l1,sw-u(14),12),sx+u(8),ny+u(18),12,0xffffe080); ny+=u(30);
-            rrect(c,sx,ny,sw,u(22),0x88101018,0x33ffffff); String l2=g.starving?"FAMINE":"F"+(int)g.mat[0]+"  T"+(int)g.mat[1]+"  S"+(int)g.mat[2]+"  I"+(int)g.mat[3]; txt(c,fit(l2+"   "+Terrain.name(a.terr)+(g.blessT>0?"  BLESSED "+(int)g.blessT+"s":"")+(g.weather.type!=Weather.CLEAR?"  "+g.weather.label():""),sw-u(14),11),sx+u(8),ny+u(15),11,g.starving?0xffff6060:g.blessT>0?0xffc080ff:0xffe0e0e0); ny+=u(28); }
+        float sx=leftEnd+u(10),ex=Math.max(sx+u(60),(landscape?rightEnd:Math.min(rightEnd,mcx-mr-u(6)))-u(4)); float sw=ex-sx; float ny=m;
+        if(screen==S_NONE||screen>=S_PAUSE){ rrect(c,sx,ny,sw,u(26),0xaa101018,0x55ffffff); boolean prt=!landscape; String l1=prt?(g.gold>=10000?(g.gold/1000)+"k":g.gold+"g")+" \u2665"+g.potions+" "+g.title():g.title()+g.justice.tag()+"  \u00b7  "+g.gold+"g  \u00b7  \u2665"+g.potions; txt(c,fit(l1,sw-u(14),12),sx+u(8),ny+u(18),12,0xffffe080); ny+=u(30);
+            rrect(c,sx,ny,sw,u(22),0x88101018,0x33ffffff); String l2=g.starving?"FAMINE":prt?"F"+(int)g.mat[0]+" T"+(int)g.mat[1]+" S"+(int)g.mat[2]+" I"+(int)g.mat[3]:"F"+(int)g.mat[0]+"  T"+(int)g.mat[1]+"  S"+(int)g.mat[2]+"  I"+(int)g.mat[3]; txt(c,fit(prt?l2:l2+"   "+Terrain.name(a.terr)+(g.blessT>0?"  BLESSED "+(int)g.blessT+"s":"")+(g.weather.type!=Weather.CLEAR?"  "+g.weather.label():""),sw-u(14),11),sx+u(8),ny+u(15),11,g.starving?0xffff6060:g.blessT>0?0xffc080ff:0xffe0e0e0); ny+=u(28); }
         if(screen==S_NONE){
             ArrayList<Object[]> notes=new ArrayList<>(); String hint=g.hint(); if(hint!=null&&hint.length()>0) notes.add(new Object[]{hint,0xffffffff});
             { String tl=g.folk.trackLine(); if(tl.length()>0) notes.add(new Object[]{"\u25b6 "+tl,0xffa8d8ff}); }
@@ -150,20 +150,20 @@ public final class HudView extends View {
             if(g.infilKind>=0) quick(c,"Stop",0x7a3030,g.infilT/Math.max(0.1f,g.infilNeed),null,null,()->g.infilCancel()); }
         if(!g.command&&!helm&&!(a.sneak&&g.infilKind>=0)&&g.infilSite()!=null){ World.Poi ip=g.infilSite(); String[] nm={"Poison","Loot","Slay"}; for(int k=0;k<3;k++){ final int kk=k; quick(c,nm[k],g.infilUsed(ip,k)?0x444444:0x5a3a7a,0,null,null,()->g.infilStart(kk)); } }
         if(!g.command&&!helm){ for(int ai=0;ai<Trees.NAB;ai++){ if(!g.abilityUnlocked(a,ai)) continue; final int aii=ai; quick(c,Trees.AB_NAME[ai],0x6a3a8a,Math.max(0f,a.abCd[ai])/Trees.AB_CD[ai],()->{ if(!g.useAbility(g.active,aii)) showToast(g.active.abCd[aii]>0?"Recharging":"Cannot use now"); },null,null); }
-            final Game.Unit lu=a; java.util.ArrayList<Integer> la=g.lore.bar(a); if(!la.isEmpty()){ int ni=0; boolean anyR=false,anyT=false; for(int id:la){ if(ni>=12) break; final int fid=id; Lore.R r=Lore.REC[id]; if(r.kind==Lore.RUNE) anyR=true; else anyT=true; String nmv=r.name.split(" ")[0]; if(nmv.length()>6) nmv=nmv.substring(0,6); boolean dry=r.kind==Lore.RUNE?a.mana<r.cost*0.5f:a.heat+g.lore.heatCost(a,r)>100f;
+            final Game.Unit lu=a; java.util.ArrayList<Integer> la=g.lore.bar(a); if(!la.isEmpty()){ int ni=0; boolean anyR=false,anyT=false; for(int id:la){ if(ni>=12) break; final int fid=id; Lore.R r=Lore.REC[id]; if(r.kind==Lore.RUNE) anyR=true; else anyT=true; String nmv=r.name.split(" ")[0]; if(nmv.length()>9) nmv=nmv.substring(0,8)+"\u2026"; boolean dry=r.kind==Lore.RUNE?a.mana<r.cost*0.5f:a.heat+g.lore.heatCost(a,r)>100f;
                 quick(c,nmv,r.kind==Lore.RUNE?(dry?0x40307a:0x6a3aba):(dry?0x704010:0xb06820),Math.max(0f,a.lcd[id])/Math.max(0.1f,g.lore.cooldownOf(a,r)),null,null,()->g.lore.cast(lu,fid)); ni++; }
                 int rowsUsed=(qN+qPerRow-1)/qPerRow; float by=qBottomY-rowsUsed*qStep-u(8); float bw=Math.min(u(220),qPerRow*qStep); if(anyR) bar(c,qRight-bw,by,bw,u(6),Math.max(0f,a.mana)/g.lore.maxMana(a),0x5090ff); if(anyT) bar(c,qRight-bw,by-u(9),bw,u(6),Math.min(1f,a.heat/100f),a.heat>80?0xff3020:0xffa030); } }
         // ---- bottom-left: the floating joystick and the message log ----
         joyR=u(58); { String sl=g.statusLine(a); if(joyOn){ p.setColor(0x44ffffff); c.drawCircle(joyCx,joyCy,joyR,p); p.setColor(0x88ffffff); c.drawCircle(joyCx+thumbX,joyCy+thumbY,u(26),p); if(sl.length()>0) txt(c,sl,joyCx,joyCy-joyR-u(10),11,0xffffa0,Paint.Align.CENTER,true); }
             else if(!g.command){ float ix=Math.max(joyR+m,Math.min(W*0.5f-joyR,u(86)+m)),iy=H-joyR-u(20); p.setColor(0x22ffffff); c.drawCircle(ix,iy,joyR,p); p.setColor(0x33ffffff); c.drawCircle(ix,iy,u(22),p); if(sl.length()>0) txt(c,sl,ix,iy-joyR-u(10),11,0xffffa0,Paint.Align.CENTER,true); } }
         { long now=System.currentTimeMillis(); String lastMsg=g.log.isEmpty()?null:g.log.get(g.log.size()-1); if(g.log.size()!=logN||(lastMsg!=null&&!lastMsg.equals(logLast))){ logN=g.log.size(); logLast=lastMsg; logUntil=now+7000; }
-          if(now<logUntil&&!g.log.isEmpty()){ int maxL=landscape?4:3; int cntL=Math.min(maxL,g.log.size()); float lw=landscape?W*0.36f:W-2*m; float alpha=Math.min(1f,(logUntil-now)/1500f); float ly=H-joyR*2-u(34); float top=ly-(cntL-1)*u(15)-u(13);
+          if(now<logUntil&&!g.log.isEmpty()){ int maxL=landscape?4:3; int cntL=Math.min(maxL,g.log.size()); float lw=landscape?W*0.36f:Math.min(W-2*m,rightEnd-m); float alpha=Math.min(1f,(logUntil-now)/1500f); float ly=H-joyR*2-u(34); if(landscape){ while(cntL>1&&ly-(cntL-1)*u(15)-u(13)<rosterBottom+u(4)) cntL--; } else ly=rosterBottom+u(10)+u(13)+(cntL-1)*u(15); float top=ly-(cntL-1)*u(15)-u(13);
             rrect(c,m-u(4),top,lw+u(8),cntL*u(15)+u(6),((int)(alpha*0x66)<<24)|0x101018,0);
             for(int i=g.log.size()-1,shown=0;i>=0&&shown<cntL;i--){ txt(c,fit(g.log.get(i),lw,11),m,ly,11,((int)(alpha*255)<<24)|0xffffff); ly-=u(15); shown++; } } }
         if(g.command){ txt(c,"COMMAND VIEW \u2014 tap ground to move party, tap enemy to focus, tap a hero to control it",W/2,H-u(8),11,0xffd070,Paint.Align.CENTER,true); }
     }
     void skillBtn(Canvas c,Game g,Game.Unit a,int i,float cx,float cy,float r){
-        int s=g.skillId(a,i); float cd=g.skillCd(a,i); float f=cd>0?cd/Defs.SKILL_CD[s]:0; String n=Defs.SKILL_NAME[s]; String lab=n.length()>7?n.substring(0,7):n;
+        int s=g.skillId(a,i); float cd=g.skillCd(a,i); float f=cd>0?cd/Defs.SKILL_CD[s]:0; String n=Defs.SKILL_NAME[s]; String lab=n;
         circleBtn(c,cx,cy,r,lab,0x305090,f,()->{ g.castSkill(g.active,i); },null,null); }
     void drawMini(Canvas c,Renderer.HudData hd,Game g,float cx,float cy,float r){
         
@@ -256,25 +256,26 @@ public final class HudView extends View {
     Item sellArm;
     void drawInv(Canvas c,Game g){
         panel(c,"Inventory & Gear",true); if(selHero>=g.roster.size()||selHero<0) selHero=0; final Game.Unit h=g.roster.get(selHero);
-        final boolean port=W<H||H<u(430); if(port){ listBegin(u(54)); c.save(); c.clipRect(listRect); } float x=u(24),y=port?listRect.top-scroll+u(2):u(52),lw=port?W-u(48):W*0.42f;
+        final boolean port=W<H||W<u(560); final boolean cmp=!port&&H<u(470); if(port){ listBegin(u(54)); c.save(); c.clipRect(listRect); } float x=u(24),y=port?listRect.top-scroll+u(2):u(52),lw=port?W-u(48):W*0.42f;
         button(c,x,y,u(44),u(34),"<",0xcc3a4a6a,()->{ selHero=(selHero+g.roster.size()-1)%g.roster.size(); }); button(c,x+lw-u(44),y,u(44),u(34),">",0xcc3a4a6a,()->{ selHero=(selHero+1)%g.roster.size(); });
-        txt(c,h.name,x+lw/2,y+u(20),15,0xffffff,Paint.Align.CENTER,true); y+=u(46);
-        txt(c,"Level "+h.level+" "+Defs.CLASS[h.cls].name+(h==g.active?" (active)":""),x,y,13,0xffd24a); y+=u(18);
-        txt(c,"HP "+(int)h.hp+"/"+(int)h.maxhp+"   Damage "+(int)g.atkDamage(h)+"   Armor "+(int)g.armor(h),x,y,12,0xffffff); y+=u(16);
-        txt(c,"XP "+h.xp+"/"+Game.xpNeed(h.level)+"   Skills: "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s1]+", "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s2],x,y,11,0xaaddff); y+=u(18);
+        txt(c,h.name,x+lw/2,y+u(20),15,0xffffff,Paint.Align.CENTER,true); y+=cmp?u(46):u(46);
+        txt(c,"Level "+h.level+" "+Defs.CLASS[h.cls].name+(h==g.active?" (active)":""),x,y,13,0xffd24a); y+=cmp?u(15):u(18);
+        txt(c,"HP "+(int)h.hp+"/"+(int)h.maxhp+"   Damage "+(int)g.atkDamage(h)+"   Armor "+(int)g.armor(h),x,y,12,0xffffff); y+=cmp?u(14):u(16);
+        txt(c,"XP "+h.xp+"/"+Game.xpNeed(h.level)+"   Skills: "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s1]+", "+Defs.SKILL_NAME[Defs.CLASS[h.cls].s2],x,y,11,0xaaddff); y+=cmp?u(15):u(18);
         if(h!=g.active){ int bl=g.bonds.level(h),bt=g.bonds.trait(h); txt(c,"Bond: "+Bonds.TRAIT[bt]+"  Lv "+bl+"/"+Bonds.MAXLV+(bl<Bonds.MAXLV?"  ("+(int)g.bonds.xpOf(h)+"/"+(int)Bonds.nextNeed(bl)+")":"  SWORN"),x,y,12,0xffff90b0); y+=u(15);
-            y=wrap(c,Bonds.TRAIT_DESC[bt]+(bl>=3?" "+Bonds.PERK3[bt]+".":" Perk at Lv3: "+Bonds.PERK3[bt]+".")+(bl>=5?" "+Bonds.PERK5[bt]+".":" Lv5: "+Bonds.PERK5[bt]+"."),x,y,lw,10)+u(3);
-            if(bl<Bonds.MAXLV){ final boolean can=g.bonds.canGift(h); button(c,x,y,lw,u(26),"Give a gift ("+Bonds.giftCost(h)+" gold)",can?0xcc8a3a5a:0x88444455,()->{ g.bonds.gift(h); }); y+=u(30); } }
+            if(!cmp) y=wrap(c,Bonds.TRAIT_DESC[bt]+(bl>=3?" "+Bonds.PERK3[bt]+".":" Perk at Lv3: "+Bonds.PERK3[bt]+".")+(bl>=5?" "+Bonds.PERK5[bt]+".":" Lv5: "+Bonds.PERK5[bt]+"."),x,y,lw,10)+u(3);
+            if(bl<Bonds.MAXLV){ final boolean can=g.bonds.canGift(h); button(c,x,y,lw,u(26),"Give a gift ("+Bonds.giftCost(h)+" gold)",can?0xcc8a3a5a:0x88444455,()->{ g.bonds.gift(h); }); y+=cmp?u(28):u(30); } }
         else y+=u(4);
-        for(int i=0;i<5;i++){ final int slot=i; Item it=h.gear[i]; rrect(c,x,y,lw,u(34),0x88202a3a,it!=null?0xff000000|it.color():0x44ffffff);
-            txt(c,Defs.SLOT[i],x+u(6),y+u(13),10,0x99aabb); if(it!=null){ txt(c,it.name,x+u(6),y+u(27),12,it.color()); txt(c,it.stat(),x+lw-u(6),y+u(27),11,0xffffff,Paint.Align.RIGHT,true); } else txt(c,"— empty —",x+u(6),y+u(27),12,0x777788);
-            reg(x,y,lw,u(34),()->{ g.unequip(h,slot); }); y+=u(38); }
+        for(int i=0;i<5;i++){ final int slot=i; Item it=h.gear[i]; float sh=cmp?u(24):u(34); rrect(c,x,y,lw,sh,0x88202a3a,it!=null?0xff000000|it.color():0x44ffffff);
+            if(cmp){ txt(c,Defs.SLOT[i],x+u(6),y+u(17),10,0x99aabb); float nx=x+u(50); if(it!=null){ String st=it.stat(); float sw2=tw(st,11); txt(c,st,x+lw-u(6),y+u(17),11,0xffffff,Paint.Align.RIGHT,true); txt(c,fit(it.name,lw-u(62)-sw2,12),nx,y+u(17),12,it.color()); } else txt(c,"— empty —",nx,y+u(17),12,0x777788); }
+            else { txt(c,Defs.SLOT[i],x+u(6),y+u(13),10,0x99aabb); if(it!=null){ txt(c,it.name,x+u(6),y+u(27),12,it.color()); txt(c,it.stat(),x+lw-u(6),y+u(27),11,0xffffff,Paint.Align.RIGHT,true); } else txt(c,"— empty —",x+u(6),y+u(27),12,0x777788); }
+            reg(x,y,lw,sh,()->{ g.unequip(h,slot); }); y+=sh+(cmp?u(3):u(4)); }
         for(int ss=0;ss<Relics.SET_NAME.length;ss++) if(Relics.worn(h.gear,ss)>0) y=wrap(c,Relics.setStatus(h.gear,ss),x,y,lw,10)+u(3);
         if(Relics.legendsWorn(h.gear)>0) y=wrap(c,Relics.collectionLine(h.gear),x,y,lw,10)+u(3);
-        button(c,x,y,lw/2-u(3),u(34),"Use Potion",0xcc802040,()->{ int sv=g.potions; Game.Unit sa=g.active; g.active=h; if(!g.usePotion()) showToast("Can't use"); g.active=sa; });
-        button(c,x+lw/2+u(3),y,lw/2-u(3),u(34),"Make Active",0xcc2a6a4a,()->{ if(!h.down&&!h.dead) { g.setActive(h); } });
+        button(c,x,y,lw/2-u(3),cmp?u(28):u(34),"Use Potion",0xcc802040,()->{ int sv=g.potions; Game.Unit sa=g.active; g.active=h; if(!g.usePotion()) showToast("Can't use"); g.active=sa; });
+        button(c,x+lw/2+u(3),y,lw/2-u(3),cmp?u(28):u(34),"Make Active",0xcc2a6a4a,()->{ if(!h.down&&!h.dead) { g.setActive(h); } });
         // right: inventory list
-        y+=u(40); float rx=port?x:x+lw+u(12),rw=port?lw:W-rx-u(24); float pty=port?y:u(66); txt(c,"Pack ("+g.inv.size()+"/60) — tap to equip on "+h.name.split(" ")[0],rx,pty,12,0xffffff);
+        y+=u(40); float rx=port?x:x+lw+u(12),rw=port?lw:W-rx-u(24); float pty=port?y+u(12):u(66); txt(c,"Pack ("+g.inv.size()+"/60) — tap to equip on "+h.name.split(" ")[0],rx,pty,12,0xffffff);
         if(!port) listBegin(u(74)); ArrayList<Item> items=new ArrayList<>(g.inv); Collections.sort(items,(a,b)->a.slot!=b.slot?a.slot-b.slot:Float.compare(b.power,a.power));
         float ly=port?pty+u(14):listRect.top-scroll; float rowH=u(44); if(!port){ c.save(); c.clipRect(rx,listRect.top,rx+rw,listRect.bottom); }
         for(final Item it:items){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean better=g.betterThanEquipped(h,it); rrect(c,rx,ly,rw,rowH-u(3),0x88202a3a,0x55000000|it.color());
@@ -291,7 +292,7 @@ public final class HudView extends View {
         float top2;
         if(!nar){ txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x+u(390),y+u(21),13,0xffe080); button(c,W-u(170),y,u(146),u(32),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); }); button(c,W-u(170),y+u(36),u(146),u(32),"Quest Journal"+(g.folk.act.isEmpty()?"":" ("+g.folk.act.size()+")"),0xcc7a5a2a,()->open(S_JOURNAL)); top2=u(124); }
         else { float hw=(W-u(48)-u(6))/2f; float y2=y+u(38); button(c,x,y2,hw,u(30),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); }); button(c,x+hw+u(6),y2,hw,u(30),"Journal"+(g.folk.act.isEmpty()?"":" ("+g.folk.act.size()+")"),0xcc7a5a2a,()->open(S_JOURNAL)); txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x,y2+u(48),12,0xffe080); top2=y2+u(56); }
-        listBegin(top2); float ly=listRect.top-scroll,rowH=nar?u(236):u(112); c.save(); c.clipRect(listRect);
+        listBegin(top2); float ly=listRect.top-scroll,rowH=nar?u(236):u(124); c.save(); c.clipRect(listRect);
         for(int i=0;i<g.roster.size();i++){ final Game.Unit h=g.roster.get(i); final int idx=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
             rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls]; float tw0=nar?W-u(68):W-u(68)-u(330);
             txt(c,fit(h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":"")+(i>0?"   ["+Creed.MOOD[Creed.tier(h.appr)]+"]":""),tw0,14),u(34),ly+u(18),14,0xffffff); txt(c,fit(cl.desc,tw0,11),u(34),ly+u(34),11,0xaaaaaa);
@@ -695,7 +696,7 @@ public final class HudView extends View {
         String nd=t.needs(p2); y+=u(6); txt(c,"Who is still missing",x,y+u(12),13,0xffffd24a); y+=u(22); if(nd.length()==0) y=wrap(c,"Nothing more to unlock here right now.",x,y,w,10)+u(4); else for(String ln:nd.split("\n")){ y=wrap(c,"\u2022 "+ln,x+u(6),y,w-u(12),10)+u(2); }
         c.restore(); listEnd(y+scroll-listRect.top); }
     /** wrapping row of chips (never shrinks text to illegibility); returns the y below the last row */
-    float jTop=u(66); boolean notesOpen; int logN; String logLast; long logUntil;
+    float rosterBottom; float jTop=u(66); boolean notesOpen; int logN; String logLast; long logUntil;
     float chips(Canvas c,ArrayList<String> labels,ArrayList<Integer> targets,ArrayList<Integer> cols,float top){
         float x=u(22),y=top,h=u(30),gap=u(6),maxX=W-u(22);
         for(int i=0;i<labels.size();i++){ float w=tw(labels.get(i),12)+u(22); if(x+w>maxX&&x>u(22)){ x=u(22); y+=h+gap; } final int tg=targets.get(i); button(c,x,y,w,h,labels.get(i),(tg==screen)?0xcc2a8a4a:cols.get(i),()->open(tg)); x+=w+gap; }
@@ -907,8 +908,8 @@ public final class HudView extends View {
     void drawKing(Canvas c,Game g){
         panel(c,"Kingdom of "+g.kingdom.replace("Kingdom of ",""),true); float x=u(24),y=u(52);
         txt(c,g.title()+" "+g.active.name+(g.epithet().isEmpty()?"":" "+g.epithet()),x,y+u(14),15,0xffffff); txt(c,"Settlements: "+g.ownedCount()+"   Gold: "+g.gold+"   Income: ~"+(int)g.incomePerMin+"/min",x,y+u(32),12,0xffe080);
-        float bx=W-u(24)-u(280);
-        if(!g.crowned) button(c,bx,y,u(280),u(30),g.canCrown()?"Crown yourself King ("+g.crownCost()+"g + "+Game.costText(g.crownMat())+")":"Crown: 6 settlements, a Keep, "+g.crownCost()+"g + "+Game.costText(g.crownMat()),g.canCrown()?0xcc8a6a1a:0x88444444,()->{ if(g.canCrown()) g.crown(); });
+        float cw=Math.min(u(340),W-u(48)),bx=W-u(24)-cw;
+        if(!g.crowned) button(c,bx,y+u(12),cw,u(30),g.canCrown()?"Crown yourself King ("+g.crownCost()+"g + "+Game.costText(g.crownMat())+")":"Crown: 6 settlements, a Keep, "+g.crownCost()+"g + "+Game.costText(g.crownMat()),g.canCrown()?0xcc8a6a1a:0x88444444,()->{ if(g.canCrown()) g.crown(); });
         else if(!g.empire) button(c,bx,y,u(280),u(30),g.canEmpire()?"Proclaim EMPIRE ("+g.empireCost()+"g + mats)":"Empire: 25 settlements, "+g.empireCost()+"g + "+Game.costText(g.empireMat()),g.canEmpire()?0xcc8a2a8a:0x88444444,()->{ if(g.canEmpire()) g.proclaimEmpire(); });
         else txt(c,"✦ The Empire stands eternal ✦",bx,y+u(20),14,0xff90ff);
         txt(c,g.hint(),x,y+u(52),11,0xaaddff);
@@ -1046,11 +1047,14 @@ public final class HudView extends View {
                 int r=Math.min(255,(int)(((col>>16)&255)*sh)),gg=Math.min(255,(int)(((col>>8)&255)*sh)),bb=Math.min(255,(int)((col&255)*sh)); px[j*32+i]=0xff000000|(r<<16)|(gg<<8)|bb; }
             if(b==null) b=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888); b.setPixels(px,0,32,0,0,32,32); tiles.put(key,b); tileInfo.put(key,new long[]{g.explored.size(),now}); }
         return b; }
+    final ArrayList<float[]> lblRects=new ArrayList<>(); final ArrayList<Object[]> lblDraw=new ArrayList<>();
+    /** true (and reserves the space) if a centred map label fits without covering an earlier one */
+    boolean lblFree(String s,float cx,float y,float size){ float w=tw(s,size)+u(4),hh=size*d*1.1f; float l=cx-w/2,t=y-hh; for(float[] r:lblRects) if(l<r[2]&&l+w>r[0]&&t<r[3]&&t+hh>r[1]) return false; lblRects.add(new float[]{l,t,l+w,t+hh}); return true; }
     boolean aShowL,aShowR; float aLw,aRw,aTop=0;
     void drawAtlas(Canvas c,Game g){
-        boolean narrow=W<u(720); aTop=narrow?u(84):u(46); if(selPoi!=null){ aShowR=true; aShowL=false; }
+        boolean narrow=W<u(720); aTop=narrow?u(84):u(54); if(selPoi!=null){ aShowR=true; aShowL=false; }
         aLw=narrow?(aShowL?Math.min(u(210),W*0.8f):0):u(210); aRw=narrow?(aShowR?Math.min(u(250),W*0.88f):0):u(250);
-        builtThisFrame=0; p.setStyle(Paint.Style.FILL); p.setColor(0xff0b0d12); c.drawRect(0,0,W,H,p);
+        builtThisFrame=0; lblRects.clear(); p.setStyle(Paint.Style.FILL); p.setColor(0xff0b0d12); c.drawRect(0,0,W,H,p);
         mpp=Math.max(0.8f,Math.min(10f,mpp)); int lvl=mpp<2.4f?0:mpp<5.2f?1:2; float cell,tileM; int t0x,t1x,t0z,t1z;
         while(true){ cell=8f*(1<<lvl); tileM=cell*32; t0x=(int)Math.floor((atlasCx-W/2*mpp)/tileM); t1x=(int)Math.floor((atlasCx+W/2*mpp)/tileM); t0z=(int)Math.floor((atlasCz-H/2*mpp)/tileM); t1z=(int)Math.floor((atlasCz+H/2*mpp)/tileM);
             if((t1x-t0x+1)*(t1z-t0z+1)<=120||lvl>=5) break; lvl++; }
@@ -1063,14 +1067,17 @@ public final class HudView extends View {
         if(span<=14){ for(int i=rx-span;i<=rx+span;i++)for(int j=rz-span;j<=rz+span;j++){ World.Poi q=g.world.poiOfRegion(i,j); if(q==null||q.name==null) continue; vis.add(q); } }
         else { for(String id:g.owned.keySet()) vis.add(g.findPoi(id)); }
         for(World.Poi q:vis){ if(g.isOwned(q)&&poiShown(g,q)){ p.setColor(0x33ffd040); c.drawCircle(sx(q.x),sy(q.z),90/mpp,p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(0x99ffd040); c.drawCircle(sx(q.x),sy(q.z),90/mpp,p); p.setStyle(Paint.Style.FILL); } }
-        // POIs
+        // POIs (icons for all, labels reserved biggest-first so crowded maps stay readable)
+        ArrayList<World.Poi> lblOrder=new ArrayList<>(vis); Collections.sort(lblOrder,(a1,b1)->(b1.level+(g.isOwned(b1)?50:0))-(a1.level+(g.isOwned(a1)?50:0))); java.util.HashSet<String> lblOk=new java.util.HashSet<>();
+        if(mpp<6.5f) for(World.Poi q:lblOrder){ if(q==null||q.id==null||!g.isExplored(q.x,q.z)||!poiShown(g,q)) continue; boolean own0=g.isOwned(q); float r0=u(q.type==World.T_TOWN||q.type==World.T_FORT?9:7); if(lblFree(q.name+(own0?" \u2605":"")+" L"+q.level,sx(q.x),sy(q.z)+r0+u(12),10)) lblOk.add(q.id); }
         for(World.Poi q:vis){ if(!g.isExplored(q.x,q.z)||!poiShown(g,q)) continue; float x=sx(q.x),y=sy(q.z); boolean own=g.isOwned(q); int col=own?0xffd040:q.type==World.T_TOWN?0x60a0ff:q.type==World.T_VILLAGE?0x60e080:g.cleared.contains(q.id)?0x909090:q.type==World.T_CAMP?0xff5040:q.type==World.T_RUIN?0xc060ff:0xffa030;
             float r=u(q.type==World.T_TOWN||q.type==World.T_FORT?9:7); p.setColor(0xff000000|col); path.reset();
             if(q.type==World.T_CAMP){ path.moveTo(x,y-r); path.lineTo(x+r,y+r); path.lineTo(x-r,y+r); path.close(); c.drawPath(path,p); }
             else if(q.type==World.T_RUIN){ path.moveTo(x,y-r); path.lineTo(x+r,y); path.lineTo(x,y+r); path.lineTo(x-r,y); path.close(); c.drawPath(path,p); }
             else { c.drawRect(x-r,y-r,x+r,y+r,p); if(q.type==World.T_FORT){ p.setColor(0xff000000); c.drawRect(x-r*0.3f,y-r,x+r*0.3f,y-r*0.3f,p); } }
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.2f)); p.setColor(q.id.equals(selPoi)?0xffffffff:0xff000000); c.drawCircle(x,y,r+u(3),p); p.setStyle(Paint.Style.FILL);
-            if(mpp<6.5f) txt(c,q.name+(own?" ★":"")+" L"+q.level,x,y+r+u(12),10,own?0xffe080:0xdddddd,Paint.Align.CENTER,true); }
+            if(mpp<6.5f&&lblOk.contains(q.id)) lblDraw.add(new Object[]{q.name+(own?" ★":"")+" L"+q.level,x,y+r+u(12),own?0xffe080:0xdddddd}); }
+        for(Object[] ld:lblDraw) txt(c,(String)ld[0],(Float)ld[1],(Float)ld[2],10,(Integer)ld[3],Paint.Align.CENTER,true); lblDraw.clear();
         // quest-givers and destinations
         for(float[] fm:g.folk.markers()){ float x=sx(fm[0]),y=sy(fm[1]); if(x<-20||x>W+20||y<-20||y>H+20) continue; int k=(int)fm[2]; if(k==3){ p.setColor(0xffff5040); path.reset(); float r=u(7); path.moveTo(x,y-r); path.lineTo(x+r,y); path.lineTo(x,y+r); path.lineTo(x-r,y); path.close(); c.drawPath(path,p); txt(c,"Q",x,y+u(4),10,0xffffffff,Paint.Align.CENTER,false); } else { float bx=x+u(11),by=y-u(13); p.setColor(0xff000000); c.drawCircle(bx,by,u(8.5f),p); p.setColor(k==2?0xff40e070:0xffffd040); c.drawCircle(bx,by,u(7.2f),p); txt(c,k==2?"?":"!",bx,by+u(4.5f),13,0xff101018,Paint.Align.CENTER,true); } }
         // naval markers: treasure, colonies, ships
@@ -1084,7 +1091,7 @@ public final class HudView extends View {
         for(Game.Team t:g.teams){ if(t.crew) continue; float x=sx(t.x),y=sy(t.z); boolean mine=t==g.playerTeam(); boolean army=t.leader==null; int col=mine?0xffffff:army?0xff9a30:0x40d0ff; float r=u(mine?10:8);
             p.setColor(0xff000000|col); c.drawCircle(x,y,r,p); p.setColor(0xff101018); c.drawCircle(x,y,r-u(2.5f),p); p.setColor(0xff000000|col); txt(c,t.heroes()>0?"H":"A",x,y+u(4),11,col,Paint.Align.CENTER,false);
             if(t.id==selTeam){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.5f)); p.setColor(0xffffe040); c.drawCircle(x,y,r+u(4),p); p.setStyle(Paint.Style.FILL); }
-            txt(c,t.name+" ("+t.members.size()+")",x,y-r-u(5),10,mine?0xffffff:0xbfefff,Paint.Align.CENTER,true); }
+            if(lblFree(t.name+" ("+t.members.size()+")",x,y-r-u(5),10)||mine) txt(c,t.name+" ("+t.members.size()+")",x,y-r-u(5),10,mine?0xffffff:0xbfefff,Paint.Align.CENTER,true); }
         for(Game.Unit e:g.units){ if(e.kind!=2||e.dead) continue; float x=sx(e.x),y=sy(e.z); if(x<0||x>W||y<0||y>H) continue; p.setColor(e.prey()?0xff50c050:0xffff3030); c.drawCircle(x,y,e.prey()?u(1.5f):u(2.2f),p); }
         { float[] cq=new float[4]; for(Game.Route rt:new ArrayList<>(g.routes)){ int n=g.cartCount(rt); for(int i=0;i<n;i++){ if(!g.cartPos(rt,i,cq)) continue; float x=sx(cq[0]),y=sy(cq[1]); if(x<0||x>W||y<0||y>H) continue; p.setColor(0xff302010); c.drawCircle(x,y,u(3.6f),p); p.setColor(0xffffd060); c.drawCircle(x,y,u(2.4f),p); } } }
         for(Game.Rumor ru:new ArrayList<>(g.rumors)){ float x=sx(ru.x),y=sy(ru.z); if(x<0||x>W||y<0||y>H) continue; p.setColor(0xff000000|(ru.kind==0?0xd070ff:ru.kind==1?0xff7040:0x60d0ff)); c.drawCircle(x,y,u(7),p); txt(c,"?",x,y+u(4),12,0xffffff,Paint.Align.CENTER,true); }
@@ -1093,13 +1100,13 @@ public final class HudView extends View {
         // map hint when picking a target
         if(atlasMode!=0){ float hw=Math.min(u(340),W-u(16)); rrect(c,W/2-hw/2,aTop+u(4),hw,u(26),0xcc402010,0xffffd070); txt(c,atlasMode==1?"Tap the map to set destination":atlasMode==2?"Tap an enemy site to attack":"Tap one of your settlements to garrison",W/2,aTop+u(22),12,0xffffff,Paint.Align.CENTER,false); }
         // top bar
-        if(!narrow){ rrect(c,u(4),u(4),W-u(8),u(38),0xdd10141c,0x66ffffff);
-        button(c,u(8),u(7),u(88),u(32),"◀ 3D World",0xcc2a6a3a,()->{ open(S_NONE); });
-        button(c,u(100),u(7),u(60),u(32),g.paused?"▶ Play":"❚❚ Pause",g.paused?0xcc8a5a1a:0xcc3a4a6a,()->{ g.paused=!g.paused; });
-        button(c,u(164),u(7),u(46),u(32),g.simSpeed+"×",0xcc3a4a6a,()->{ g.simSpeed=g.simSpeed==1?2:g.simSpeed==2?4:g.simSpeed==4?8:1; });
-        button(c,u(214),u(7),u(34),u(32),"+",0xcc3a4a6a,()->mpp=Math.max(0.8f,mpp/1.35f)); button(c,u(252),u(7),u(34),u(32),"−",0xcc3a4a6a,()->mpp=Math.min(10f,mpp*1.35f));
-        button(c,u(290),u(7),u(70),u(32),"Center",0xcc3a4a6a,()->{ atlasCx=g.active.x; atlasCz=g.active.z; });
-        int day=(int)(g.time/480f)+1; txt(c,"ATLAS · "+g.title()+" "+g.kingdom+" · "+g.gold+"g · +"+(int)g.incomePerMin+"/min · Day "+day,u(372),u(29),12,0xffe080); txt(c,matLine(g),u(372),u(46),11,g.starving?0xffff6060:0xffd0e8c0); }
+        if(!narrow){ rrect(c,u(4),u(4),W-u(8),u(46),0xdd10141c,0x66ffffff);
+        button(c,u(8),u(10),u(88),u(32),"◀ 3D World",0xcc2a6a3a,()->{ open(S_NONE); });
+        button(c,u(100),u(10),u(60),u(32),g.paused?"▶ Play":"❚❚ Pause",g.paused?0xcc8a5a1a:0xcc3a4a6a,()->{ g.paused=!g.paused; });
+        button(c,u(164),u(10),u(46),u(32),g.simSpeed+"×",0xcc3a4a6a,()->{ g.simSpeed=g.simSpeed==1?2:g.simSpeed==2?4:g.simSpeed==4?8:1; });
+        button(c,u(214),u(10),u(34),u(32),"+",0xcc3a4a6a,()->mpp=Math.max(0.8f,mpp/1.35f)); button(c,u(252),u(10),u(34),u(32),"−",0xcc3a4a6a,()->mpp=Math.min(10f,mpp*1.35f));
+        button(c,u(290),u(10),u(70),u(32),"Center",0xcc3a4a6a,()->{ atlasCx=g.active.x; atlasCz=g.active.z; });
+        int day=(int)(g.time/480f)+1; txt(c,"ATLAS · "+g.title()+" "+g.kingdom+" · "+g.gold+"g · +"+(int)g.incomePerMin+"/min · Day "+day,u(372),u(24),12,0xffe080); txt(c,matLine(g),u(372),u(42),11,g.starving?0xffff6060:0xffd0e8c0); }
         else { rrect(c,u(4),u(4),W-u(8),u(76),0xdd10141c,0x66ffffff); float bx=u(8),by=u(8),gp=u(4);
             float[] bwn={u(58),u(60),u(42),u(34),u(34),u(66)}; String[] bln={"◀ 3D",g.paused?"▶ Play":"❚❚ Pause",g.simSpeed+"×","+","−","Center"};
             float tot=gp*5; for(float v:bwn) tot+=v; float k=Math.min(1.25f,(W-u(16))/tot);
