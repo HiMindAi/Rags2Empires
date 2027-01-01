@@ -29,6 +29,7 @@ public final class Game {
         public float radius(){ return kind==2||beast||fcls>=0? 0.5f*fc().scale : 0.5f; }
     }
     public static final class Proj { public float x,y,z,vx,vz,dmg,aoe,life; public boolean friendly; public int color,type; public Unit src; }
+    public static final float ATK_ANIM=0.42f;
     public static final class Fx { public int type; public float x,y,z,x2,z2,life,max,r; public int color; }
     public static final class FText { public float x,y,z,life; public String s; public int color; }
     public static final class Own { public int walls,barracks,market,keep,workshop,special,sanctum,forge,harp,terra,homes,vet,pen,breeder,trainer,altar; public float depop,loy=60f,riotT,volT; public float acc,prod; public int[] troops=new int[4]; public int total(){ return walls+barracks+market+keep+workshop; }
@@ -1474,7 +1475,7 @@ public final class Game {
     static float angDiff(float a,float b){ float d=a-b; while(d>3.14159f) d-=6.28318f; while(d<-3.14159f) d+=6.28318f; return d; }
     void basicAttack(Unit u,Unit t){
         float cd=u.kind==2||u.beast||u.fcls>=0?(u.boss?1.1f:1.3f): u.hc().cd; if(Aug.has(u,Aug.QUICK)) cd*=0.77f; if(u.kind!=2&&u.style()!=0) cd*=u.kind==0?1f-0.10f*u.sk[Trees.K_VOLLEY]:1f-0.15f*lrk(u,Trees.K_VOLLEY); cd/=Math.max(0.5f,1f+u.am[Aug.A_ATKSPD]); if(u.kind==0&&u.gear[0]!=null) cd*=Defs.WSPEED[u.gear[0].wtype]; if(u.kind==0&&u.gear[0]==null) cd=0.8f;
-        u.atkCd=cd*(u.kind==2?1f:1f); u.attackAnim=0.28f; if(u.kind!=2&&u.style()==0&&!u.beast){ u.swingN++; float ddx=t.x-u.x,ddz=t.z-u.z,dl=(float)Math.sqrt(ddx*ddx+ddz*ddz); if(dl>1.6f){ u.lungeT=0.1f; u.lungeX=ddx/dl; u.lungeZ=ddz/dl; } } float D=atkDamage(u)*(0.9f+0.2f*rng.nextFloat()); boolean crit=rng.nextFloat()<0.1f+0.04f*u.sk[Trees.K_CRIT]; if(crit) D*=1.7f+(u.style()!=0&&u.sk[Trees.K_HEAD]>0?0.5f:0f); D=comboAttack(u,t,D);
+        u.atkCd=cd*(u.kind==2?1f:1f); u.attackAnim=ATK_ANIM; if(u.kind!=2&&u.style()==0&&!u.beast){ u.swingN++;  float ddx=t.x-u.x,ddz=t.z-u.z,dl=(float)Math.sqrt(ddx*ddx+ddz*ddz); if(dl>1.6f){ u.lungeT=0.1f; u.lungeX=ddx/dl; u.lungeZ=ddz/dl; } } float D=atkDamage(u)*(0.9f+0.2f*rng.nextFloat()); boolean crit=rng.nextFloat()<0.1f+0.04f*u.sk[Trees.K_CRIT]; if(crit) D*=1.7f+(u.style()!=0&&u.sk[Trees.K_HEAD]>0?0.5f:0f); D=comboAttack(u,t,D); if(u.style()==0&&!u.beast&&(u.kind==0||u.kind==3)){ float sx=t.x-u.x,sz=t.z-u.z,sl=(float)Math.sqrt(sx*sx+sz*sz)+1e-4f,sg=(u.swingN&1)==0?1f:-1f; fx(20,u.x,u.y+1.2f,u.z,sx/sl,sz/sl,sg*(lastFin?3.4f:2.6f),0.22f,lastFin?0xffd060:0xe8f0ff); }
         int st=u.style(); if(u.kind==1&&!u.beast&&u.fcls<0) st=u.soldierStyle==1&&u.hc().style==0?(u.hc().style):u.hc().style;
         if(st==0){ hitHeavy=comboHeavy; hurt(u,t,D,crit?0xffc040:0xffffff,crit); hitHeavy=1f; weaponProc(u,t,D,lastFin); }
         else { Proj p=new Proj(); p.x=u.x;p.y=u.y+1.4f;p.z=u.z; float dx=t.x-u.x,dz=t.z-u.z,d=(float)Math.sqrt(dx*dx+dz*dz)+1e-4f; float sp=st==1?24f:18f; p.vx=dx/d*sp;p.vz=dz/d*sp; p.dmg=D; p.friendly=u.ally(); p.life=1.2f; p.color=st==1?0xd8c090:0xc080ff; p.type=st; p.src=u; projs.add(p); }
