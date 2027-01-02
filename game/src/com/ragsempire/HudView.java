@@ -47,6 +47,13 @@ public final class HudView extends View {
     void rrect(Canvas c,float x,float y,float w,float h,int fill,int stroke){ float rad=u(8); if((fill>>>24)>=0x80&&h>u(14)&&w>u(14)) gradRect(c,x,y,w,h,rad,lit(fill,0.10f),drk(fill,0.18f)); else { rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.FILL); p.setColor(fill); c.drawRoundRect(rf,rad,rad,p); } if(stroke!=0){ rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(stroke); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL);} }
     void serifTxt(Canvas c,String s,float x,float y,float size,int col,Paint.Align al){ tp.setTypeface(serif); txt(c,s,x,y,size,col,al,true); tp.setTypeface(Typeface.DEFAULT_BOLD); }
     private final Typeface serif=Typeface.create(Typeface.SERIF,Typeface.BOLD);
+    /** Screen-space weather layers (rain streaks, snow, mist) drawn over the 3D view and under the HUD. */
+    void weatherFx(Canvas c,Game g){
+        if(screen!=S_NONE||g.weather==null) return; float v=g.weather.visual(); if(v<=0.05f) return; float t=(float)((System.nanoTime()/1000000L)%3600000L)/1000f; int ty=g.weather.type; boolean snow=g.weather.snow();
+        if(ty==Weather.STORM||ty==Weather.RAIN){ p.setStyle(Paint.Style.FILL); p.setColor(((int)(v*(ty==Weather.STORM?70:36))<<24)|0x0a1020); c.drawRect(0,0,W,H,p);
+            if(snow){ Art.drawTile(c,"wx_snow",0,0,W,H,u(230),(float)Math.sin(t*0.6f)*u(40),-t*u(70),(int)(v*230)); Art.drawTile(c,"wx_snow",0,0,W,H,u(150),(float)Math.sin(t*0.9f+1f)*u(26)+u(70),-t*u(120),(int)(v*190)); }
+            else { Art.drawTile(c,"wx_rain",0,0,W,H,u(230),0,-t*u(900),(int)(v*170)); Art.drawTile(c,"wx_rain",0,0,W,H,u(150),u(60),-t*u(1250),(int)(v*120)); } }
+        if(ty==Weather.FOG||ty==Weather.CLOUDY||ty==Weather.STORM) Art.drawTile(c,"wx_mist",0,0,W,H,u(520),t*u(14),t*u(4),(int)(v*(ty==Weather.FOG?150:45))); }
     /** Focus frame for the enemy being fought (auto-fight target, or the hero's current target). */
     void targetFrame(Canvas c,Game g,Game.Unit a){
         if(a==null) return; Game.Unit t=(g.af&&g.afT!=null&&!g.afT.dead)?g.afT:null;
@@ -58,6 +65,11 @@ public final class HudView extends View {
         rf.set(x+u(5),y+u(5),x+u(5)+is,y+u(5)+is); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.6f)); p.setColor(0xffc9a04a); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL);
         float tx=x+is+u(12); String nm=(t.name!=null&&t.name.length()>0?t.name:Defs.FOE[t.cls].name)+"  Lv"+t.level; txt(c,fit(nm,w-is-u(20),13),tx,y+u(19),13,t.boss?0xffe0a0ff:0xffffff,Paint.Align.LEFT,true);
         bar(c,tx,y+u(26),w-is-u(22),u(9),t.maxhp>0?t.hp/t.maxhp:0,t.boss?0xd040ff:0xe03030); txt(c,(int)Math.max(0,t.hp)+" / "+(int)t.maxhp,tx+(w-is-u(22))/2,y+u(34.5f),8,0xffffff,Paint.Align.CENTER,true); }
+    /** Townsfolk portrait from the NPC's trade; a tinted tile with their initial when the art is missing. */
+    void npcPortrait(Canvas c,Folk.Npc n,float x,float y,float sz){
+        float rad=u(9); rf.set(x-u(1),y+u(2),x+sz+u(1),y+sz+u(3)); p.setStyle(Paint.Style.FILL); p.setColor(0x66000000); c.drawRoundRect(rf,rad,rad,p);
+        if(!Art.drawRound(c,"npc_"+n.arch,x,y,sz,sz,rad,255)){ gradRect(c,x,y,sz,sz,rad,0xff5a4a3a,0xff2a2018); txt(c,n.name.substring(0,1),x+sz/2,y+sz*0.66f,Math.max(14f,sz/d*0.5f),0xfff2e6c0,Paint.Align.CENTER,true); }
+        rf.set(x,y,x+sz,y+sz); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2f)); p.setColor(0xffc9a04a); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL); }
     /** Class portrait: generated art when present, otherwise a coloured emblem with the class initial. */
     void portrait(Canvas c,int cls,float x,float y,float sz){
         Defs.Cls cl=Defs.CLASS[Math.max(0,Math.min(Defs.CLASS.length-1,cls))]; float rad=u(9);
@@ -164,7 +176,7 @@ public final class HudView extends View {
     void quick(Canvas c,String label,int col,float cdFrac,Runnable down,Runnable up,Runnable click){
         float r=u(21); int i=qN++; int row=i/qPerRow,colI=i%qPerRow; float cx=qRight-r-colI*qStep, cy=qBottomY-r-row*qStep; circleBtn(c,cx,cy,r,label,col,cdFrac,down,up,click); }
     void drawHud(Canvas c,Game g){
-        Game.Unit a=g.active; Renderer.HudData hd=rend.hud; landscape=W>H; float m=u(14);
+        weatherFx(c,g); Game.Unit a=g.active; Renderer.HudData hd=rend.hud; landscape=W>H; float m=u(14);
         if(screen==S_NONE&&landscape) targetFrame(c,g,a);
         // enemy bars / floating text
         if(hd!=null&&screen==S_NONE){
@@ -501,7 +513,7 @@ public final class HudView extends View {
     void drawFolk(Canvas c,Game g){
         final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } final Folk f=g.folk; panel(c,"People of "+p2.name,false); button(c,W-u(104),u(18),u(80),u(34),"Back",0xcc7a3a3a,()->open(S_HUB));
         listBegin(u(66)); float x=u(28),w=W-u(56),y=listRect.top-scroll+u(4); c.save(); c.clipRect(0,listRect.top,W,listRect.bottom);
-        for(final Folk.Npc n:f.npcsAt(p2)){ txt(c,n.name+" — "+n.title,x,y+u(14),15,0xffffd24a); y+=u(36); y=wrap(c,"\""+n.greet+"\"",x+u(6),y,w-u(12),10)+u(2); if(n.res) y=wrap(c,"\""+f.town.gossip(n)+"\"",x+u(6),y,w-u(12),9)+u(6); else y+=u(4);
+        for(final Folk.Npc n:f.npcsAt(p2)){ float yy0=y; if(vis(y,u(52))) npcPortrait(c,n,x+w-u(56),y,u(52)); txt(c,fit(n.name+" — "+n.title,w-u(70),15),x,y+u(14),15,0xffffd24a); y+=u(36); y=wrap(c,"\""+n.greet+"\"",x+u(6),y,w-u(80),10)+u(2); if(y<yy0+u(56)) y=yy0+u(56); if(n.res) y=wrap(c,"\""+f.town.gossip(n)+"\"",x+u(6),y,w-u(12),9)+u(6); else y+=u(4);
             boolean any=false; for(Folk.Q q:f.questsOf(n)){ if(f.state(q)==0&&q.prev!=null&&!f.done.contains(q.prev)) continue; y=questCard(c,g,q,x,y,w,false); any=true; }
             if(n.hero==null&&vis(y,u(34))){ final String pb=g.justice.pickBlock(n); button(c,x+u(6),y,u(210),u(28),"Pick pocket ("+(int)(g.justice.pickChance(g.active)*100)+"%)",pb==null?0xcc5a3a3a:0x88444444,()->{ String r=g.justice.pickBlock(n); if(r!=null) showToast(r); else g.justice.pickpocket(n,p2); }); y+=u(34); }
             if(n.hero!=null){ final Folk.Hero hd=Folk.HBY.get(n.hero); if(f.canAsk(hd)){ y=wrap(c,hd.name+" is ready to join you. "+hd.blurb,x+u(6),y,w-u(12),10)+u(2); final String jb=f.joinBlock(hd); if(vis(y,u(36))) button(c,x+u(6),y,u(220),u(32),jb==null?"Invite "+hd.name.split(" ")[0]+" to join":jb,jb==null?0xcc3a6a4a:0x88444444,()->{ String r=f.joinBlock(hd); if(r!=null) showToast(r); else f.join(hd); }); y+=u(38); any=true; }

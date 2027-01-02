@@ -22,6 +22,12 @@ public final class Art {
         float bw=b.getWidth(),bh=b.getHeight(),k=Math.max(w/bw,h/bh),vw=w/k,vh=h/k;
         sr.set((int)((bw-vw)/2),(int)((bh-vh)/2),(int)((bw+vw)/2),(int)((bh+vh)/2)); dr.set(x,y,x+w,y+h);
         bp.setAlpha(Math.max(0,Math.min(255,alpha))); c.drawBitmap(b,sr,dr,bp); return true; }
+    /** Tile the image across a rect in square cells of the given size, shifted by the scroll offsets (for weather layers). */
+    public static boolean drawTile(Canvas c,String name,float x,float y,float w,float h,float cell,float offX,float offY,int alpha){
+        Bitmap b=get(name); if(b==null||cell<8||alpha<=0) return false; sr.set(0,0,b.getWidth(),b.getHeight()); bp.setAlpha(Math.min(255,alpha));
+        float ox=((offX%cell)+cell)%cell,oy=((offY%cell)+cell)%cell;
+        for(float yy=y-oy;yy<y+h;yy+=cell) for(float xx=x-ox;xx<x+w;xx+=cell){ dr.set(xx,yy,xx+cell,yy+cell); c.drawBitmap(b,sr,dr,bp); }
+        return true; }
     /** Same, clipped to a rounded rectangle. */
     public static boolean drawRound(Canvas c,String name,float x,float y,float w,float h,float rad,int alpha){
         if(!has(name)) return false;

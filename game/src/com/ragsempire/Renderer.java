@@ -18,7 +18,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
     public volatile Game game; public volatile boolean titleMode=true; public volatile HudData hud=new HudData();
     public final World previewWorld=new World(777); // title background
     public volatile float panX,panZ,camPitch=0.5f,camDist=8f; public volatile boolean commandView,atlasOpen;
-    private float fogK,fogR,fogG,fogB; private int prog,aPos,aCol,uMVP,uTint,uLight,uFog,uFogCol,uTex=-1,detailTex; public boolean texturedShader; private int w=1,h=1;
+    private float fogK,fogR,fogG,fogB; private int prog,aPos,aCol,uMVP,uTint,uLight,uFog,uFogCol,uTex=-1,detailTex,texG,texS,texN,skyProg,skyPos,skyVbo,skyClouds,skyStars,uSkyC,uSkyS,uSkyCol,uSkyP,uSkyN,uTexG=-1,uTexS=-1,uTexN=-1; public boolean texturedShader,biomeShader; private int w=1,h=1;
     private final float[] proj=new float[16],view=new float[16],vp=new float[16],inv=new float[16],tmp=new float[16],tmp2=new float[16],model=new float[16];
     private volatile float[] invVP=new float[16];
     private long lastNs; private float camX,camY,camZ,tgtX,tgtY,tgtZ; private float title_t;
@@ -31,25 +31,49 @@ public final class Renderer implements GLSurfaceView.Renderer {
 
     // ---------------- GL setup ----------------
     private static int compile(int type,String src){ int s=GLES20.glCreateShader(type); GLES20.glShaderSource(s,src); GLES20.glCompileShader(s); return s; }
+    /** Sky backdrop: cloud structure over the time-of-day colour, stars at night. Drawn first, never touches depth. */
+    private void drawSky(float yaw,float pitch,float aspect,float k,float sr,float sg,float sb,float wxv){
+        float night=Math.max(0f,Math.min(1f,(0.45f-k)*2.2f)); GLES20.glUseProgram(skyProg); GLES20.glDepthMask(false);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,skyClouds); GLES20.glUniform1i(uSkyC,0); GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,skyStars); GLES20.glUniform1i(uSkyS,1);
+        GLES20.glUniform3f(uSkyCol,sr,sg,sb); GLES20.glUniform4f(uSkyP,yaw*0.32f+(float)clock*0.003f,0.5f-pitch*0.35f,aspect,0.55f+0.45f*Math.min(1f,wxv*1.3f)); GLES20.glUniform2f(uSkyN,night,0f);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,skyVbo); GLES20.glVertexAttribPointer(skyPos,3,GLES20.GL_FLOAT,false,24,0); GLES20.glVertexAttribPointer(skyPos==0?1:0,3,GLES20.GL_FLOAT,false,24,12); GLES20.glEnableVertexAttribArray(skyPos);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,6); GLES20.glDisableVertexAttribArray(skyPos); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glDepthMask(true); }
+    /** Link a program; returns 0 (and leaves nothing bound) when compile or link fails. */
+    private static int linkProg(String vs,String fs){ int p2=GLES20.glCreateProgram(); GLES20.glAttachShader(p2,compile(GLES20.GL_VERTEX_SHADER,vs)); GLES20.glAttachShader(p2,compile(GLES20.GL_FRAGMENT_SHADER,fs)); GLES20.glLinkProgram(p2); int[] ok=new int[1]; GLES20.glGetProgramiv(p2,GLES20.GL_LINK_STATUS,ok,0); return ok[0]!=0?p2:0; }
+    /** Upload a bitmap as a repeating mipmapped texture on the given unit. */
+    private static int makeTex(Bitmap b,int unit){ int[] tx=new int[1]; GLES20.glGenTextures(1,tx,0); GLES20.glActiveTexture(GLES20.GL_TEXTURE0+unit); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,tx[0]);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR_MIPMAP_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_REPEAT); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_REPEAT);
+        android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,b,0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); return tx[0]; }
     @Override public void onSurfaceCreated(GL10 gl,EGLConfig c){
         String vs="attribute vec3 aPos;attribute vec3 aCol;uniform mat4 uMVP;uniform vec2 uFog;varying vec3 vCol;varying float vFog;void main(){gl_Position=uMVP*vec4(aPos,1.0);vCol=aCol;vFog=clamp((gl_Position.w-uFog.x)/(uFog.y-uFog.x),0.0,1.0);}";
         String fs="precision mediump float;varying vec3 vCol;varying float vFog;uniform vec4 uTint;uniform vec3 uLight;uniform vec3 uFogCol;void main(){vec3 c=vCol*uTint.rgb*uLight;c=mix(c,uFogCol,vFog);gl_FragColor=vec4(c,uTint.a);}";
-        prog=0; texturedShader=false; detailTex=0; uTex=-1;
-        Bitmap dt=Art.get("detail_tex");
-        if(dt!=null){ // textured shader: a tiling detail image modulates the vertex colours. Any failure falls back to the plain shader below.
-            String vs2="attribute vec3 aPos;attribute vec3 aCol;uniform mat4 uMVP;uniform vec2 uFog;varying vec3 vCol;varying float vFog;varying highp vec2 vUV;void main(){gl_Position=uMVP*vec4(aPos,1.0);vCol=aCol;vUV=aPos.xz*0.30+vec2(aPos.y*0.45,aPos.y*0.21);vFog=clamp((gl_Position.w-uFog.x)/(uFog.y-uFog.x),0.0,1.0);}";
+        prog=0; texturedShader=false; detailTex=0; uTex=-1; biomeShader=false; skyProg=0;
+        Bitmap dt=Art.get("detail_tex"),tg=Art.get("tex_grass"),ts=Art.get("tex_sand"),tn=Art.get("tex_snow");
+        String vs2="attribute vec3 aPos;attribute vec3 aCol;uniform mat4 uMVP;uniform vec2 uFog;varying vec3 vCol;varying float vFog;varying highp vec2 vUV;void main(){gl_Position=uMVP*vec4(aPos,1.0);vCol=aCol;vUV=aPos.xz*0.30+vec2(aPos.y*0.45,aPos.y*0.21);vFog=clamp((gl_Position.w-uFog.x)/(uFog.y-uFog.x),0.0,1.0);}";
+        if(dt!=null&&tg!=null&&ts!=null&&tn!=null){ // biome shader: four tiling textures (rock, grass, sand, snow) picked from the vertex colour
+            String fs3="precision mediump float;varying vec3 vCol;varying float vFog;varying highp vec2 vUV;uniform sampler2D uTex;uniform sampler2D uTexG;uniform sampler2D uTexS;uniform sampler2D uTexN;uniform vec4 uTint;uniform vec3 uLight;uniform vec3 uFogCol;"
+                +"void main(){vec3 b=vCol;float lum=(b.r+b.g+b.b)/3.0;float wG=clamp((b.g-max(b.r,b.b)*1.02)*9.0,0.0,1.0);float wN=clamp((lum-0.70)*7.0,0.0,1.0)*(1.0-wG);float wS=clamp((min(b.r,b.g)-b.b*1.22)*5.0,0.0,1.0)*(1.0-wG)*(1.0-wN);float wR=max(0.0,1.0-wG-wN-wS);"
+                +"float t=texture2D(uTex,vUV).r*wR+texture2D(uTexG,vUV).r*wG+texture2D(uTexS,vUV).r*wS+texture2D(uTexN,vUV).r*wN;vec3 c=b*uTint.rgb*uLight*(0.62+0.76*t);c=mix(c,uFogCol,vFog);gl_FragColor=vec4(c,uTint.a);}";
+            try{ int p3=linkProg(vs2,fs3); if(p3!=0){ detailTex=makeTex(dt,0); texG=makeTex(tg,1); texS=makeTex(ts,2); texN=makeTex(tn,3); prog=p3; texturedShader=true; biomeShader=true; } }catch(Throwable e){ prog=0; texturedShader=false; biomeShader=false; }
+        }
+        if(!texturedShader&&dt!=null){ // single detail texture
             String fs2="precision mediump float;varying vec3 vCol;varying float vFog;varying highp vec2 vUV;uniform sampler2D uTex;uniform vec4 uTint;uniform vec3 uLight;uniform vec3 uFogCol;void main(){float t=texture2D(uTex,vUV).r;vec3 c=vCol*uTint.rgb*uLight*(0.62+0.76*t);c=mix(c,uFogCol,vFog);gl_FragColor=vec4(c,uTint.a);}";
-            try{ int p2=GLES20.glCreateProgram(); int v=compile(GLES20.GL_VERTEX_SHADER,vs2),fr=compile(GLES20.GL_FRAGMENT_SHADER,fs2); GLES20.glAttachShader(p2,v); GLES20.glAttachShader(p2,fr); GLES20.glLinkProgram(p2);
-                int[] ok=new int[1]; GLES20.glGetProgramiv(p2,GLES20.GL_LINK_STATUS,ok,0);
-                if(ok[0]!=0){ int[] tx=new int[1]; GLES20.glGenTextures(1,tx,0); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,tx[0]);
-                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR_MIPMAP_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
-                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_REPEAT); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_REPEAT);
-                    android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,dt,0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); detailTex=tx[0]; prog=p2; texturedShader=true; }
-            }catch(Throwable e){ prog=0; texturedShader=false; }
+            try{ int p2=linkProg(vs2,fs2); if(p2!=0){ detailTex=makeTex(dt,0); prog=p2; texturedShader=true; } }catch(Throwable e){ prog=0; texturedShader=false; }
         }
         if(!texturedShader){ prog=GLES20.glCreateProgram(); GLES20.glAttachShader(prog,compile(GLES20.GL_VERTEX_SHADER,vs)); GLES20.glAttachShader(prog,compile(GLES20.GL_FRAGMENT_SHADER,fs)); GLES20.glLinkProgram(prog); }
+        Bitmap sk=Art.get("sky_clouds"),ss=Art.get("sky_stars");
+        if(sk!=null&&ss!=null){ // sky backdrop: cloud structure over the time-of-day colour, plus stars at night
+            String svs="attribute vec3 aPos;varying vec2 vN;void main(){vN=aPos.xy;gl_Position=vec4(aPos.xy,0.9999,1.0);}";
+            String sfs="precision mediump float;varying vec2 vN;uniform sampler2D uC;uniform sampler2D uS;uniform vec3 uSky;uniform vec4 uP;uniform vec2 uNight;"
+                +"void main(){vec2 uv=vec2(uP.x+vN.x*0.24*uP.z,uP.y+vN.y*0.30);float cl=smoothstep(0.12,0.90,texture2D(uC,vec2(uv.x,clamp(uv.y,0.05,0.95))).r)*uP.w;float h=clamp(vN.y*0.9+0.55,0.0,1.0);cl*=h;"
+                +"vec3 cc=mix(vec3(1.0),uSky*1.25,0.30)*(1.0-0.85*uNight.x);vec3 col=mix(uSky,cc,cl*0.85);float st=texture2D(uS,uv*1.7).r*uNight.x*(1.0-cl)*h;col+=vec3(st);gl_FragColor=vec4(col,1.0);}";
+            try{ int sp=linkProg(svs,sfs); if(sp!=0){ skyClouds=makeTex(sk,0); skyStars=makeTex(ss,1); skyProg=sp; skyPos=GLES20.glGetAttribLocation(sp,"aPos"); uSkyC=GLES20.glGetUniformLocation(sp,"uC"); uSkyS=GLES20.glGetUniformLocation(sp,"uS"); uSkyCol=GLES20.glGetUniformLocation(sp,"uSky"); uSkyP=GLES20.glGetUniformLocation(sp,"uP"); uSkyN=GLES20.glGetUniformLocation(sp,"uNight");
+                int[] b=new int[1]; GLES20.glGenBuffers(1,b,0); skyVbo=b[0]; float[] q={-1,-1,0,0,0,0, 1,-1,0,0,0,0, 1,1,0,0,0,0, -1,-1,0,0,0,0, 1,1,0,0,0,0, -1,1,0,0,0,0}; FloatBuffer fb=ByteBuffer.allocateDirect(q.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer(); fb.put(q); fb.position(0);
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,skyVbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,q.length*4,fb,GLES20.GL_STATIC_DRAW); } }catch(Throwable e){ skyProg=0; }
+        }
         aPos=GLES20.glGetAttribLocation(prog,"aPos"); aCol=GLES20.glGetAttribLocation(prog,"aCol"); uMVP=GLES20.glGetUniformLocation(prog,"uMVP"); uTint=GLES20.glGetUniformLocation(prog,"uTint");
-        uLight=GLES20.glGetUniformLocation(prog,"uLight"); uFog=GLES20.glGetUniformLocation(prog,"uFog"); uFogCol=GLES20.glGetUniformLocation(prog,"uFogCol"); if(texturedShader) uTex=GLES20.glGetUniformLocation(prog,"uTex");
+        uLight=GLES20.glGetUniformLocation(prog,"uLight"); uFog=GLES20.glGetUniformLocation(prog,"uFog"); uFogCol=GLES20.glGetUniformLocation(prog,"uFogCol"); if(texturedShader){ uTex=GLES20.glGetUniformLocation(prog,"uTex"); if(biomeShader){ uTexG=GLES20.glGetUniformLocation(prog,"uTexG"); uTexS=GLES20.glGetUniformLocation(prog,"uTexS"); uTexN=GLES20.glGetUniformLocation(prog,"uTexN"); } }
         GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
         chunks.clear(); builtWorld=null; buildStatic(); lastNs=System.nanoTime();
     }
@@ -376,6 +400,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         if(!title&&g.active!=null){ int tb=g.active.terr; float tk=Terrain.FOG[tb]>=0?Terrain.FOGK[tb]:0f; int tc=Terrain.FOG[tb]>=0?Terrain.FOG[tb]:0xffffff; float e=Math.min(1f,dt*0.6f); fogK+=(tk-fogK)*e; fogR+=(((tc>>16)&255)/255f-fogR)*e; fogG+=(((tc>>8)&255)/255f-fogG)*e; fogB+=((tc&255)/255f-fogB)*e; float dayK=0.35f+0.65f*Math.min(1f,k*1.2f); sr+=(fogR*dayK-sr)*fogK; sg+=(fogG*dayK-sg)*fogK; sb+=(fogB*dayK-sb)*fogK; }
         float wxv=(!title&&g.active!=null)?g.weather.visual():0f; if(wxv>0f){ float gr=(sr+sg+sb)/3f*0.75f; float m=Math.min(0.75f,wxv*0.7f); sr+=(gr-sr)*m; sg+=(gr-sg)*m; sb+=(gr*1.05f-sb)*m; float dk=1f-0.3f*wxv; lr*=dk; lg*=dk; lb*=dk; }
         GLES20.glClearColor(sr,sg,sb,1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
+        if(skyProg!=0) drawSky(title?(float)(clock*0.04):g.camYaw,camPitch,(float)w/h,k,sr,sg,sb,wxv);
         float aspect=(float)w/h; Matrix.perspectiveM(proj,0,60f,aspect,0.4f,260f);
         if(title){ title_t+=dt; float a=title_t*0.05f; tgtX=30+(float)Math.cos(a)*40; tgtZ=30+(float)Math.sin(a)*40; tgtY=world.height(tgtX,tgtZ)+2f; float cx=tgtX+(float)Math.cos(a+1.2f)*22,cz=tgtZ+(float)Math.sin(a+1.2f)*22; camX=cx;camZ=cz;camY=world.height(cx,cz)+11f; }
         else synchronized(g){
@@ -391,7 +416,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         Matrix.setLookAtM(view,0,camX,camY,camZ,tgtX,tgtY,tgtZ,0,1,0); Matrix.multiplyMM(vp,0,proj,0,view,0);
         Matrix.invertM(inv,0,vp,0); invVP=inv.clone();
         if(title) updateChunks(world,tgtX,tgtZ); else synchronized(g){ updateChunks(world,tgtX,tgtZ); }
-        GLES20.glUseProgram(prog); if(texturedShader){ GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,detailTex); GLES20.glUniform1i(uTex,0); } GLES20.glUniform3f(uLight,lr,lg,lb); GLES20.glUniform2f(uFog,70f*(1f-0.55f*wxv),(commandView?250f:190f)*(1f-0.6f*wxv)); GLES20.glUniform3f(uFogCol,sr,sg,sb);
+        GLES20.glUseProgram(prog); if(texturedShader){ GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,detailTex); GLES20.glUniform1i(uTex,0); if(biomeShader){ GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texG); GLES20.glUniform1i(uTexG,1); GLES20.glActiveTexture(GLES20.GL_TEXTURE2); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texS); GLES20.glUniform1i(uTexS,2); GLES20.glActiveTexture(GLES20.GL_TEXTURE3); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texN); GLES20.glUniform1i(uTexN,3); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); } } GLES20.glUniform3f(uLight,lr,lg,lb); GLES20.glUniform2f(uFog,70f*(1f-0.55f*wxv),(commandView?250f:190f)*(1f-0.6f*wxv)); GLES20.glUniform3f(uFogCol,sr,sg,sb);
         Matrix.setIdentityM(model,0);
         // terrain + scenery
         for(Chunk c:chunks.values()){ float mx=c.cx*World.CH+16-camX,mz=c.cz*World.CH+16-camZ; if(mx*mx+mz*mz>230*230) continue; bind(c); draw(c,model,1,1,1,1); }

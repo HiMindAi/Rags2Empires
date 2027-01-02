@@ -31,6 +31,25 @@ for f in sorted(os.listdir(R4)):
         a=np.asarray(im).astype('float32'); yy,xx=np.mgrid[0:192,0:192]; d=np.sqrt(((xx-96)/96)**2+((yy-96)/96)**2); v=np.clip(1.15-0.5*d**2,0.55,1.0)[...,None]
         im=Image.fromarray(np.clip(a*v,0,255).astype('uint8'))
     im.save(f'{O}/{n}.png',optimize=True)
+R5='/home/claude/assets_gen/raw5'
+def seamless(a,size=256):
+    a=a.astype('float32'); n=a.shape[0]; u=np.sin(np.pi*(np.arange(n)+0.5)/n); m=np.outer(u,u)**1.2; r=np.roll(a,(n//2,n//2),(0,1)); return a*m+r*(1-m)
+def norm(t,std): return np.clip((t-t.mean())/max(1,t.std())*std+128,0,255).astype('uint8')
+for src,dst,std in (('bio_grass','tex_grass',30),('bio_sand','tex_sand',22),('bio_snow','tex_snow',16)):
+    fp=f'{R5}/{src}.png'
+    if os.path.exists(fp):
+        g=Image.open(fp).convert('L').crop((64,64,320,320)); Image.fromarray(norm(seamless(np.asarray(g)),std)).convert('RGB').save(f'{O}/{dst}.png',optimize=True)
+fp=f'{R5}/sky_a.png'
+if os.path.exists(fp):
+    g=ImageOps.autocontrast(Image.open(fp).convert('L'),cutoff=3); a=np.asarray(g).astype('float32'); wd=a.shape[1]; u=np.sin(np.pi*(np.arange(wd)+0.5)/wd)[None,:]; r=np.roll(a,wd//2,1); a=a*u+r*(1-u)
+    Image.fromarray(np.clip(a,0,255).astype('uint8')).convert('RGB').save(f'{O}/sky_clouds.png',optimize=True)
+for f in ('sky_stars','wx_rain','wx_snow','wx_mist'):
+    Image.open(f'/home/claude/assets_gen/raw6/{f}.png').save(f'{O}/{f}.png',optimize=True)
+for f in sorted(os.listdir(R5)):
+    if not f.startswith('npc_'): continue
+    im=Image.open(f'{R5}/{f}').convert('RGB').resize((192,192),Image.LANCZOS); im=ImageEnhance.Color(im).enhance(0.72); im=ImageEnhance.Contrast(im).enhance(1.06)
+    a=np.asarray(im).astype('float32'); yy,xx=np.mgrid[0:192,0:192]; d=np.sqrt(((xx-96)/96)**2+((yy-96)/96)**2); v=np.clip(1.15-0.5*d**2,0.55,1.0)[...,None]
+    Image.fromarray(np.clip(a*v,0,255).astype('uint8')).save(f'{O}/{f}',optimize=True)
 P='/home/claude/assets_gen/pick'
 import numpy as np
 for f in sorted(os.listdir(P)):
