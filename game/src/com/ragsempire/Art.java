@@ -28,5 +28,8 @@ public final class Art {
         c.save(); clip.reset(); dr.set(x,y,x+w,y+h); clip.addRoundRect(dr,rad,rad,Path.Direction.CW); c.clipPath(clip);
         boolean ok=draw(c,name,x,y,w,h,alpha); c.restore(); return ok; }
     public static String item(Item it){ if(it==null) return null; switch(it.slot){ case 0: return "weapon_"+Defs.WTYPE[Math.max(0,Math.min(Defs.WTYPE.length-1,it.wtype))].toLowerCase(Locale.ROOT); case 1: return "slot_helm"; case 2: return "slot_armor"; case 3: return "slot_boots"; default: return "slot_ring"; } }
+    public static String skill(int id){ return "skill_"+id; }
+    public static String foe(int type){ if(type<0||type>=Defs.FOE.length) return null; return "foe_"+Defs.FOE[type].name.toLowerCase(Locale.ROOT).replace(' ','_'); }
+    public static String banner(int poiType){ switch(poiType){ case 0: return "banner_town"; case 1: return "banner_village"; case 2: return "banner_camp"; case 3: return "banner_ruin"; default: return "banner_fort"; } }
     public static String cls(String className){ return className==null?null:"cls_"+className.toLowerCase(Locale.ROOT).replace(' ','_'); }
 }

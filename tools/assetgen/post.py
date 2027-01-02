@@ -21,6 +21,16 @@ import numpy as np
 g=Image.open('/home/claude/assets_gen/raw3/detail_a.png').convert('L').crop((64,64,320,320)); a=np.asarray(g).astype('float32')
 u=np.sin(np.pi*(np.arange(256)+0.5)/256); m=np.outer(u,u)**1.2; r=np.roll(a,(128,128),(0,1)); t=a*m+r*(1-m)
 t=(t-t.mean())/max(1,t.std())*34+128; Image.fromarray(np.clip(t,0,255).astype('uint8')).convert('RGB').save(O+'/detail_tex.png',optimize=True)
+R4='/home/claude/assets_gen/raw4'
+for f in sorted(os.listdir(R4)):
+    n=f[:-4]; im=Image.open(f'{R4}/{f}').convert('RGB')
+    if n.startswith('banner_'):
+        im=im.resize((1024,410),Image.LANCZOS); im=ImageEnhance.Color(im).enhance(0.85)
+    else:
+        im=im.resize((192,192),Image.LANCZOS); im=ImageEnhance.Color(im).enhance(0.72); im=ImageEnhance.Contrast(im).enhance(1.06)
+        a=np.asarray(im).astype('float32'); yy,xx=np.mgrid[0:192,0:192]; d=np.sqrt(((xx-96)/96)**2+((yy-96)/96)**2); v=np.clip(1.15-0.5*d**2,0.55,1.0)[...,None]
+        im=Image.fromarray(np.clip(a*v,0,255).astype('uint8'))
+    im.save(f'{O}/{n}.png',optimize=True)
 P='/home/claude/assets_gen/pick'
 import numpy as np
 for f in sorted(os.listdir(P)):

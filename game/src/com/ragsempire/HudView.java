@@ -47,6 +47,17 @@ public final class HudView extends View {
     void rrect(Canvas c,float x,float y,float w,float h,int fill,int stroke){ float rad=u(8); if((fill>>>24)>=0x80&&h>u(14)&&w>u(14)) gradRect(c,x,y,w,h,rad,lit(fill,0.10f),drk(fill,0.18f)); else { rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.FILL); p.setColor(fill); c.drawRoundRect(rf,rad,rad,p); } if(stroke!=0){ rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(stroke); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL);} }
     void serifTxt(Canvas c,String s,float x,float y,float size,int col,Paint.Align al){ tp.setTypeface(serif); txt(c,s,x,y,size,col,al,true); tp.setTypeface(Typeface.DEFAULT_BOLD); }
     private final Typeface serif=Typeface.create(Typeface.SERIF,Typeface.BOLD);
+    /** Focus frame for the enemy being fought (auto-fight target, or the hero's current target). */
+    void targetFrame(Canvas c,Game g,Game.Unit a){
+        if(a==null) return; Game.Unit t=(g.af&&g.afT!=null&&!g.afT.dead)?g.afT:null;
+        if(t==null&&a.target!=null&&a.target.kind==2&&!a.target.dead){ float dx=a.target.x-a.x,dz=a.target.z-a.z; if(dx*dx+dz*dz<18f*18f) t=a.target; }
+        if(t==null||t.cls<0||t.cls>=Defs.FOE.length) return;
+        float w=u(236),h=u(46),x=W/2f-w/2f,y=u(122); if(x<u(230)) x=u(230);
+        rrect(c,x,y,w,h,0xcc141820,t.boss?0xffd040ff:0xaac9a04a); float is=h-u(10); float rad=u(7);
+        if(!Art.drawRound(c,Art.foe(t.cls),x+u(5),y+u(5),is,is,rad,255)){ gradRect(c,x+u(5),y+u(5),is,is,rad,lit(0xff803030,0.1f),0xff3a1010); txt(c,Defs.FOE[t.cls].name.substring(0,1),x+u(5)+is/2,y+u(5)+is*0.66f,16,0xfff2e6c0,Paint.Align.CENTER,true); }
+        rf.set(x+u(5),y+u(5),x+u(5)+is,y+u(5)+is); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.6f)); p.setColor(0xffc9a04a); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL);
+        float tx=x+is+u(12); String nm=(t.name!=null&&t.name.length()>0?t.name:Defs.FOE[t.cls].name)+"  Lv"+t.level; txt(c,fit(nm,w-is-u(20),13),tx,y+u(19),13,t.boss?0xffe0a0ff:0xffffff,Paint.Align.LEFT,true);
+        bar(c,tx,y+u(26),w-is-u(22),u(9),t.maxhp>0?t.hp/t.maxhp:0,t.boss?0xd040ff:0xe03030); txt(c,(int)Math.max(0,t.hp)+" / "+(int)t.maxhp,tx+(w-is-u(22))/2,y+u(34.5f),8,0xffffff,Paint.Align.CENTER,true); }
     /** Class portrait: generated art when present, otherwise a coloured emblem with the class initial. */
     void portrait(Canvas c,int cls,float x,float y,float sz){
         Defs.Cls cl=Defs.CLASS[Math.max(0,Math.min(Defs.CLASS.length-1,cls))]; float rad=u(9);
@@ -95,12 +106,15 @@ public final class HudView extends View {
     void bar(Canvas c,float x,float y,float w,float h,float f,int col){ f=Math.max(0,Math.min(1,f)); float rad=Math.min(u(4),h/2); rf.set(x-u(1),y-u(1),x+w+u(1),y+h+u(1)); p.setStyle(Paint.Style.FILL); p.setColor(0xcc05070c); c.drawRoundRect(rf,rad+u(1),rad+u(1),p);
         float fw=(w-u(2))*f; if(fw>=u(1.5f)&&h>u(3)){ int b=col|0xff000000; gradRect(c,x+u(1),y+u(1),fw,h-u(2),rad,lit(b,0.35f),drk(b,0.22f)); p.setColor(0x44ffffff); rf.set(x+u(2),y+u(1.5f),x+u(1)+fw-u(1),y+u(1.5f)+Math.max(u(1),(h-u(2))*0.28f)); c.drawRoundRect(rf,u(1),u(1),p); }
         rf.set(x-u(1),y-u(1),x+w+u(1),y+h+u(1)); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1)); p.setColor(0x88b08a3a); c.drawRoundRect(rf,rad+u(1),rad+u(1),p); p.setStyle(Paint.Style.FILL); }
+    String btnIcon;
     void circleBtn(Canvas c,float cx,float cy,float r,String label,int col,float cdFrac,Runnable down,Runnable up,Runnable click){
         p.setStyle(Paint.Style.FILL); p.setColor(0x55000000); c.drawCircle(cx,cy+u(2),r,p);
         { int b=(col&0xffffff)|0xff000000; long k=((long)Math.round(r)<<40)^(b&0xffffffffL); RadialGradient rg=rcache.get(k); if(rg==null){ if(rcache.size()>200) rcache.clear(); rg=new RadialGradient(0,-r*0.35f,r*1.35f,(lit(b,0.30f)&0xffffff)|0xd8000000,(drk(b,0.55f)&0xffffff)|0xe6000000,Shader.TileMode.CLAMP); rcache.put(k,rg); }
           c.save(); c.translate(cx,cy); p.setShader(rg); c.drawCircle(0,0,r,p); p.setShader(null); c.restore(); }
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.2f)); p.setColor(0xddd9b25a); c.drawCircle(cx,cy,r,p); p.setStrokeWidth(u(1f)); p.setColor(0x55000000); c.drawCircle(cx,cy,r-u(2.2f),p); p.setStyle(Paint.Style.FILL);
+        boolean ico=false; if(btnIcon!=null&&Art.has(btnIcon)){ ico=Art.drawRound(c,btnIcon,cx-r+u(3),cy-r+u(3),2*r-u(6),2*r-u(6),r,255); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.2f)); p.setColor(0xddd9b25a); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.FILL); }
         if(cdFrac>0){ p.setColor(0xaa000000); rf.set(cx-r,cy-r,cx+r,cy+r); c.drawArc(rf,-90,360*cdFrac,true,p); }
+        if(ico&&label!=null&&label.length()>0){ float fs2=r/d>40?11:9; String l=fit(label,r*1.6f,fs2); float pw2=Math.min(r*1.8f,tw(l,fs2)+u(8)); rf.set(cx-pw2/2,cy+r*0.42f,cx+pw2/2,cy+r*0.42f+fs2*d*1.35f); p.setColor(0xaa000000); c.drawRoundRect(rf,u(6),u(6),p); txt(c,l,cx,cy+r*0.42f+fs2*d*1.0f,fs2,0xffffff,Paint.Align.CENTER,true); label=""; }
         if("\u2630".equals(label)||"\u21c4".equals(label)){ p.setColor(0xfff2e6c0); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.6f)); p.setStrokeCap(Paint.Cap.ROUND);
             if("\u2630".equals(label)){ float hw=r*0.46f; for(int k=-1;k<=1;k++) c.drawLine(cx-hw,cy+k*r*0.3f,cx+hw,cy+k*r*0.3f,p); }
             else { float hw=r*0.5f,ah=r*0.2f,y1=cy-r*0.18f,y2=cy+r*0.24f; c.drawLine(cx-hw,y1,cx+hw,y1,p); c.drawLine(cx+hw,y1,cx+hw-ah,y1-ah,p); c.drawLine(cx+hw,y1,cx+hw-ah,y1+ah,p);
@@ -151,6 +165,7 @@ public final class HudView extends View {
         float r=u(21); int i=qN++; int row=i/qPerRow,colI=i%qPerRow; float cx=qRight-r-colI*qStep, cy=qBottomY-r-row*qStep; circleBtn(c,cx,cy,r,label,col,cdFrac,down,up,click); }
     void drawHud(Canvas c,Game g){
         Game.Unit a=g.active; Renderer.HudData hd=rend.hud; landscape=W>H; float m=u(14);
+        if(screen==S_NONE&&landscape) targetFrame(c,g,a);
         // enemy bars / floating text
         if(hd!=null&&screen==S_NONE){
             for(Renderer.Bar b:hd.bars){ float bw=u(b.boss?80:44); bar(c,b.x-bw/2,b.y,bw,u(b.boss?7:5),b.frac,b.ally?0x40d060:b.boss?0xd040ff:0xe03030); if(b.poise<0.999f) bar(c,b.x-bw/2,b.y+u(b.boss?8:6),bw,u(2),b.poise,0xe0c040); if(b.tag!=null) txt(c,b.tag,b.x,b.y+u(b.boss?20:17),9,0xffe0a0,Paint.Align.CENTER,true); if(b.name!=null) txt(c,b.name,b.x,b.y-u(3),b.boss?11:9,b.boss?0xffe0ff:0xffffff,Paint.Align.CENTER,true); }
@@ -229,7 +244,7 @@ public final class HudView extends View {
     }
     void skillBtn(Canvas c,Game g,Game.Unit a,int i,float cx,float cy,float r){
         int s=g.skillId(a,i); float cd=g.skillCd(a,i); float f=cd>0?cd/Defs.SKILL_CD[s]:0; String n=Defs.SKILL_NAME[s]; String lab=n;
-        circleBtn(c,cx,cy,r,lab,0x305090,f,()->{ g.castSkill(g.active,i); },null,null); }
+        btnIcon=Art.skill(s); circleBtn(c,cx,cy,r,lab,0x305090,f,()->{ g.castSkill(g.active,i); },null,null); btnIcon=null; }
     void drawMini(Canvas c,Renderer.HudData hd,Game g,float cx,float cy,float r){
         
         if(mini==null){ mini=Bitmap.createBitmap(40,40,Bitmap.Config.ARGB_8888); }
@@ -241,10 +256,11 @@ public final class HudView extends View {
     }
 
     // ---------------- menus ----------------
+    String panelBanner;
     void panel(Canvas c,String title,boolean showClose){
         p.setStyle(Paint.Style.FILL); p.setColor(0xcc04060a); c.drawRect(0,0,W,H,p); float x=u(14),y=u(10),w=W-u(28),h=H-u(20);
         rf.set(x,y+u(3),x+w,y+h+u(3)); p.setColor(0x66000000); c.drawRoundRect(rf,u(12),u(12),p);
-        gradRect(c,x,y,w,h,u(12),0xf5232a3a,0xf50d1018); Art.drawRound(c,"panel_dark",x+u(2),y+u(2),w-u(4),h-u(4),u(10),70);
+        gradRect(c,x,y,w,h,u(12),0xf5232a3a,0xf50d1018); Art.drawRound(c,"panel_dark",x+u(2),y+u(2),w-u(4),h-u(4),u(10),70); if(panelBanner!=null&&Art.drawRound(c,panelBanner,x+u(3),y+u(3),w-u(6),u(60),u(9),210)) gradRect(c,x+u(3),y+u(3),w-u(6),u(60),u(9),0x00000000,0xc00d1018);
         gradRect(c,x+u(3),y+u(3),w-u(6),Math.min(u(52),h*0.3f),u(10),0x40e6c76a,0x00e6c76a);
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.2f)); p.setColor(0xffc9a04a); rf.set(x,y,x+w,y+h); c.drawRoundRect(rf,u(12),u(12),p);
         p.setStrokeWidth(u(1f)); p.setColor(0x88c9a04a); rf.set(x+u(5),y+u(5),x+w-u(5),y+h-u(5)); c.drawRoundRect(rf,u(8),u(8),p); p.setStyle(Paint.Style.FILL);
@@ -998,7 +1014,7 @@ public final class HudView extends View {
     }
     void drawHub(Canvas c,Game g){
         final World.Poi p2=hubPoi; if(p2==null){ open(S_NONE); return; } boolean town=p2.type==World.T_TOWN||p2.type==World.T_VILLAGE; boolean own=g.isOwned(p2);
-        panel(c,p2.name+" — "+World.typeName(p2)+(own?" (yours)":""),false);
+        panelBanner=Art.banner(p2.type); panel(c,p2.name+" — "+World.typeName(p2)+(own?" (yours)":""),false); panelBanner=null;
         button(c,W-u(104),u(18),u(80),u(34),"Leave",0xcc7a3a3a,()->open(S_NONE));
         txt(c,"Realm of "+Defs.REALM[g.realmOf(p2)]+" ("+g.lordName(g.realmOf(p2))+", "+Game.ST_NAME[g.stance[g.realmOf(p2)]]+") · level "+p2.level+" · Gold "+g.gold,u(28),u(62),12,0xffe080);
         float bw=(W-u(80))/2f,bh=u(44),x=u(28),y=u(70); int col=0;
