@@ -47,6 +47,24 @@ public final class HudView extends View {
     void rrect(Canvas c,float x,float y,float w,float h,int fill,int stroke){ float rad=u(8); if((fill>>>24)>=0x80&&h>u(14)&&w>u(14)) gradRect(c,x,y,w,h,rad,lit(fill,0.10f),drk(fill,0.18f)); else { rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.FILL); p.setColor(fill); c.drawRoundRect(rf,rad,rad,p); } if(stroke!=0){ rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(stroke); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL);} }
     void serifTxt(Canvas c,String s,float x,float y,float size,int col,Paint.Align al){ tp.setTypeface(serif); txt(c,s,x,y,size,col,al,true); tp.setTypeface(Typeface.DEFAULT_BOLD); }
     private final Typeface serif=Typeface.create(Typeface.SERIF,Typeface.BOLD);
+    /** Class portrait: generated art when present, otherwise a coloured emblem with the class initial. */
+    void portrait(Canvas c,int cls,float x,float y,float sz){
+        Defs.Cls cl=Defs.CLASS[Math.max(0,Math.min(Defs.CLASS.length-1,cls))]; float rad=u(9);
+        rf.set(x-u(1),y+u(2),x+sz+u(1),y+sz+u(3)); p.setStyle(Paint.Style.FILL); p.setColor(0x66000000); c.drawRoundRect(rf,rad,rad,p);
+        if(!Art.drawRound(c,Art.cls(cl.name),x,y,sz,sz,rad,255)){ int col=cl.color|0xff000000; gradRect(c,x,y,sz,sz,rad,lit(col,0.25f),drk(col,0.45f)); txt(c,cl.name.substring(0,1),x+sz/2,y+sz*0.66f,Math.max(14f,sz/d*0.5f),0xfff2e6c0,Paint.Align.CENTER,true); }
+        rf.set(x,y,x+sz,y+sz); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2f)); p.setColor(0xffc9a04a); c.drawRoundRect(rf,rad,rad,p); p.setStrokeWidth(u(1f)); p.setColor(0x66000000); rf.set(x+u(2),y+u(2),x+sz-u(2),y+sz-u(2)); c.drawRoundRect(rf,rad-u(2),rad-u(2),p); p.setStyle(Paint.Style.FILL); }
+    /** Item icon with a rarity-coloured rim. Falls back to a tinted tile with the slot letter. */
+    void itemIcon(Canvas c,Item it,float x,float y,float sz){
+        float rad=u(7); int rc=it.color()|0xff000000;
+        if(!Art.drawRound(c,Art.item(it),x,y,sz,sz,rad,255)){ gradRect(c,x,y,sz,sz,rad,lit(drk(rc,0.5f),0.1f),drk(rc,0.8f)); txt(c,Defs.SLOT[it.slot].substring(0,1),x+sz/2,y+sz*0.66f,Math.max(11f,sz/d*0.46f),0xfff2e6c0,Paint.Align.CENTER,true); }
+        rf.set(x,y,x+sz,y+sz); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.8f)); p.setColor(rc); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL); }
+    /** Atlas marker drawn from generated art; false (nothing drawn) when the art is missing. */
+    boolean poiArt(Canvas c,World.Poi q,boolean own,float x,float y,float r,int col){
+        String n=q.type==World.T_TOWN?(own?"poi_keep":"poi_town"):q.type==World.T_VILLAGE?"poi_village":q.type==World.T_CAMP?"poi_camp":q.type==World.T_RUIN?"poi_ruin":"poi_fort";
+        if(!Art.has(n)) return false;
+        p.setStyle(Paint.Style.FILL); p.setColor(0x66000000); c.drawCircle(x,y+u(2),r+u(1),p);
+        Art.drawRound(c,n,x-r,y-r,2*r,2*r,r,255);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.2f)); p.setColor(0xff000000|col); c.drawCircle(x,y,r,p); p.setStyle(Paint.Style.FILL); return true; }
     /** Small gold diamond ornament. */
     void diamond(Canvas c,float cx,float cy,float r,int col){ path.reset(); path.moveTo(cx,cy-r); path.lineTo(cx+r,cy); path.lineTo(cx,cy+r); path.lineTo(cx-r,cy); path.close(); p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawPath(path,p); }
     int offscreen; String offWhat=""; Reg reg(float x,float y,float w,float h,Runnable click){ if(!inList&&(x<-2||y<-2||x+w>W+2||y+h>H+2)){ offscreen++; offWhat=(int)x+","+(int)y+" "+(int)w+"x"+(int)h; } Reg g=new Reg(); g.r.set(x,y,x+w,y+h); g.click=click; if(g.r.intersect(listRect.isEmpty()?new RectF(0,0,W,H):(inList?listRect:new RectF(0,0,W,H)))) nextRegs.add(g); else return null; return g; }
@@ -54,7 +72,7 @@ public final class HudView extends View {
     void button(Canvas c,float x,float y,float w,float h,String label,int bg,Runnable r){
         if(inList&&(y+h<listRect.top||y>listRect.bottom)) return; int base=bg|0xff000000; if((bg>>>24)!=0&&(bg>>>24)<0xff) base=(bg&0xffffff)|0xff000000;
         rf.set(x,y+u(2),x+w,y+h+u(2)); p.setStyle(Paint.Style.FILL); p.setColor(0x55000000); c.drawRoundRect(rf,u(8),u(8),p);
-        gradRect(c,x,y,w,h,u(8),lit(base,0.22f),drk(base,0.30f));
+        gradRect(c,x,y,w,h,u(8),lit(base,0.22f),drk(base,0.30f)); if(h>u(16)) Art.drawRound(c,"btn_wood",x,y,w,h,u(8),46);
         rf.set(x+u(0.75f),y+u(0.75f),x+w-u(0.75f),y+h-u(0.75f)); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.2f)); p.setColor(0x88e6c76a); c.drawRoundRect(rf,u(8),u(8),p);
         p.setColor(0x33ffffff); c.drawLine(x+u(7),y+u(2.2f),x+w-u(7),y+u(2.2f),p); p.setStyle(Paint.Style.FILL);
         float fs=14; while(fs>10.5f&&tw(label,fs)>w-u(10)) fs-=1f; txt(c,fit(label,w-u(8),fs),x+w/2,y+h/2+fs*d*0.36f+u(0.5f),fs,0xffffff,Paint.Align.CENTER,true); reg(x,y,w,h,r); }
@@ -93,7 +111,7 @@ public final class HudView extends View {
     }
 
     void drawTitle(Canvas c){
-        p.setStyle(Paint.Style.FILL); p.setColor(0x66000000); c.drawRect(0,0,W,H,p);
+        p.setStyle(Paint.Style.FILL); boolean bgArt=Art.draw(c,"title_bg",0,0,W,H,255); p.setColor(bgArt?0x33000000:0x66000000); c.drawRect(0,0,W,H,p);
         { float rr=(float)Math.hypot(W,H)*0.62f; c.save(); c.translate(W/2f,H*0.45f); p.setShader(new RadialGradient(0,0,rr,0x00000000,0xcc000000,Shader.TileMode.CLAMP)); c.drawRect(-W,-H,W,H,p); p.setShader(null); c.restore(); }
         float ty=H*0.26f; float ts=Math.min(44f,(W/d-u(40)/d)/9.2f); ts=Math.max(26f,ts);
         tp.setTypeface(serif); tp.setTextSize(ts*d); tp.setTextAlign(Paint.Align.CENTER);
@@ -123,9 +141,9 @@ public final class HudView extends View {
             for(Renderer.TextP t:hd.texts) txt(c,t.s,t.x,t.y,15,t.color,Paint.Align.CENTER,true);
         }
         // ---- top-left: hero card + roster ----
-        float cardW=Math.min(u(214),W*(W<H?0.40f:0.46f)); float x=m,y=m; rrect(c,x,y,cardW,u(60),0xaa101018,0x55ffffff);
-        txt(c,fit(a.name,cardW-u(70),14),x+u(10),y+u(19),14,0xffffff); txt(c,"L"+a.level+" "+Defs.CLASS[a.cls].name,x+u(10),y+u(35),11,0xffd24a); txt(c,(int)a.hp+"/"+(int)a.maxhp,x+cardW-u(10),y+u(19),11,0xffffff,Paint.Align.RIGHT,true); { int mt0=g.moralTier(); txt(c,fit("\u2696 "+Morality.TIER[mt0]+" "+String.format("%+d",Math.round(g.align)),cardW*0.5f,10),x+cardW-u(10),y+u(35),10,0xff000000|Morality.COLOR[mt0],Paint.Align.RIGHT,true); }
-        bar(c,x+u(10),y+u(40),cardW-u(20),u(10),a.hp/a.maxhp,0xe04040); bar(c,x+u(10),y+u(52),cardW-u(20),u(4),(float)a.xp/Game.xpNeed(a.level),0x4090ff);
+        float cardW=Math.min(u(214),W*(W<H?0.40f:0.46f)); float x=m,y=m; rrect(c,x,y,cardW,u(60),0xaa101018,0x55ffffff); float px=cardW>=u(190)?u(46):0; if(px>0) portrait(c,a.cls,x+u(6),y+u(8),u(44));
+        txt(c,fit(a.name,cardW-u(70)-px,14),x+u(10)+px,y+u(19),14,0xffffff); txt(c,"L"+a.level+" "+Defs.CLASS[a.cls].name,x+u(10)+px,y+u(35),11,0xffd24a); txt(c,(int)a.hp+"/"+(int)a.maxhp,x+cardW-u(10),y+u(19),11,0xffffff,Paint.Align.RIGHT,true); { int mt0=g.moralTier(); txt(c,fit("\u2696 "+Morality.TIER[mt0]+" "+String.format("%+d",Math.round(g.align)),cardW*0.5f-px,10),x+cardW-u(10),y+u(35),10,0xff000000|Morality.COLOR[mt0],Paint.Align.RIGHT,true); }
+        bar(c,x+u(10)+px,y+u(40),cardW-u(20)-px,u(10),a.hp/a.maxhp,0xe04040); bar(c,x+u(10)+px,y+u(52),cardW-u(20)-px,u(4),(float)a.xp/Game.xpNeed(a.level),0x4090ff);
         reg(x,y,cardW,u(60),()->{ selHero=Math.max(0,g.roster.indexOf(g.active)); open(S_INV); });
         float rowH=u(24); int maxRows=Math.max(3,Math.min(8,(int)((H*(landscape?0.62f:0.4f)-u(76))/rowH))); float ry=y+u(64);
         for(int i=0;g.roster.size()>1&&i<g.roster.size()&&i<maxRows;i++){ final Game.Unit h=g.roster.get(i); boolean act=h==a; rrect(c,x,ry,cardW,rowH-u(2),act?0xcc304060:0x88101018,act?0xffffd24a:0x33ffffff);
@@ -210,7 +228,7 @@ public final class HudView extends View {
     void panel(Canvas c,String title,boolean showClose){
         p.setStyle(Paint.Style.FILL); p.setColor(0xcc04060a); c.drawRect(0,0,W,H,p); float x=u(14),y=u(10),w=W-u(28),h=H-u(20);
         rf.set(x,y+u(3),x+w,y+h+u(3)); p.setColor(0x66000000); c.drawRoundRect(rf,u(12),u(12),p);
-        gradRect(c,x,y,w,h,u(12),0xf5232a3a,0xf50d1018);
+        gradRect(c,x,y,w,h,u(12),0xf5232a3a,0xf50d1018); Art.drawRound(c,"panel_dark",x+u(2),y+u(2),w-u(4),h-u(4),u(10),70);
         gradRect(c,x+u(3),y+u(3),w-u(6),Math.min(u(52),h*0.3f),u(10),0x40e6c76a,0x00e6c76a);
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.2f)); p.setColor(0xffc9a04a); rf.set(x,y,x+w,y+h); c.drawRoundRect(rf,u(12),u(12),p);
         p.setStrokeWidth(u(1f)); p.setColor(0x88c9a04a); rf.set(x+u(5),y+u(5),x+w-u(5),y+h-u(5)); c.drawRoundRect(rf,u(8),u(8),p); p.setStyle(Paint.Style.FILL);
@@ -318,7 +336,7 @@ public final class HudView extends View {
         if(!port) listBegin(u(74)); ArrayList<Item> items=new ArrayList<>(g.inv); Collections.sort(items,(a,b)->a.slot!=b.slot?a.slot-b.slot:Float.compare(b.power,a.power));
         float ly=port?pty+u(14):listRect.top-scroll; float rowH=u(44); if(!port){ c.save(); c.clipRect(rx,listRect.top,rx+rw,listRect.bottom); }
         for(final Item it:items){ if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean better=g.betterThanEquipped(h,it); rrect(c,rx,ly,rw,rowH-u(3),0x88202a3a,0x55000000|it.color());
-            txt(c,it.name,rx+u(6),ly+u(15),12,it.color()); txt(c,Defs.SLOT[it.slot]+" · ilvl "+it.ilvl+" · "+it.stat()+(better?"  ▲":""),rx+u(6),ly+u(30),10,better?0x80ff80:0xaaaaaa);
+            float is=rowH-u(9); itemIcon(c,it,rx+u(4),ly+u(3),is); float ix=rx+u(4)+is+u(6); txt(c,fit(it.name,rw-u(80)-(ix-rx)-u(4),12),ix,ly+u(15),12,it.color()); txt(c,fit(Defs.SLOT[it.slot]+" · ilvl "+it.ilvl+" · "+it.stat()+(better?"  ▲":""),rw-u(80)-(ix-rx)-u(4),10),ix,ly+u(30),10,better?0x80ff80:0xaaaaaa);
             rf.set(rx,ly,rx+rw-u(80),ly+rowH-u(3)); Reg r=reg(rx,ly,rw-u(80),rowH-u(3),()->g.equip(h,it)); final boolean armed=sellArm==it; button(c,rx+rw-u(76),ly+u(3),u(72),rowH-u(9),armed?"Sure? "+Math.max(1,it.value/2):"Sell "+Math.max(1,it.value/2),armed?0xccaa2a1a:0xcc6a4a1a,()->{ if(sellArm==it){ sellArm=null; g.sell(it); } else sellArm=it; }); }
             ly+=rowH; }
         c.restore(); if(port) listEnd(ly-(listRect.top-scroll)+u(10)); else listEnd(items.size()*rowH);
@@ -333,14 +351,14 @@ public final class HudView extends View {
         else { float hw=(W-u(48)-u(6))/2f; float y2=y+u(38); button(c,x,y2,hw,u(30),"Runes & Tech",0xcc5a3a8a,()->{ loreHero=null; open(S_LORE); }); button(c,x+hw+u(6),y2,hw,u(30),"Journal"+(g.folk.act.isEmpty()?"":" ("+g.folk.act.size()+")"),0xcc7a5a2a,()->open(S_JOURNAL)); txt(c,"Roster "+g.roster.size()+"/8  ·  Gold "+g.gold,x,y2+u(48),12,0xffe080); top2=y2+u(56); }
         listBegin(top2); float ly=listRect.top-scroll,rowH=nar?u(236):u(124); c.save(); c.clipRect(listRect);
         for(int i=0;i<g.roster.size();i++){ final Game.Unit h=g.roster.get(i); final int idx=i; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){
-            rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls]; float tw0=nar?W-u(68):W-u(68)-u(330);
-            txt(c,fit(h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":"")+(i>0?"   ["+Creed.MOOD[Creed.tier(h.appr)]+"]":""),tw0,14),u(34),ly+u(18),14,0xffffff); txt(c,fit(cl.desc,tw0,11),u(34),ly+u(34),11,0xaaaaaa);
-            txt(c,fit("Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   HP "+(int)h.hp+"/"+(int)h.maxhp+"   Squad "+g.soldierCount(h)+"/"+g.squadCap(h),tw0,11),u(34),ly+u(50),11,0xaaddff);
-            bar(c,u(34),ly+u(58),nar?W-u(68):u(160),u(7),h.hp/h.maxhp,0x40d060);
-            txt(c,fit("Team: "+(h.team!=null?h.team.name+" ("+Game.ORDER_NAME[h.team.order]+")":"-"),tw0,11),u(34),ly+u(80),11,0xffd070);
-            float qy=ly+u(94); { String ql=g.questLine(h); if(ql.length()>0) txt(c,fit(ql,tw0,10),u(34),qy,10,h.qStage>=3?0xffd24a:0xc8e8a0); }
+            rrect(c,u(24),ly,W-u(48),rowH-u(5),0x88202a3a,h==g.active?0xffffd24a:0x44ffffff); Defs.Cls cl=Defs.CLASS[h.cls]; float pw=u(68),tx=u(34)+pw; portrait(c,h.cls,u(34),ly+u(12),u(60)); float tw0=(nar?W-u(68):W-u(68)-u(330))-pw;
+            txt(c,fit(h.name+"  —  L"+h.level+" "+cl.name+(h.down?"  (DOWN)":"")+(i>0?"   ["+Creed.MOOD[Creed.tier(h.appr)]+"]":""),tw0,14),tx,ly+u(18),14,0xffffff); txt(c,fit(cl.desc,tw0,11),tx,ly+u(34),11,0xaaaaaa);
+            txt(c,fit("Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   HP "+(int)h.hp+"/"+(int)h.maxhp+"   Squad "+g.soldierCount(h)+"/"+g.squadCap(h),tw0,11),tx,ly+u(50),11,0xaaddff);
+            bar(c,tx,ly+u(58),nar?W-u(68)-pw:u(160),u(7),h.hp/h.maxhp,0x40d060);
+            txt(c,fit("Team: "+(h.team!=null?h.team.name+" ("+Game.ORDER_NAME[h.team.order]+")":"-"),tw0,11),tx,ly+u(80),11,0xffd070);
+            float qy=ly+u(94); { String ql=g.questLine(h); if(ql.length()>0) txt(c,fit(ql,tw0,10),tx,qy,10,h.qStage>=3?0xffd24a:0xc8e8a0); }
             final Game.Team pt2=g.playerTeam(); boolean inMine=h.team==pt2; boolean alone=h.team!=null&&h.team.members.size()==1; final int rc2=g.reassureCost(h);
-            if(h.dissent>=20f) txt(c,fit("Unrest "+(int)h.dissent+"%"+(g.clashes(h)?" - your reputation clashes with his creed":" - calming"),tw0,10),u(34),qy+u(13),10,h.dissent>=60f?0xffff6060:0xffffc060);
+            if(h.dissent>=20f) txt(c,fit("Unrest "+(int)h.dissent+"%"+(g.clashes(h)?" - your reputation clashes with his creed":" - calming"),tw0,10),tx,qy+u(13),10,h.dissent>=60f?0xffff6060:0xffffc060);
             float gx,gy,cw,rh=u(30),gp=u(6); if(nar){ gx=u(34); gy=ly+u(118); cw=(W-u(68)-2*gp)/3f; } else { cw=u(98); gx=W-u(24)-3*cw-2*gp; gy=ly+u(8); }
             String tl="Talents"+(g.talentPoints(h)>0?" ("+g.talentPoints(h)+")":""),sl="Skills"+(g.skillPoints(h)>0?" ("+g.skillPoints(h)+")":"");
             button(c,gx,gy,cw,rh,"Control",0xcc2a6a4a,()->{ if(!h.down) g.setActive(h); });
@@ -1060,14 +1078,14 @@ public final class HudView extends View {
     void drawRecruit(Canvas c,Game g){
         panel(c,"Tavern — Recruit Heroes ("+g.roster.size()+"/8) — Gold "+g.gold,true); final World.Poi p2=hubPoi; if(p2==null) return; Game.Offer[] os=g.recruitOffers(p2); float y=u(58);
         for(final Game.Offer o:os){ boolean has=false; for(Game.Unit h:g.roster) if(h.name.equals(o.name)) has=true; Defs.Cls cl=Defs.CLASS[o.cls]; rrect(c,u(24),y,W-u(48),u(78),0x88202a3a,0x55ffffff);
-            txt(c,o.name+" — Level "+o.level+" "+cl.name,u(34),y+u(22),15,0xffffff); txt(c,cl.desc,u(34),y+u(40),11,0xaaaaaa); txt(c,"Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   Style: "+(cl.style==0?"melee":cl.style==1?"bow":"magic"),u(34),y+u(58),11,0xaaddff);
+            portrait(c,o.cls,u(34),y+u(9),u(60)); float rx=u(34)+u(70); txt(c,fit(o.name+" — Level "+o.level+" "+cl.name,W-u(48)-u(200)-u(70),15),rx,y+u(22),15,0xffffff); txt(c,fit(cl.desc,W-u(260)-u(70),11),rx,y+u(40),11,0xaaaaaa); txt(c,fit("Skills: "+Defs.SKILL_NAME[cl.s1]+" · "+Defs.SKILL_NAME[cl.s2]+"   Style: "+(cl.style==0?"melee":cl.style==1?"bow":"magic"),W-u(260)-u(70),11),rx,y+u(58),11,0xaaddff);
             boolean ref=Morality.refuses(o.cls,g.align); button(c,W-u(24)-u(150),y+u(18),u(140),u(40),has?"Recruited":ref?"Refuses you":o.cost+"g",has||ref?0x88444444:g.gold>=o.cost?0xcc2a6a4a:0x88444444,()->{ String why=g.recruitBlock(o); if(why!=null||!g.recruit(o)) showToast(why!=null?why:"Not enough gold"); }); if(ref) txt(c,(Morality.lean(o.cls)>0?"Honourable":"Dark")+" heroes shun your reputation",W-u(24)-u(150),y+u(70),9,0xffff9060); y+=u(86); }
         txt(c,"New recruits appear after you rest at a tavern.",u(34),y+u(10),11,0xaaaaaa);
     }
     void drawClass(Canvas c,Game g){
         panel(c,"Choose "+g.active.name.split(" ")[0]+"'s Fighting Style — "+(20*g.active.level)+"g",true); listBegin(u(54)); float ly=listRect.top-scroll,rowH=u(54); c.save(); c.clipRect(listRect);
         for(int i=1;i<Defs.CLASS.length;i++){ final int k=i; Defs.Cls cl=Defs.CLASS[i]; if(ly+rowH>=listRect.top&&ly<=listRect.bottom){ boolean cur=g.active.cls==i; rrect(c,u(24),ly,W-u(48),rowH-u(4),0x88202a3a,cur?0xffffd24a:0x44ffffff);
-            txt(c,cl.name+(cur?"  (current)":""),u(34),ly+u(18),14,0xffffff); txt(c,cl.desc+"  ["+(cl.style==0?"melee":cl.style==1?"bow":"magic")+" · "+Defs.SKILL_NAME[cl.s1]+" / "+Defs.SKILL_NAME[cl.s2]+"]",u(34),ly+u(36),10,0xaaddff);
+            portrait(c,i,u(32),ly+u(4),u(42)); txt(c,cl.name+(cur?"  (current)":""),u(84),ly+u(18),14,0xffffff); txt(c,fit(cl.desc+"  ["+(cl.style==0?"melee":cl.style==1?"bow":"magic")+" · "+Defs.SKILL_NAME[cl.s1]+" / "+Defs.SKILL_NAME[cl.s2]+"]",W-u(84)-u(150),10),u(84),ly+u(36),10,0xaaddff);
             button(c,W-u(24)-u(110),ly+u(8),u(100),u(32),cur?"—":"Train",cur?0x88444444:0xcc5a2a7a,()->{ if(g.active.cls!=k){ if(!g.changeClass(g.active,k)) showToast("Not enough gold"); } }); } ly+=rowH; }
         c.restore(); listEnd((Defs.CLASS.length-1)*rowH);
     }
@@ -1111,7 +1129,8 @@ public final class HudView extends View {
         if(mpp<6.5f) for(World.Poi q:lblOrder){ if(q==null||q.id==null||!g.isExplored(q.x,q.z)||!poiShown(g,q)) continue; boolean own0=g.isOwned(q); float r0=u(q.type==World.T_TOWN||q.type==World.T_FORT?9:7); if(lblFree(q.name+(own0?" \u2605":"")+" L"+q.level,sx(q.x),sy(q.z)+r0+u(12),10)) lblOk.add(q.id); }
         for(World.Poi q:vis){ if(!g.isExplored(q.x,q.z)||!poiShown(g,q)) continue; float x=sx(q.x),y=sy(q.z); boolean own=g.isOwned(q); int col=own?0xffd040:q.type==World.T_TOWN?0x60a0ff:q.type==World.T_VILLAGE?0x60e080:g.cleared.contains(q.id)?0x909090:q.type==World.T_CAMP?0xff5040:q.type==World.T_RUIN?0xc060ff:0xffa030;
             float r=u(q.type==World.T_TOWN||q.type==World.T_FORT?9:7); p.setColor(0xff000000|col); path.reset();
-            if(q.type==World.T_CAMP){ path.moveTo(x,y-r); path.lineTo(x+r,y+r); path.lineTo(x-r,y+r); path.close(); c.drawPath(path,p); }
+            boolean pa=poiArt(c,q,own,x,y,r*1.55f,col); if(pa){ }
+            else if(q.type==World.T_CAMP){ path.moveTo(x,y-r); path.lineTo(x+r,y+r); path.lineTo(x-r,y+r); path.close(); c.drawPath(path,p); }
             else if(q.type==World.T_RUIN){ path.moveTo(x,y-r); path.lineTo(x+r,y); path.lineTo(x,y+r); path.lineTo(x-r,y); path.close(); c.drawPath(path,p); }
             else { c.drawRect(x-r,y-r,x+r,y+r,p); if(q.type==World.T_FORT){ p.setColor(0xff000000); c.drawRect(x-r*0.3f,y-r,x+r*0.3f,y-r*0.3f,p); } }
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.2f)); p.setColor(q.id.equals(selPoi)?0xffffffff:0xff000000); c.drawCircle(x,y,r+u(3),p); p.setStyle(Paint.Style.FILL);

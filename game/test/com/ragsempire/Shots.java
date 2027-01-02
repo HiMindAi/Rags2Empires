@@ -1,7 +1,7 @@
 package com.ragsempire;
 import java.lang.reflect.*; import java.util.*; import android.graphics.*; import javax.imageio.ImageIO; import java.io.File;
 /** Dev tool: draws real HUD screens to PNG. args: W H density outDir screen... (0 = in-game HUD) */
-public class Shots { public static void main(String[] a) throws Exception { System.setProperty("java.awt.headless","true");
+public class Shots { public static void main(String[] a) throws Exception { System.setProperty("java.awt.headless","true"); Art.src=pp->new java.io.FileInputStream("/home/claude/rpg/art_out/"+pp.substring(4));
   int W=Integer.parseInt(a[0]),H=Integer.parseInt(a[1]); float den=Float.parseFloat(a[2]); String out=a[3]; new File(out).mkdirs();
   android.content.Context ctx=new android.content.Context(); ctx.getResources().getDisplayMetrics().density=den;
   HudView.Host host=new HudView.Host(){ public void newGame(){} public void continueGame(){} public boolean hasSave(){ return true; } public void saveNow(){} public void toTitle(){} public void launchAtlas(){} };

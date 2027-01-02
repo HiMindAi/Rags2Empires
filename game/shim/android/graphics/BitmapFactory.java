@@ -1,0 +1,1 @@
+package android.graphics; public class BitmapFactory { public static Bitmap decodeStream(java.io.InputStream in){ try{ byte[] b=new byte[1<<16]; while(in.read(b)>0){} in.close(); }catch(Exception e){ return null; } return Bitmap.createBitmap(4,4,Bitmap.Config.ARGB_8888); } }

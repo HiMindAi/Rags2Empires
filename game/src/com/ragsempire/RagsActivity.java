@@ -21,7 +21,7 @@ public class RagsActivity extends Activity implements HudView.Host {
     private void syncFromAtlas(){ Game g=game; if(g==null) return; String m; synchronized(g){ m=Bridge.importResults(g,saveDirs()); if(m!=null) g.say("Atlas: "+m); } if(m!=null){ runOnUiThread(new ToastJob(this,"Atlas: "+m)); saveNow(); } }
 
     @Override protected void onCreate(Bundle b){
-        super.onCreate(b);
+        super.onCreate(b); Art.src=p->getAssets().open(p);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON|WindowManager.LayoutParams.FLAG_FULLSCREEN);
         gl=new GLSurfaceView(this); gl.setEGLContextClientVersion(2); gl.setEGLConfigChooser(8,8,8,0,16,0);
         rend=new Renderer(); gl.setRenderer(rend); gl.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
