@@ -1,0 +1,1 @@
+package android.graphics; public class RadialGradient extends Shader { public final float cx,cy,r; public final int c0,c1; public RadialGradient(float cx,float cy,float r,int c0,int c1,Shader.TileMode m){ if(r<=0) throw new IllegalArgumentException("radius"); this.cx=cx;this.cy=cy;this.r=r;this.c0=c0;this.c1=c1; } }

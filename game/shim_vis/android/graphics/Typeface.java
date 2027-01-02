@@ -1,1 +1,1 @@
-package android.graphics; public class Typeface { public static final Typeface DEFAULT_BOLD=new Typeface(); }
+package android.graphics; public class Typeface { public static final int NORMAL=0,BOLD=1; public static final Typeface DEFAULT_BOLD=new Typeface(), SERIF=new Typeface(); public static Typeface create(Typeface t,int style){ return t; } }

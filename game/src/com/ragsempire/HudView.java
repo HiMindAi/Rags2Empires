@@ -37,15 +37,41 @@ public final class HudView extends View {
         tp.setTextSize(size*d); tp.setTextAlign(al); if(shadow){ tp.setColor(0xaa000000); c.drawText(s,x+1.5f*d,y+1.5f*d,tp);} tp.setColor(col|0xff000000); c.drawText(s,x,y,tp); }
     void txt(Canvas c,String s,float x,float y,float size,int col){ txt(c,s,x,y,size,col,Paint.Align.LEFT,true); }
     float tw(String s,float size){ tp.setTextSize(size*d); return tp.measureText(s); }
-    void rrect(Canvas c,float x,float y,float w,float h,int fill,int stroke){ rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.FILL); p.setColor(fill); c.drawRoundRect(rf,u(8),u(8),p); if(stroke!=0){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(stroke); c.drawRoundRect(rf,u(8),u(8),p); p.setStyle(Paint.Style.FILL);} }
+    // ---- premium look helpers: cached vertical gradients drawn via translate ----
+    private final HashMap<Long,LinearGradient> gcache=new HashMap<>(); private final HashMap<Long,RadialGradient> rcache=new HashMap<>();
+    static int lit(int col,float f){ int a=col>>>24,r=(col>>16)&255,g=(col>>8)&255,b=col&255; r=Math.min(255,(int)(r+(255-r)*f)); g=Math.min(255,(int)(g+(255-g)*f)); b=Math.min(255,(int)(b+(255-b)*f)); return a<<24|r<<16|g<<8|b; }
+    static int drk(int col,float f){ int a=col>>>24,r=(col>>16)&255,g=(col>>8)&255,b=col&255; return a<<24|(int)(r*(1-f))<<16|(int)(g*(1-f))<<8|(int)(b*(1-f)); }
+    LinearGradient vgrad(float h,int c0,int c1){ int hh=Math.max(1,Math.round(h)); long k=((long)hh<<52)^((long)(c0&0xffffffffL)<<20)^((c1&0xffffffffL)*31L); LinearGradient g=gcache.get(k); if(g==null){ if(gcache.size()>400) gcache.clear(); g=new LinearGradient(0,0,0,hh,c0,c1,Shader.TileMode.CLAMP); gcache.put(k,g);} return g; }
+    /** Rounded rect filled with a top-to-bottom gradient. */
+    void gradRect(Canvas c,float x,float y,float w,float h,float rad,int c0,int c1){ if(w<=0||h<=0) return; c.save(); c.translate(x,y); rf.set(0,0,w,h); p.setStyle(Paint.Style.FILL); p.setShader(vgrad(h,c0,c1)); c.drawRoundRect(rf,rad,rad,p); p.setShader(null); c.restore(); }
+    void rrect(Canvas c,float x,float y,float w,float h,int fill,int stroke){ float rad=u(8); if((fill>>>24)>=0x80&&h>u(14)&&w>u(14)) gradRect(c,x,y,w,h,rad,lit(fill,0.10f),drk(fill,0.18f)); else { rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.FILL); p.setColor(fill); c.drawRoundRect(rf,rad,rad,p); } if(stroke!=0){ rf.set(x,y,x+w,y+h); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.5f)); p.setColor(stroke); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL);} }
+    void serifTxt(Canvas c,String s,float x,float y,float size,int col,Paint.Align al){ tp.setTypeface(serif); txt(c,s,x,y,size,col,al,true); tp.setTypeface(Typeface.DEFAULT_BOLD); }
+    private final Typeface serif=Typeface.create(Typeface.SERIF,Typeface.BOLD);
+    /** Small gold diamond ornament. */
+    void diamond(Canvas c,float cx,float cy,float r,int col){ path.reset(); path.moveTo(cx,cy-r); path.lineTo(cx+r,cy); path.lineTo(cx,cy+r); path.lineTo(cx-r,cy); path.close(); p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawPath(path,p); }
     int offscreen; String offWhat=""; Reg reg(float x,float y,float w,float h,Runnable click){ if(!inList&&(x<-2||y<-2||x+w>W+2||y+h>H+2)){ offscreen++; offWhat=(int)x+","+(int)y+" "+(int)w+"x"+(int)h; } Reg g=new Reg(); g.r.set(x,y,x+w,y+h); g.click=click; if(g.r.intersect(listRect.isEmpty()?new RectF(0,0,W,H):(inList?listRect:new RectF(0,0,W,H)))) nextRegs.add(g); else return null; return g; }
     boolean inList;
     void button(Canvas c,float x,float y,float w,float h,String label,int bg,Runnable r){
-        if(inList&&(y+h<listRect.top||y>listRect.bottom)) return; rrect(c,x,y,w,h,bg,0x66ffffff); float fs=14; while(fs>10.5f&&tw(label,fs)>w-u(10)) fs-=1f; txt(c,fit(label,w-u(8),fs),x+w/2,y+h/2+fs*d*0.36f+u(0.5f),fs,0xffffff,Paint.Align.CENTER,true); reg(x,y,w,h,r); }
-    void bar(Canvas c,float x,float y,float w,float h,float f,int col){ f=Math.max(0,Math.min(1,f)); rf.set(x,y,x+w,y+h); p.setColor(0xaa000000); c.drawRoundRect(rf,u(3),u(3),p); rf.set(x+u(1),y+u(1),x+u(1)+(w-u(2))*f,y+h-u(1)); p.setColor(col|0xff000000); c.drawRoundRect(rf,u(3),u(3),p); }
+        if(inList&&(y+h<listRect.top||y>listRect.bottom)) return; int base=bg|0xff000000; if((bg>>>24)!=0&&(bg>>>24)<0xff) base=(bg&0xffffff)|0xff000000;
+        rf.set(x,y+u(2),x+w,y+h+u(2)); p.setStyle(Paint.Style.FILL); p.setColor(0x55000000); c.drawRoundRect(rf,u(8),u(8),p);
+        gradRect(c,x,y,w,h,u(8),lit(base,0.22f),drk(base,0.30f));
+        rf.set(x+u(0.75f),y+u(0.75f),x+w-u(0.75f),y+h-u(0.75f)); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.2f)); p.setColor(0x88e6c76a); c.drawRoundRect(rf,u(8),u(8),p);
+        p.setColor(0x33ffffff); c.drawLine(x+u(7),y+u(2.2f),x+w-u(7),y+u(2.2f),p); p.setStyle(Paint.Style.FILL);
+        float fs=14; while(fs>10.5f&&tw(label,fs)>w-u(10)) fs-=1f; txt(c,fit(label,w-u(8),fs),x+w/2,y+h/2+fs*d*0.36f+u(0.5f),fs,0xffffff,Paint.Align.CENTER,true); reg(x,y,w,h,r); }
+    void bar(Canvas c,float x,float y,float w,float h,float f,int col){ f=Math.max(0,Math.min(1,f)); float rad=Math.min(u(4),h/2); rf.set(x-u(1),y-u(1),x+w+u(1),y+h+u(1)); p.setStyle(Paint.Style.FILL); p.setColor(0xcc05070c); c.drawRoundRect(rf,rad+u(1),rad+u(1),p);
+        float fw=(w-u(2))*f; if(fw>=u(1.5f)&&h>u(3)){ int b=col|0xff000000; gradRect(c,x+u(1),y+u(1),fw,h-u(2),rad,lit(b,0.35f),drk(b,0.22f)); p.setColor(0x44ffffff); rf.set(x+u(2),y+u(1.5f),x+u(1)+fw-u(1),y+u(1.5f)+Math.max(u(1),(h-u(2))*0.28f)); c.drawRoundRect(rf,u(1),u(1),p); }
+        rf.set(x-u(1),y-u(1),x+w+u(1),y+h+u(1)); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1)); p.setColor(0x88b08a3a); c.drawRoundRect(rf,rad+u(1),rad+u(1),p); p.setStyle(Paint.Style.FILL); }
     void circleBtn(Canvas c,float cx,float cy,float r,String label,int col,float cdFrac,Runnable down,Runnable up,Runnable click){
-        p.setStyle(Paint.Style.FILL); p.setColor(0x88000000|(col&0xffffff)); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2)); p.setColor(0xccffffff); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.FILL);
+        p.setStyle(Paint.Style.FILL); p.setColor(0x55000000); c.drawCircle(cx,cy+u(2),r,p);
+        { int b=(col&0xffffff)|0xff000000; long k=((long)Math.round(r)<<40)^(b&0xffffffffL); RadialGradient rg=rcache.get(k); if(rg==null){ if(rcache.size()>200) rcache.clear(); rg=new RadialGradient(0,-r*0.35f,r*1.35f,(lit(b,0.30f)&0xffffff)|0xd8000000,(drk(b,0.55f)&0xffffff)|0xe6000000,Shader.TileMode.CLAMP); rcache.put(k,rg); }
+          c.save(); c.translate(cx,cy); p.setShader(rg); c.drawCircle(0,0,r,p); p.setShader(null); c.restore(); }
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.2f)); p.setColor(0xddd9b25a); c.drawCircle(cx,cy,r,p); p.setStrokeWidth(u(1f)); p.setColor(0x55000000); c.drawCircle(cx,cy,r-u(2.2f),p); p.setStyle(Paint.Style.FILL);
         if(cdFrac>0){ p.setColor(0xaa000000); rf.set(cx-r,cy-r,cx+r,cy+r); c.drawArc(rf,-90,360*cdFrac,true,p); }
+        if("\u2630".equals(label)||"\u21c4".equals(label)){ p.setColor(0xfff2e6c0); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.6f)); p.setStrokeCap(Paint.Cap.ROUND);
+            if("\u2630".equals(label)){ float hw=r*0.46f; for(int k=-1;k<=1;k++) c.drawLine(cx-hw,cy+k*r*0.3f,cx+hw,cy+k*r*0.3f,p); }
+            else { float hw=r*0.5f,ah=r*0.2f,y1=cy-r*0.18f,y2=cy+r*0.24f; c.drawLine(cx-hw,y1,cx+hw,y1,p); c.drawLine(cx+hw,y1,cx+hw-ah,y1-ah,p); c.drawLine(cx+hw,y1,cx+hw-ah,y1+ah,p);
+                   c.drawLine(cx+hw,y2,cx-hw,y2,p); c.drawLine(cx-hw,y2,cx-hw+ah,y2-ah,p); c.drawLine(cx-hw,y2,cx-hw+ah,y2+ah,p); }
+            p.setStyle(Paint.Style.FILL); p.setStrokeCap(Paint.Cap.BUTT); label=""; }
         { float fs=r/d>40?15:11,maxW=r*1.72f; while(fs>8f&&tw(label,fs)>maxW) fs-=0.5f;
           if(tw(label,fs)>maxW){ int sp=label.indexOf(' '); if(sp>0){ String l1=label.substring(0,sp),l2=label.substring(sp+1); float f2=Math.min(fs,10f); while(f2>7.5f&&(tw(l1,f2)>maxW||tw(l2,f2)>maxW)) f2-=0.5f; txt(c,fit(l1,maxW,f2),cx,cy-u(1),f2,0xffffff,Paint.Align.CENTER,true); txt(c,fit(l2,maxW,f2),cx,cy+f2*d*0.95f,f2,0xffffff,Paint.Align.CENTER,true); label=null; } else label=fit(label,maxW,fs); }
           if(label!=null) txt(c,label,cx,cy+fs*d*0.36f,fs,0xffffff,Paint.Align.CENTER,true); }
@@ -177,8 +203,16 @@ public final class HudView extends View {
 
     // ---------------- menus ----------------
     void panel(Canvas c,String title,boolean showClose){
-        p.setColor(0xaa000000); c.drawRect(0,0,W,H,p); float x=u(14),y=u(10),w=W-u(28),h=H-u(20); rrect(c,x,y,w,h,0xf0141820,0xaaffd24a);
-        { float tmax=w-u(28)-(showClose?u(96):0); float ts=20; while(ts>14&&tw(title,ts)>tmax) ts-=1f; txt(c,fit(title,tmax,ts),x+u(14),y+u(30),ts,0xffd24a); } if(showClose) button(c,x+w-u(90),y+u(8),u(80),u(34),"Close",0xcc7a3a3a,()->open(g()!=null&&screen!=S_PAUSE&&screen!=S_HELP&&screen!=S_TITLE?(screen==S_RECRUIT||screen==S_SHOP||screen==S_CLASS?S_HUB:S_PAUSE):(game==null?S_TITLE:S_NONE)));
+        p.setStyle(Paint.Style.FILL); p.setColor(0xcc04060a); c.drawRect(0,0,W,H,p); float x=u(14),y=u(10),w=W-u(28),h=H-u(20);
+        rf.set(x,y+u(3),x+w,y+h+u(3)); p.setColor(0x66000000); c.drawRoundRect(rf,u(12),u(12),p);
+        gradRect(c,x,y,w,h,u(12),0xf5232a3a,0xf50d1018);
+        gradRect(c,x+u(3),y+u(3),w-u(6),Math.min(u(52),h*0.3f),u(10),0x40e6c76a,0x00e6c76a);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2.2f)); p.setColor(0xffc9a04a); rf.set(x,y,x+w,y+h); c.drawRoundRect(rf,u(12),u(12),p);
+        p.setStrokeWidth(u(1f)); p.setColor(0x88c9a04a); rf.set(x+u(5),y+u(5),x+w-u(5),y+h-u(5)); c.drawRoundRect(rf,u(8),u(8),p); p.setStyle(Paint.Style.FILL);
+        diamond(c,x+u(5),y+u(5),u(4),0xffe6c76a); diamond(c,x+w-u(5),y+u(5),u(4),0xffe6c76a); diamond(c,x+u(5),y+h-u(5),u(4),0xffe6c76a); diamond(c,x+w-u(5),y+h-u(5),u(4),0xffe6c76a);
+        { float tmax=w-u(28)-(showClose?u(96):0); float ts=21; while(ts>14&&tw(title,ts)>tmax) ts-=1f; serifTxt(c,fit(title,tmax,ts),x+u(16),y+u(31),ts,0xf0d27a,Paint.Align.LEFT);
+          float ly=y+u(42); p.setColor(0x77c9a04a); c.drawRect(x+u(14),ly,x+w-u(14),ly+u(1),p); diamond(c,x+w/2,ly+u(0.5f),u(3),0xffe6c76a); }
+        if(showClose) button(c,x+w-u(90),y+u(8),u(80),u(30),"Close",0xcc7a3a3a,()->open(g()!=null&&screen!=S_PAUSE&&screen!=S_HELP&&screen!=S_TITLE?(screen==S_RECRUIT||screen==S_SHOP||screen==S_CLASS?S_HUB:S_PAUSE):(game==null?S_TITLE:S_NONE)));
     }
     Game g(){ return game; }
     void listBegin(float top){ listRect.set(u(22),top,W-u(22),H-u(18)); inList=true; }
