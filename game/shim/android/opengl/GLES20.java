@@ -1,5 +1,11 @@
 package android.opengl; import java.nio.*; import java.util.*;
 public class GLES20 {
+  public static final int GL_LINK_STATUS=0x8B82,GL_COMPILE_STATUS=0x8B81,GL_TEXTURE_2D=0xDE1,GL_TEXTURE0=0x84C0,GL_TEXTURE_MIN_FILTER=0x2801,GL_TEXTURE_MAG_FILTER=0x2800,GL_TEXTURE_WRAP_S=0x2802,GL_TEXTURE_WRAP_T=0x2803,GL_LINEAR=0x2601,GL_LINEAR_MIPMAP_LINEAR=0x2703,GL_REPEAT=0x2901;
+  public static int texturesAlive=0; public static boolean texUsed=false;
+  public static void glGetProgramiv(int p,int n,int[] o,int off){ o[off]=1; } public static void glGetShaderiv(int s,int n,int[] o,int off){ o[off]=1; }
+  public static void glGenTextures(int n,int[] t,int o){ for(int i=0;i<n;i++){ t[o+i]=nextId++; texturesAlive++; } } public static void glDeleteTextures(int n,int[] t,int o){ texturesAlive-=n; }
+  public static void glBindTexture(int t,int id){ if(id!=0) texUsed=true; } public static void glTexParameteri(int t,int a,int b){} public static void glActiveTexture(int t){} public static void glUniform1i(int l,int v){} public static void glGenerateMipmap(int t){}
+
   public static final int GL_VERTEX_SHADER=0x8B31,GL_FRAGMENT_SHADER=0x8B30,GL_DEPTH_TEST=0xB71,GL_BLEND=0xBE2,GL_SRC_ALPHA=0x302,GL_ONE_MINUS_SRC_ALPHA=0x303,GL_ARRAY_BUFFER=0x8892,GL_FLOAT=0x1406,GL_STATIC_DRAW=0x88E4,GL_TRIANGLES=4,GL_COLOR_BUFFER_BIT=0x4000,GL_DEPTH_BUFFER_BIT=0x100;
   public static int draws=0; public static long verts=0; public static int buffersAlive=0; public static String problem=null; static int nextId=1; static int bound=0; static HashMap<Integer,Integer> size=new HashMap<>(); static boolean pos=false,col=false; static boolean program=false; static float[] mvp=new float[16];
   static void bad(String s){ if(problem==null) problem=s; }

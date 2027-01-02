@@ -4,7 +4,8 @@ public class GlFuzz { static int fishDraws;
   static int errs=0; static Set<String> seen=new TreeSet<>();
   static void err(String ctx,Throwable t){ errs++; String k=t.toString()+(t.getStackTrace().length>0?t.getStackTrace()[0]:""); if(seen.add(k)){ System.out.println("GL ERROR ["+ctx+"] "+t); for(int i=0;i<Math.min(6,t.getStackTrace().length);i++) System.out.println("    at "+t.getStackTrace()[i]); } }
   public static void main(String[] a) throws Exception {
-    Renderer r=new Renderer(); r.onSurfaceCreated(null,null); r.onSurfaceChanged(null,1280,640);
+    if(System.getProperty("tex")!=null) Art.src=pp->new java.io.FileInputStream("/home/claude/rpg/art_out/"+pp.substring(4));
+    Renderer r=new Renderer(); r.onSurfaceCreated(null,null); if(System.getProperty("tex")!=null&&!r.texturedShader) throw new RuntimeException("textured shader not active"); r.onSurfaceChanged(null,1280,640);
     long frames=0; Random rnd=new Random(3);
     // title / preview world
     r.titleMode=true; r.game=null; for(int i=0;i<200;i++){ try{ r.onDrawFrame(null); frames++; }catch(Throwable t){ err("title",t); } }

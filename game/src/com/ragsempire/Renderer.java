@@ -1,4 +1,5 @@
 package com.ragsempire;
+import android.graphics.Bitmap;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
@@ -17,7 +18,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
     public volatile Game game; public volatile boolean titleMode=true; public volatile HudData hud=new HudData();
     public final World previewWorld=new World(777); // title background
     public volatile float panX,panZ,camPitch=0.5f,camDist=8f; public volatile boolean commandView,atlasOpen;
-    private float fogK,fogR,fogG,fogB; private int prog,aPos,aCol,uMVP,uTint,uLight,uFog,uFogCol; private int w=1,h=1;
+    private float fogK,fogR,fogG,fogB; private int prog,aPos,aCol,uMVP,uTint,uLight,uFog,uFogCol,uTex=-1,detailTex; public boolean texturedShader; private int w=1,h=1;
     private final float[] proj=new float[16],view=new float[16],vp=new float[16],inv=new float[16],tmp=new float[16],tmp2=new float[16],model=new float[16];
     private volatile float[] invVP=new float[16];
     private long lastNs; private float camX,camY,camZ,tgtX,tgtY,tgtZ; private float title_t;
@@ -33,9 +34,22 @@ public final class Renderer implements GLSurfaceView.Renderer {
     @Override public void onSurfaceCreated(GL10 gl,EGLConfig c){
         String vs="attribute vec3 aPos;attribute vec3 aCol;uniform mat4 uMVP;uniform vec2 uFog;varying vec3 vCol;varying float vFog;void main(){gl_Position=uMVP*vec4(aPos,1.0);vCol=aCol;vFog=clamp((gl_Position.w-uFog.x)/(uFog.y-uFog.x),0.0,1.0);}";
         String fs="precision mediump float;varying vec3 vCol;varying float vFog;uniform vec4 uTint;uniform vec3 uLight;uniform vec3 uFogCol;void main(){vec3 c=vCol*uTint.rgb*uLight;c=mix(c,uFogCol,vFog);gl_FragColor=vec4(c,uTint.a);}";
-        prog=GLES20.glCreateProgram(); GLES20.glAttachShader(prog,compile(GLES20.GL_VERTEX_SHADER,vs)); GLES20.glAttachShader(prog,compile(GLES20.GL_FRAGMENT_SHADER,fs)); GLES20.glLinkProgram(prog);
+        prog=0; texturedShader=false; detailTex=0; uTex=-1;
+        Bitmap dt=Art.get("detail_tex");
+        if(dt!=null){ // textured shader: a tiling detail image modulates the vertex colours. Any failure falls back to the plain shader below.
+            String vs2="attribute vec3 aPos;attribute vec3 aCol;uniform mat4 uMVP;uniform vec2 uFog;varying vec3 vCol;varying float vFog;varying highp vec2 vUV;void main(){gl_Position=uMVP*vec4(aPos,1.0);vCol=aCol;vUV=aPos.xz*0.30+vec2(aPos.y*0.45,aPos.y*0.21);vFog=clamp((gl_Position.w-uFog.x)/(uFog.y-uFog.x),0.0,1.0);}";
+            String fs2="precision mediump float;varying vec3 vCol;varying float vFog;varying highp vec2 vUV;uniform sampler2D uTex;uniform vec4 uTint;uniform vec3 uLight;uniform vec3 uFogCol;void main(){float t=texture2D(uTex,vUV).r;vec3 c=vCol*uTint.rgb*uLight*(0.62+0.76*t);c=mix(c,uFogCol,vFog);gl_FragColor=vec4(c,uTint.a);}";
+            try{ int p2=GLES20.glCreateProgram(); int v=compile(GLES20.GL_VERTEX_SHADER,vs2),fr=compile(GLES20.GL_FRAGMENT_SHADER,fs2); GLES20.glAttachShader(p2,v); GLES20.glAttachShader(p2,fr); GLES20.glLinkProgram(p2);
+                int[] ok=new int[1]; GLES20.glGetProgramiv(p2,GLES20.GL_LINK_STATUS,ok,0);
+                if(ok[0]!=0){ int[] tx=new int[1]; GLES20.glGenTextures(1,tx,0); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,tx[0]);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR_MIPMAP_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_REPEAT); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_REPEAT);
+                    android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,dt,0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); detailTex=tx[0]; prog=p2; texturedShader=true; }
+            }catch(Throwable e){ prog=0; texturedShader=false; }
+        }
+        if(!texturedShader){ prog=GLES20.glCreateProgram(); GLES20.glAttachShader(prog,compile(GLES20.GL_VERTEX_SHADER,vs)); GLES20.glAttachShader(prog,compile(GLES20.GL_FRAGMENT_SHADER,fs)); GLES20.glLinkProgram(prog); }
         aPos=GLES20.glGetAttribLocation(prog,"aPos"); aCol=GLES20.glGetAttribLocation(prog,"aCol"); uMVP=GLES20.glGetUniformLocation(prog,"uMVP"); uTint=GLES20.glGetUniformLocation(prog,"uTint");
-        uLight=GLES20.glGetUniformLocation(prog,"uLight"); uFog=GLES20.glGetUniformLocation(prog,"uFog"); uFogCol=GLES20.glGetUniformLocation(prog,"uFogCol");
+        uLight=GLES20.glGetUniformLocation(prog,"uLight"); uFog=GLES20.glGetUniformLocation(prog,"uFog"); uFogCol=GLES20.glGetUniformLocation(prog,"uFogCol"); if(texturedShader) uTex=GLES20.glGetUniformLocation(prog,"uTex");
         GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
         chunks.clear(); builtWorld=null; buildStatic(); lastNs=System.nanoTime();
     }
@@ -377,7 +391,7 @@ public final class Renderer implements GLSurfaceView.Renderer {
         Matrix.setLookAtM(view,0,camX,camY,camZ,tgtX,tgtY,tgtZ,0,1,0); Matrix.multiplyMM(vp,0,proj,0,view,0);
         Matrix.invertM(inv,0,vp,0); invVP=inv.clone();
         if(title) updateChunks(world,tgtX,tgtZ); else synchronized(g){ updateChunks(world,tgtX,tgtZ); }
-        GLES20.glUseProgram(prog); GLES20.glUniform3f(uLight,lr,lg,lb); GLES20.glUniform2f(uFog,70f*(1f-0.55f*wxv),(commandView?250f:190f)*(1f-0.6f*wxv)); GLES20.glUniform3f(uFogCol,sr,sg,sb);
+        GLES20.glUseProgram(prog); if(texturedShader){ GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,detailTex); GLES20.glUniform1i(uTex,0); } GLES20.glUniform3f(uLight,lr,lg,lb); GLES20.glUniform2f(uFog,70f*(1f-0.55f*wxv),(commandView?250f:190f)*(1f-0.6f*wxv)); GLES20.glUniform3f(uFogCol,sr,sg,sb);
         Matrix.setIdentityM(model,0);
         // terrain + scenery
         for(Chunk c:chunks.values()){ float mx=c.cx*World.CH+16-camX,mz=c.cz*World.CH+16-camZ; if(mx*mx+mz*mz>230*230) continue; bind(c); draw(c,model,1,1,1,1); }

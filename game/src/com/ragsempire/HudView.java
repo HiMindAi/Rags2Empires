@@ -53,10 +53,26 @@ public final class HudView extends View {
         rf.set(x-u(1),y+u(2),x+sz+u(1),y+sz+u(3)); p.setStyle(Paint.Style.FILL); p.setColor(0x66000000); c.drawRoundRect(rf,rad,rad,p);
         if(!Art.drawRound(c,Art.cls(cl.name),x,y,sz,sz,rad,255)){ int col=cl.color|0xff000000; gradRect(c,x,y,sz,sz,rad,lit(col,0.25f),drk(col,0.45f)); txt(c,cl.name.substring(0,1),x+sz/2,y+sz*0.66f,Math.max(14f,sz/d*0.5f),0xfff2e6c0,Paint.Align.CENTER,true); }
         rf.set(x,y,x+sz,y+sz); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(2f)); p.setColor(0xffc9a04a); c.drawRoundRect(rf,rad,rad,p); p.setStrokeWidth(u(1f)); p.setColor(0x66000000); rf.set(x+u(2),y+u(2),x+sz-u(2),y+sz-u(2)); c.drawRoundRect(rf,rad-u(2),rad-u(2),p); p.setStyle(Paint.Style.FILL); }
+    private void gl(Canvas c,float x,float y,float sz,float x1,float y1,float x2,float y2,float w,int col){ p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1f,w*sz)); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(col); c.drawLine(x+x1*sz,y+y1*sz,x+x2*sz,y+y2*sz,p); p.setStrokeCap(Paint.Cap.BUTT); p.setStyle(Paint.Style.FILL); }
+    private void glPoly(Canvas c,float x,float y,float sz,int col,float... pts){ path.reset(); path.moveTo(x+pts[0]*sz,y+pts[1]*sz); for(int i=2;i<pts.length;i+=2) path.lineTo(x+pts[i]*sz,y+pts[i+1]*sz); path.close(); p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawPath(path,p); }
+    /** Hand-drawn vector weapon icon (index matches Defs.WTYPE: Sword Axe Mace Spear Dagger Bow Staff). */
+    void weaponGlyph(Canvas c,int wt,float x,float y,float sz){
+        final int steel=0xffd9e0ea,dark=0xff7d8796,gold=0xffe6c76a,wood=0xff9a6a35;
+        switch(wt){
+            case 0: gl(c,x,y,sz,0.26f,0.74f,0.80f,0.20f,0.13f,dark); gl(c,x,y,sz,0.26f,0.74f,0.78f,0.22f,0.08f,steel); gl(c,x,y,sz,0.20f,0.50f,0.50f,0.80f,0.08f,gold); gl(c,x,y,sz,0.22f,0.78f,0.14f,0.86f,0.08f,wood); p.setColor(gold); c.drawCircle(x+0.12f*sz,y+0.88f*sz,0.06f*sz,p); break;
+            case 1: gl(c,x,y,sz,0.22f,0.82f,0.70f,0.26f,0.07f,wood); glPoly(c,x,y,sz,dark,0.50f,0.16f,0.88f,0.26f,0.82f,0.58f,0.62f,0.46f); glPoly(c,x,y,sz,steel,0.54f,0.20f,0.82f,0.28f,0.77f,0.52f,0.62f,0.42f); break;
+            case 2: gl(c,x,y,sz,0.22f,0.82f,0.62f,0.42f,0.08f,wood); p.setColor(dark); c.drawCircle(x+0.70f*sz,y+0.33f*sz,0.17f*sz,p); p.setColor(steel); c.drawCircle(x+0.69f*sz,y+0.32f*sz,0.13f*sz,p);
+                for(int k=0;k<6;k++){ double a=k*Math.PI/3; gl(c,x,y,sz,0.70f+(float)Math.cos(a)*0.15f,0.33f+(float)Math.sin(a)*0.15f,0.70f+(float)Math.cos(a)*0.24f,0.33f+(float)Math.sin(a)*0.24f,0.05f,steel); } break;
+            case 3: gl(c,x,y,sz,0.16f,0.88f,0.70f,0.34f,0.06f,wood); glPoly(c,x,y,sz,steel,0.90f,0.10f,0.62f,0.30f,0.70f,0.38f); gl(c,x,y,sz,0.60f,0.40f,0.74f,0.26f,0.05f,gold); break;
+            case 4: gl(c,x,y,sz,0.32f,0.68f,0.76f,0.24f,0.10f,dark); gl(c,x,y,sz,0.32f,0.68f,0.74f,0.26f,0.06f,steel); gl(c,x,y,sz,0.26f,0.54f,0.46f,0.74f,0.07f,gold); gl(c,x,y,sz,0.28f,0.72f,0.16f,0.84f,0.08f,wood); break;
+            case 5: { float px=0,py=0; boolean first=true; for(int k=-6;k<=6;k++){ double a=k*Math.PI/14; float qx=0.30f+(float)Math.cos(a)*0.46f-0.08f,qy=0.50f+(float)Math.sin(a)*0.40f; if(!first) gl(c,x,y,sz,px,py,qx,qy,0.07f,wood); px=qx; py=qy; first=false; }
+                float ax=0.30f+(float)Math.cos(-6*Math.PI/14)*0.46f-0.08f,ay=0.50f+(float)Math.sin(-6*Math.PI/14)*0.40f,bx=0.30f+(float)Math.cos(6*Math.PI/14)*0.46f-0.08f,by=0.50f+(float)Math.sin(6*Math.PI/14)*0.40f; gl(c,x,y,sz,ax,ay,bx,by,0.02f,steel); gl(c,x,y,sz,0.14f,0.50f,0.84f,0.50f,0.025f,steel); glPoly(c,x,y,sz,steel,0.88f,0.50f,0.78f,0.44f,0.78f,0.56f); break; }
+            default: gl(c,x,y,sz,0.22f,0.84f,0.68f,0.32f,0.07f,wood); p.setColor(0x6690d8ff); c.drawCircle(x+0.74f*sz,y+0.25f*sz,0.20f*sz,p); p.setColor(0xffa8dcff); c.drawCircle(x+0.74f*sz,y+0.25f*sz,0.12f*sz,p); p.setColor(0xffffffff); c.drawCircle(x+0.71f*sz,y+0.22f*sz,0.04f*sz,p); break; }
+    }
     /** Item icon with a rarity-coloured rim. Falls back to a tinted tile with the slot letter. */
     void itemIcon(Canvas c,Item it,float x,float y,float sz){
         float rad=u(7); int rc=it.color()|0xff000000;
-        if(!Art.drawRound(c,Art.item(it),x,y,sz,sz,rad,255)){ gradRect(c,x,y,sz,sz,rad,lit(drk(rc,0.5f),0.1f),drk(rc,0.8f)); txt(c,Defs.SLOT[it.slot].substring(0,1),x+sz/2,y+sz*0.66f,Math.max(11f,sz/d*0.46f),0xfff2e6c0,Paint.Align.CENTER,true); }
+        if(it.slot==0||!Art.drawRound(c,Art.item(it),x,y,sz,sz,rad,255)){ gradRect(c,x,y,sz,sz,rad,lit(drk(rc,0.55f),0.12f),drk(rc,0.85f)); if(it.slot==0) weaponGlyph(c,it.wtype,x,y,sz); else txt(c,Defs.SLOT[it.slot].substring(0,1),x+sz/2,y+sz*0.66f,Math.max(11f,sz/d*0.46f),0xfff2e6c0,Paint.Align.CENTER,true); }
         rf.set(x,y,x+sz,y+sz); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u(1.8f)); p.setColor(rc); c.drawRoundRect(rf,rad,rad,p); p.setStyle(Paint.Style.FILL); }
     /** Atlas marker drawn from generated art; false (nothing drawn) when the art is missing. */
     boolean poiArt(Canvas c,World.Poi q,boolean own,float x,float y,float r,int col){
